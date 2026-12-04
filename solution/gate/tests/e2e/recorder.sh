@@ -18,6 +18,7 @@
 # Replay restores pre.tar, data-pre.tar and the transcript, runs gate with the
 # same argv and stdin, and compares stdout, exit, store.tar and data-post.tar.
 # Keep end-to-end projects small: pre.tar copies the whole project per call.
+export COPYFILE_DISABLE=1 # no macOS ._ files in the tars
 rec='@REC@'
 real='@REAL@'
 
