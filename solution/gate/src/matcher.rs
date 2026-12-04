@@ -52,6 +52,19 @@ pub fn bash_uncertain(v: &Violation, inv: &Invocation) -> bool {
     !ruled_out
 }
 
+/// Subcommand options whose value is the next word (`git commit -h`,
+/// `git push -h`). `shell` uses it: a double-quoted dynamic word right
+/// after one of these is that option's value (one word, never an option),
+/// so it does not make the invocation dynamic. Unquoted, word splitting
+/// could turn it into several words, flags included.
+pub(crate) fn options_with_value(binary: &str, subcommand: Option<&str>) -> &'static [&'static str] {
+    match (binary, subcommand) {
+        ("git", Some("commit")) => &["-m", "-F", "-C", "--message", "--file", "--author", "--date"],
+        ("git", Some("push")) => &["-o", "--push-option", "--repo", "--receive-pack"],
+        _ => &[],
+    }
+}
+
 enum Fit {
     Matches,
     /// An option sits where the prefix wants a word: the dynamic word may be it.
@@ -423,6 +436,14 @@ fn token_matches(pattern: &str, arg: &str, values: &str) -> bool {
         return name.len() >= 5 && pattern.starts_with(name) && pattern.as_bytes()[name.len()] != b'-';
     }
     if !pattern.starts_with('-') && !arg.starts_with('-') {
+        // An unexpanded glob in the command (`rm -rf migr*`) matches the
+        // rule's word when the shell could expand it to that word.
+        if arg.contains(['*', '?', '[']) {
+            return GlobBuilder::new(as_path(arg))
+                .literal_separator(true)
+                .build()
+                .is_ok_and(|g| g.compile_matcher().is_match(as_path(pattern)));
+        }
         return as_path(pattern) == as_path(arg);
     }
     false
@@ -579,6 +600,56 @@ mod tests {
         assert!(!scoped("src/ui/../core/db.rs"));
         assert!(!scoped("../src/ui/a.rs"), "outside the project");
         assert_eq!(scoped("SRC/UI/a.rs"), cfg!(target_os = "macos"));
+    }
+
+    #[test]
+    fn globs_in_the_command_match_as_patterns() {
+        let rm = bash_rule("rm", &[], &["-r", "migrations"]);
+        assert!(bash_violates(&rm, &inv("rm -rf migr*")));
+        assert!(bash_violates(&rm, &inv("rm -rf ./migrations/")));
+        assert!(!bash_violates(&rm, &inv("rm -rf dist/*")));
+        assert!(!bash_violates(&rm, &inv("rm -rf */migrations")), "a glob of a deeper path is another path");
+    }
+
+    struct Branch(String);
+
+    impl crate::shell::Substituter for Branch {
+        fn run(&self, _dir: &Path, _argv: &[&str]) -> Option<String> {
+            Some(format!("{}\n", self.0))
+        }
+    }
+
+    fn with_branch(branch: &str, cmd: &str) -> Invocation {
+        crate::shell::parse_with(cmd, &crate::shell::Env::new(), Path::new("."), &Branch(branch.to_string())).unwrap().0.remove(0)
+    }
+
+    #[test]
+    fn substituted_branch_name_decides() {
+        let to_main = bash_rule("git push", &["main"], &[]);
+        let force = bash_rule("git push", &["-f", "--force"], &[]);
+        let cmd = "git push -u origin $(git branch --show-current)";
+        assert!(bash_violates(&to_main, &with_branch("main", cmd)));
+        assert!(!bash_violates(&to_main, &with_branch("feature", cmd)));
+        assert!(!bash_uncertain(&to_main, &with_branch("feature", cmd)));
+        assert!(!bash_violates(&force, &with_branch("main", cmd)) && !bash_uncertain(&force, &with_branch("main", cmd)));
+    }
+
+    #[test]
+    fn dynamic_option_values_are_not_uncertain() {
+        let no_verify = bash_rule("git commit", &["-n", "--no-verify"], &[]);
+        let force = bash_rule("git push", &["-f", "--force"], &[]);
+        let parse = |cmd: &str| crate::shell::parse(cmd, &crate::shell::Env::new()).unwrap().remove(0);
+        let commit = parse("git commit -m \"$(cat <<EOF\nFix $THING\nEOF\n)\"");
+        assert!(!commit.dynamic, "a quoted -m value is one word");
+        assert!(!bash_violates(&no_verify, &commit) && !bash_uncertain(&no_verify, &commit));
+        let pushed = parse("git push -o \"$(cat opt)\" origin");
+        assert!(!bash_uncertain(&force, &pushed));
+        let flags = parse("git push $(cat flags) origin");
+        assert!(bash_uncertain(&force, &flags), "an unknown word that is no option value");
+        let unquoted = parse("git commit -m $(cat msg)");
+        assert!(bash_uncertain(&no_verify, &unquoted), "unquoted: word splitting may inject a flag");
+        let split = parse("git commit -m $(echo \"x --no-verify\")");
+        assert!(bash_violates(&no_verify, &split), "a literal output is split as bash does");
     }
 
     #[test]

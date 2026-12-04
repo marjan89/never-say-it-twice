@@ -173,3 +173,38 @@ fn fingerprint_uses_tokens_before_env_resolution() {
     assert_eq!(fp("curl -H $T x").unwrap(), fp("curl  -H \"$T\" x").unwrap(), "quoting and spacing are normalized");
     assert_ne!(fp("curl -H $T x").unwrap(), fp("curl -H $U x").unwrap(), "different variables differ");
 }
+
+// ---- heredoc bodies (review B2: bash runs substitutions in unquoted heredocs) ----
+
+fn runs_push(cmd: &str) -> bool {
+    p(cmd).iter().any(|i| i.binary == "git" && i.args.first().is_some_and(|a| a == "push"))
+}
+
+#[test]
+fn substitutions_in_an_unquoted_heredoc_are_parsed() {
+    for cmd in [
+        "cat <<EOF\n`git push --force origin main`\nEOF",
+        "cat <<EOF\nbefore `git push -f` after\nEOF",
+        "cat <<-EOF\n\tx `git push -f` y\n\tEOF",
+        "cat <<EOF\n$(git push --force origin main)\nEOF",
+        "cat <<-EOF\n\t$(git push -f)\n\tEOF",
+    ] {
+        assert!(runs_push(cmd), "{cmd:?}: {:?}", p(cmd));
+    }
+}
+
+#[test]
+fn quoted_heredocs_and_escaped_backticks_run_nothing() {
+    for cmd in [
+        "cat <<'EOF'\n`git push -f`\n$(git push -f)\nEOF",
+        "cat <<\"EOF\"\n`git push -f`\n$(git push -f)\nEOF",
+        "cat <<EOF\n\\`git push -f\\`\nEOF",
+    ] {
+        assert!(!runs_push(cmd), "{cmd:?}: {:?}", p(cmd));
+    }
+}
+
+#[test]
+fn unterminated_backtick_in_a_heredoc_is_a_syntax_error() {
+    assert!(matches!(parse("cat <<EOF\n`git push -f\nEOF", &Env::new()), Err(ParseError::Syntax(_))));
+}
