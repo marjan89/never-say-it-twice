@@ -240,7 +240,10 @@ fn tell_operator(mut ans: Answer) -> Answer {
         Some(Decision::Ask) => "asks you about",
         _ => return ans,
     };
-    ans.notices.push(format!("gate {verb} this call:\n{}", ans.reasons.join("\n")));
+    ans.notices.push(format!(
+        "gate {verb} this call:\n{}",
+        ans.reasons.join("\n")
+    ));
     ans
 }
 
@@ -310,7 +313,8 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
     for warning in ctx.store.redactor()?.warnings() {
-        let n = format!("gate: the secret-file search was incomplete: {warning}. Run `gate doctor`.");
+        let n =
+            format!("gate: the secret-file search was incomplete: {warning}. Run `gate doctor`.");
         ans.context.push(n.clone());
         ans.notices.push(n);
     }
@@ -989,10 +993,16 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
 /// through (open), loud to the agent and to the operator either way.
 fn uncertain(config: &Config, ans: &mut Answer, msg: String) {
     match config.fail_mode {
-        FailMode::Closed => ans.decide(Decision::Deny, format!("{msg} (denied: fail_mode = closed)")),
+        FailMode::Closed => ans.decide(
+            Decision::Deny,
+            format!("{msg} (denied: fail_mode = closed)"),
+        ),
         FailMode::Open => {
-            ans.context.push(format!("{msg} (let through: fail_mode = open)"));
-            ans.notices.push(format!("gate (fail open): {msg}; allowed because fail_mode = open"));
+            ans.context
+                .push(format!("{msg} (let through: fail_mode = open)"));
+            ans.notices.push(format!(
+                "gate (fail open): {msg}; allowed because fail_mode = open"
+            ));
         }
     }
 }

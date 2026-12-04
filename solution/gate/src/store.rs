@@ -95,16 +95,25 @@ impl Rules {
         }
         let digits = given.chars().filter(|c| c.is_ascii_hexdigit()).count();
         if digits < 8 || !given.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-            bail!("no rule with id {given} in .claude/gate/rules/ (give the full id or its last 8 or more hex digits)");
+            bail!(
+                "no rule with id {given} in .claude/gate/rules/ (give the full id or its last 8 or more hex digits)"
+            );
         }
-        let found: Vec<&Rule> = self.rules.iter().filter(|r| r.id.ends_with(&given)).collect();
+        let found: Vec<&Rule> = self
+            .rules
+            .iter()
+            .filter(|r| r.id.ends_with(&given))
+            .collect();
         match found.as_slice() {
             [one] => Ok(one),
             [] => bail!("no rule with id {given} in .claude/gate/rules/"),
             many => bail!(
                 "{given} matches {} rules; give more of the id: {}",
                 many.len(),
-                many.iter().map(|r| r.id.as_str()).collect::<Vec<_>>().join(", ")
+                many.iter()
+                    .map(|r| r.id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         }
     }
@@ -188,9 +197,15 @@ impl Store {
     /// removed outside gate (`git clean -fdx`, `git stash -u`) and must be
     /// restored before anything is let through.
     pub fn shadow_has_rules(&self) -> bool {
-        let Some(shadow) = &self.shadow else { return false };
+        let Some(shadow) = &self.shadow else {
+            return false;
+        };
         fs::read_dir(shadow)
-            .map(|entries| entries.filter_map(|e| e.ok()).any(|e| e.path().extension().is_some_and(|x| x == "toml")))
+            .map(|entries| {
+                entries
+                    .filter_map(|e| e.ok())
+                    .any(|e| e.path().extension().is_some_and(|x| x == "toml"))
+            })
             .unwrap_or(false)
     }
 
@@ -753,7 +768,6 @@ fn set_modes(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-
 /// Most entries `path_exists` looks at under one glob's literal prefix
 /// before it gives up loudly.
 const WALK_LIMIT: usize = 200_000;
@@ -783,12 +797,16 @@ pub fn path_exists(root: &Path, glob: &str) -> Result<bool> {
     let mut stack = vec![base];
     let mut seen = 0usize;
     while let Some(dir) = stack.pop() {
-        let entries = fs::read_dir(&dir).with_context(|| format!("reading {} for {glob:?}", dir.display()))?;
+        let entries = fs::read_dir(&dir)
+            .with_context(|| format!("reading {} for {glob:?}", dir.display()))?;
         for entry in entries {
             let entry = entry?;
             seen += 1;
             if seen > WALK_LIMIT {
-                bail!("more than {WALK_LIMIT} entries under {} to check {glob:?}; use a narrower glob", prefix.display());
+                bail!(
+                    "more than {WALK_LIMIT} entries under {} to check {glob:?}; use a narrower glob",
+                    prefix.display()
+                );
             }
             let path = entry.path();
             let rel = path.strip_prefix(root).unwrap_or(&path);

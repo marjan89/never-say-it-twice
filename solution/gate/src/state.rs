@@ -304,9 +304,8 @@ impl<'a> State<'a> {
         let all = self.failures()?;
         let before = all.len();
         let day_ago = chrono::Utc::now() - chrono::Duration::days(1);
-        let fresh = |f: &Failure| {
-            chrono::DateTime::parse_from_rfc3339(&f.at).is_ok_and(|t| t > day_ago)
-        };
+        let fresh =
+            |f: &Failure| chrono::DateTime::parse_from_rfc3339(&f.at).is_ok_and(|t| t > day_ago);
         let (mine, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|f| f.session == session);
         let others: Vec<Failure> = others.into_iter().filter(fresh).collect();
         if mine.len() + others.len() != before || !mine.is_empty() {

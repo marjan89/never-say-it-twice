@@ -60,24 +60,43 @@ mod tests {
         let d = repo("ref: refs/heads/main\n");
         fs::create_dir_all(d.path().join("src")).unwrap();
         let src = d.path().join("src");
-        assert_eq!(run(&src, &["git", "branch", "--show-current"]).as_deref(), Some("main"));
-        assert_eq!(run(&src, &["git", "rev-parse", "--abbrev-ref", "HEAD"]).as_deref(), Some("main"));
+        assert_eq!(
+            run(&src, &["git", "branch", "--show-current"]).as_deref(),
+            Some("main")
+        );
+        assert_eq!(
+            run(&src, &["git", "rev-parse", "--abbrev-ref", "HEAD"]).as_deref(),
+            Some("main")
+        );
         let top = fs::canonicalize(d.path()).unwrap();
-        assert_eq!(run(&src, &["git", "rev-parse", "--show-toplevel"]).as_deref(), top.to_str());
-        assert_eq!(run(&src, &["pwd"]).as_deref(), fs::canonicalize(&src).unwrap().to_str());
+        assert_eq!(
+            run(&src, &["git", "rev-parse", "--show-toplevel"]).as_deref(),
+            top.to_str()
+        );
+        assert_eq!(
+            run(&src, &["pwd"]).as_deref(),
+            fs::canonicalize(&src).unwrap().to_str()
+        );
     }
 
     #[test]
     fn detached_head() {
         let d = repo("0123456789abcdef0123456789abcdef01234567\n");
         assert_eq!(run(d.path(), &["git", "branch", "--show-current"]), None);
-        assert_eq!(run(d.path(), &["git", "rev-parse", "--abbrev-ref", "HEAD"]).as_deref(), Some("HEAD"));
+        assert_eq!(
+            run(d.path(), &["git", "rev-parse", "--abbrev-ref", "HEAD"]).as_deref(),
+            Some("HEAD")
+        );
     }
 
     #[test]
     fn anything_else_gives_none() {
         let d = repo("ref: refs/heads/main\n");
-        assert_eq!(run(d.path(), &["git", "rev-parse", "HEAD"]), None, "unborn branch");
+        assert_eq!(
+            run(d.path(), &["git", "rev-parse", "HEAD"]),
+            None,
+            "unborn branch"
+        );
         assert_eq!(run(d.path(), &["echo", "hi"]), None);
         assert_eq!(run(&d.path().join("missing"), &["pwd"]), None);
     }

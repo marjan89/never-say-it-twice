@@ -137,7 +137,9 @@ fn hook(name: &str, dry_run: bool) -> ExitCode {
         let answer = hooks::run(event, &stdin)?;
         let cleaner = Cleaner::for_project(Some(&stdin));
         if cleaner.0.is_none()
-            && (answer.decision.is_some() || !answer.context.is_empty() || !answer.reasons.is_empty())
+            && (answer.decision.is_some()
+                || !answer.context.is_empty()
+                || !answer.reasons.is_empty())
         {
             anyhow::bail!("the secret redactor did not load, so gate cannot answer safely");
         }
@@ -164,7 +166,9 @@ fn hook(name: &str, dry_run: bool) -> ExitCode {
 fn hook_failed(event: Event, stdin: &str, msg: &str) -> ExitCode {
     let loud = format!("gate failed: {msg}");
     match event {
-        Event::PreToolUse if guarded(|| Ok(hooks::project_has_no_rules(stdin))).unwrap_or(false) => {
+        Event::PreToolUse
+            if guarded(|| Ok(hooks::project_has_no_rules(stdin))).unwrap_or(false) =>
+        {
             print_json(
                 json!({ "systemMessage": format!("{loud}\n(This project has no gate rules, so the call was let through.)") }),
             );

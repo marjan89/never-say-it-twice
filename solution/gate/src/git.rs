@@ -39,7 +39,9 @@ pub fn find(dir: &Path) -> Option<Repo> {
     let start = fs::canonicalize(dir).ok()?;
     for candidate in start.ancestors() {
         let dot_git = candidate.join(".git");
-        let Ok(meta) = fs::metadata(&dot_git) else { continue };
+        let Ok(meta) = fs::metadata(&dot_git) else {
+            continue;
+        };
         let git_dir = if meta.is_dir() {
             dot_git
         } else {
@@ -55,7 +57,11 @@ pub fn find(dir: &Path) -> Option<Repo> {
             Some(rel) => fs::canonicalize(git_dir.join(rel.trim())).ok()?,
             None => git_dir.clone(),
         };
-        return Some(Repo { toplevel: candidate.to_path_buf(), git_dir, common_dir });
+        return Some(Repo {
+            toplevel: candidate.to_path_buf(),
+            git_dir,
+            common_dir,
+        });
     }
     None
 }
@@ -140,7 +146,9 @@ pub fn aliases(repo: Option<&Repo>) -> HashMap<String, Vec<String>> {
         None => {
             if let Some(home) = std::env::var_os("HOME") {
                 let home = PathBuf::from(home);
-                let xdg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or(home.join(".config"));
+                let xdg = std::env::var_os("XDG_CONFIG_HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or(home.join(".config"));
                 files.push(xdg.join("git/config"));
                 files.push(home.join(".gitconfig"));
             }
@@ -178,7 +186,11 @@ fn alias_section(text: &str) -> Vec<(String, String)> {
     for line in joined {
         let line = line.trim();
         if line.starts_with('[') {
-            in_alias = line.trim_start_matches('[').trim_end_matches(']').trim().eq_ignore_ascii_case("alias");
+            in_alias = line
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .trim()
+                .eq_ignore_ascii_case("alias");
             continue;
         }
         if !in_alias || line.starts_with('#') || line.starts_with(';') {
@@ -186,7 +198,10 @@ fn alias_section(text: &str) -> Vec<(String, String)> {
         }
         if let Some((name, value)) = line.split_once('=') {
             let value = value.trim();
-            let value = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(value);
+            let value = value
+                .strip_prefix('"')
+                .and_then(|v| v.strip_suffix('"'))
+                .unwrap_or(value);
             out.push((name.trim().to_lowercase(), value.to_string()));
         }
     }
@@ -232,7 +247,11 @@ mod tests {
     fn packed_refs() {
         let d = tempfile::tempdir().unwrap();
         let git = repo_at(d.path(), "ref: refs/heads/feature\n");
-        fs::write(git.join("packed-refs"), format!("# pack-refs with: peeled\n{SHA} refs/heads/feature\n")).unwrap();
+        fs::write(
+            git.join("packed-refs"),
+            format!("# pack-refs with: peeled\n{SHA} refs/heads/feature\n"),
+        )
+        .unwrap();
         assert_eq!(head_sha(&find(d.path()).unwrap()).as_deref(), Some(SHA));
     }
 

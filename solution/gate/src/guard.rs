@@ -218,11 +218,16 @@ fn glob_hits(pattern: &Path, store: &Path) -> bool {
     if !text.contains(['*', '?', '[']) {
         return false;
     }
-    let Ok(glob) = globset::GlobBuilder::new(&text).literal_separator(true).build() else {
+    let Ok(glob) = globset::GlobBuilder::new(&text)
+        .literal_separator(true)
+        .build()
+    else {
         return false;
     };
     let matcher = glob.compile_matcher();
-    store.ancestors().any(|p| p.parent().is_some() && matcher.is_match(p))
+    store
+        .ancestors()
+        .any(|p| p.parent().is_some() && matcher.is_match(p))
 }
 
 /// Words of an argument that may be paths: the argument itself and the
@@ -365,7 +370,11 @@ pub fn expanded_text(command: &str) -> (String, bool) {
         for (delimiter, quoted, strip_tabs) in heredocs(line) {
             unquoted |= !quoted;
             for body in lines.by_ref() {
-                let end = if strip_tabs { body.trim_start_matches('\t') } else { body };
+                let end = if strip_tabs {
+                    body.trim_start_matches('\t')
+                } else {
+                    body
+                };
                 if end == delimiter {
                     break;
                 }
@@ -397,10 +406,16 @@ fn heredocs(line: &str) -> Vec<(String, bool, bool)> {
                 None => continue,
             },
             _ => {
-                let w: String = word.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                let w: String = word
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
                 // `\EOF` quotes it too.
                 if w.is_empty() && word.starts_with('\\') {
-                    let w: String = word[1..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                    let w: String = word[1..]
+                        .chars()
+                        .take_while(|c| c.is_alphanumeric() || *c == '_')
+                        .collect();
                     (w, true)
                 } else {
                     (w, false)
@@ -428,8 +443,14 @@ pub fn is_plain_launcher_call(command: &str, launcher: &str) -> bool {
 /// Does the text bash expands name gate's store? (Case-folded on macOS.)
 pub fn names_store(command: &str) -> bool {
     let (text, _) = expanded_text(command);
-    let text = fold_case(PathBuf::from(text)).to_string_lossy().into_owned();
-    text.contains(&fold_case(PathBuf::from(".claude/gate")).to_string_lossy().into_owned())
+    let text = fold_case(PathBuf::from(text))
+        .to_string_lossy()
+        .into_owned();
+    text.contains(
+        &fold_case(PathBuf::from(".claude/gate"))
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// Every invocation only reads (gate's own calls do not count as reading).
