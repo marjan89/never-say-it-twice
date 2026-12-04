@@ -212,7 +212,7 @@ fn redaction_is_idempotent() {
 // "Whole token": a secret whose first (last) character is a word character
 // (letter, digit, `_`) is not matched where a word character comes right
 // before (after) it, so `test` is not found in `testing`, and the
-// one-letter value `q` not in `quick`. An edge that is not a word character
+// value `qz` not in `qzx`. An edge that is not a word character
 // has no condition.
 
 fn dotenv_redactor(files: &[(&str, &str)]) -> (tempfile::TempDir, Redactor) {
@@ -243,7 +243,8 @@ fn assert_untouched(r: &Redactor, text: &str) {
 
 #[test]
 fn secret_named_dotenv_values_of_every_length_are_redacted_in_free_text() {
-    let values = ["q", "zq", "abc", "four", "fiver", "sixsix", "seven77"];
+    // One letter repeated ("q") is plain: the gitleaks global allowlist lets `^q+$` through.
+    let values = ["@", "zq", "abc", "four", "fiver", "sixsix", "seven77"];
     let env: String = values.iter().enumerate().map(|(i, v)| format!("V{i}_TOKEN={v}\n")).collect();
     let (_d, r) = dotenv_redactor(&[(".env", &env)]);
     for v in values {
@@ -262,9 +263,9 @@ fn plain_dotenv_values_are_not_redacted_by_value() {
 
 #[test]
 fn dotenv_secrets_match_whole_tokens_only_at_any_length() {
-    let env = "TEST_TOKEN=test\nLETTER_KEY=q\nN_SECRET=x4\nAPP_SECRET=zork\n";
+    let env = "TEST_TOKEN=test\nLETTER_KEY=qz\nN_SECRET=x4\nAPP_SECRET=zork\n";
     let (_d, r) = dotenv_redactor(&[(".env", env)]);
-    for text in ["testing contest test_run retest", "quick aqua", "ax4 x4y x40", "zorking workzork"] {
+    for text in ["testing contest test_run retest", "qzx aqz", "ax4 x4y x40", "zorking workzork"] {
         assert_untouched(&r, text);
     }
     assert_dotenv_hidden(&r, "port:{}/", "x4");
