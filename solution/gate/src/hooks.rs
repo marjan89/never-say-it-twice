@@ -320,6 +320,13 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
+    if let Err(reason) = turn_on_pipefail() {
+        let n = format!(
+            "gate: could not turn on pipefail ({reason}); a failing command piped into another can look like success."
+        );
+        ans.context.push(n.clone());
+        ans.notices.push(n);
+    }
     if let Some(other) = ctx.store.foreign_shadow() {
         let n = format!(
             "gate: found rules from another project at this path (repo {other}); not restored. \
@@ -405,6 +412,41 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
         ans.notices.push(n);
     }
     Ok(ans)
+}
+
+/// The line SessionStart adds to CLAUDE_ENV_FILE (operator decision,
+/// revises D6): Claude Code sources that file before each Bash command, so
+/// `cmd | tail` fails when cmd fails and PostToolUseFailure sees it.
+pub const PIPEFAIL_LINE: &str =
+    "set -o pipefail 2>/dev/null || true # gate: failing pipeline stages fail the call";
+
+/// Add PIPEFAIL_LINE to CLAUDE_ENV_FILE once. Err: why it could not.
+fn turn_on_pipefail() -> std::result::Result<(), String> {
+    let Some(path) = std::env::var_os("CLAUDE_ENV_FILE").filter(|p| !p.is_empty()) else {
+        return Err("CLAUDE_ENV_FILE is not set".into());
+    };
+    let path = PathBuf::from(path);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("reading {}: {e}", path.display())),
+    };
+    if text.lines().any(|l| l == PIPEFAIL_LINE) {
+        return Ok(());
+    }
+    let mut line = String::new();
+    if !text.is_empty() && !text.ends_with('\n') {
+        line.push('\n');
+    }
+    line.push_str(PIPEFAIL_LINE);
+    line.push('\n');
+    use std::io::Write as _;
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| f.write_all(line.as_bytes()))
+        .map_err(|e| format!("writing {}: {e}", path.display()))
 }
 
 /// D2: offer once to turn hand-written CLAUDE.md lines into rules; report
@@ -1297,6 +1339,11 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     }
     let tool = raw["tool_name"].as_str().unwrap_or("").to_string();
     let input = &raw["tool_input"];
+    // Exit code 141 (SIGPIPE): under pipefail, `cmd | head` ends this way
+    // when head stops reading. Not a failure.
+    if tool == "Bash" && raw["error"].as_str().and_then(|e| e.lines().next()) == Some("Exit code 141") {
+        return Ok(ans);
+    }
     // gate's own commands report their errors themselves, with the fix;
     // they teach nothing about the project.
     if tool == "Bash"

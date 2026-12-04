@@ -281,6 +281,78 @@ fn the_claude_md_import_offer_puts_source_under_provenance() {
     assert!(ctx.contains("[provenance] source = \"operator\""), "{ctx}");
 }
 
+// ---- pipefail (operator decision, revises D6) ----
+
+const PIPEFAIL: &str = "set -o pipefail 2>/dev/null || true # gate: failing pipeline stages fail the call";
+
+#[test]
+fn session_start_turns_on_pipefail_once() {
+    let p = Project::new();
+    let env_file = p.path("claude-env.sh");
+    std::fs::write(&env_file, "export A=1\n").unwrap();
+    let env = [("CLAUDE_ENV_FILE", env_file.to_str().unwrap())];
+    for source in ["startup", "resume", "compact"] {
+        let out = p.hook_env("session-start", "session_start", json!({"source": source}), &env);
+        assert_eq!(out.code, 0, "{}", out.stderr);
+        assert!(!out.stdout.contains("could not turn on pipefail"), "{}", out.stdout);
+    }
+    let text = std::fs::read_to_string(&env_file).unwrap();
+    assert!(text.starts_with("export A=1\n"), "the file's own lines stay: {text}");
+    assert_eq!(text.matches(PIPEFAIL).count(), 1, "written once: {text}");
+}
+
+#[test]
+fn without_an_env_file_pipefail_is_reported_loudly() {
+    let p = Project::new();
+    let out = p.hook("session-start", "session_start", json!({}));
+    let msg = "gate: could not turn on pipefail (CLAUDE_ENV_FILE is not set); a failing command piped into another can look like success.";
+    assert!(out.system_message().contains(msg), "{}", out.stdout);
+    assert!(out.context().contains(msg), "{}", out.stdout);
+}
+
+#[test]
+fn an_unwritable_env_file_is_reported_loudly() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Project::new();
+    let env_file = p.path("claude-env.sh");
+    std::fs::write(&env_file, "").unwrap();
+    std::fs::set_permissions(&env_file, std::fs::Permissions::from_mode(0o400)).unwrap();
+    let out = p.hook_env("session-start", "session_start", json!({}), &[("CLAUDE_ENV_FILE", env_file.to_str().unwrap())]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.system_message().contains("gate: could not turn on pipefail ("), "{}", out.stdout);
+    assert!(out.context().contains("a failing command piped into another can look like success"), "{}", out.stdout);
+}
+
+/// Exit code 141: a reader (`head`) closed the pipe early. Under pipefail
+/// that is how `cmd | head` ends, not a failure.
+#[test]
+fn exit_141_is_not_a_failure() {
+    let p = Project::new();
+    p.start_turn("show the first line");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0); // only a lesson could block Stop
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": "yes | head -1"}, "error": "Exit code 141\ny"}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    assert!(!p.read_opt(".claude/gate/state/failures.jsonl").unwrap_or_default().contains("yes | head"));
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(!stop.blocked_stop(), "{}", stop.stdout);
+}
+
+#[test]
+fn exit_2_is_still_a_failure() {
+    let p = Project::new();
+    p.start_turn("run it");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(stop.blocked_stop(), "{}", stop.stdout);
+    assert!(stop.reason().contains("Exit code 2"), "{}", stop.reason());
+}
+
 #[test]
 fn stop_clears_failures() {
     let p = Project::new();
