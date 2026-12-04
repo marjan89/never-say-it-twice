@@ -91,14 +91,28 @@ fn missing_anchor_marks_rule_stale() {
 }
 
 #[test]
-fn scope_paths_are_implicit_anchors() {
+fn persist_fills_anchors_from_matching_scope_paths() {
     let p = Project::new();
     p.write("src/ui/a.rs", "");
-    p.rule(R1, "UI uses tokens", "[scope]\npaths = [\"src/ui/**\"]\n");
+    p.start_turn("UI uses tokens");
+    let stdin = "rule = \"UI uses tokens\"\nwhy = \"one palette\"\n[scope]\npaths = [\"src/ui/**\", \"src/legacy/**\"]\n";
+    let out = p.gate(&["persist"], stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let id = std::fs::read_dir(p.path(".claude/gate/rules")).unwrap().next().unwrap().unwrap().path();
+    let id = id.file_stem().unwrap().to_str().unwrap().to_string();
+    let saved = gate::schema::Rule::from_toml(&p.rule_file(&id)).unwrap();
+    assert_eq!(saved.scope.anchors, vec!["src/ui/**".to_string()], "only paths that match at save time");
+    std::fs::remove_file(p.path("src/ui/a.rs")).unwrap();
+    p.hook("session-start", "session_start", json!({}));
+    assert!(p.rule_file(&id).contains("status = \"stale\""), "{}", p.rule_file(&id));
+}
+
+#[test]
+fn scope_paths_without_anchors_do_not_make_a_rule_stale() {
+    let p = Project::new();
     p.rule(R2, "Legacy needs care", "[scope]\npaths = [\"src/legacy/**\"]\n");
     p.hook("session-start", "session_start", json!({}));
-    assert!(p.rule_file(R1).contains("status = \"active\"") || !p.rule_file(R1).contains("status ="));
-    assert!(p.rule_file(R2).contains("status = \"stale\""), "{}", p.rule_file(R2));
+    assert!(!p.rule_file(R2).contains("status = \"stale\""), "{}", p.rule_file(R2));
 }
 
 #[test]

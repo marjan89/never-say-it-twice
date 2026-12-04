@@ -68,7 +68,7 @@ tools = ["Bash"]             # Bash | Edit | Write | Read | ... ; empty = any
 paths = []                   # globs from project root, e.g. "src/ui/**/*.rs"
 triggers = []                # words matched against the user's prompt (UserPromptSubmit)
 anchors = []                 # paths whose disappearance makes the rule stale;
-                             # scope.paths are implicit anchors
+                             # persist fills it with the scope paths that match at save time
 
 [[violation]]                # any block matching -> the call breaks the rule
 tool = "Bash"
