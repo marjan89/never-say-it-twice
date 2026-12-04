@@ -824,8 +824,11 @@ pub fn ancestor_check(rec: &Path, project: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// CLAUDE.md, CLAUDE.local.md and .claude/CLAUDE.md in the folders above
-/// `project`, up to /. The project must still exist: a check that cannot
+/// Claude Code memory files in the folders above `project`, up to /:
+/// CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md and .claude/rules/*.md,
+/// names compared without case (macOS file systems ignore it). Anything else,
+/// such as .claude/settings.local.json, is not memory and passes. The project
+/// must still exist and every folder must be readable: a check that cannot
 /// look fails loud.
 pub fn parent_claude_md(project: &Path) -> Result<Vec<String>, String> {
     if !project.is_dir() {
@@ -835,15 +838,40 @@ pub fn parent_claude_md(project: &Path) -> Result<Vec<String>, String> {
             project.display()
         ));
     }
+    // (path, lowercased name) of each entry of `dir`; a missing dir is empty.
+    let list = |dir: &Path| -> Result<Vec<(PathBuf, String)>, String> {
+        match fs::read_dir(dir) {
+            Ok(entries) => Ok(entries
+                .filter_map(|e| e.ok())
+                .map(|e| (e.path(), e.file_name().to_string_lossy().to_lowercase()))
+                .collect()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+            Err(e) => Err(format!("cannot read {} to check it for CLAUDE.md files: {e}", dir.display())),
+        }
+    };
     let mut found = vec![];
     for dir in project.ancestors().skip(1) {
-        for name in ["CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md"] {
-            let path = dir.join(name);
-            if path.exists() {
+        for (path, name) in list(dir)? {
+            if name == "claude.md" || name == "claude.local.md" {
                 found.push(path.to_string_lossy().into_owned());
+            }
+            if name == ".claude" && path.is_dir() {
+                for (inner, inner_name) in list(&path)? {
+                    if inner_name == "claude.md" {
+                        found.push(inner.to_string_lossy().into_owned());
+                    }
+                    if inner_name == "rules" && inner.is_dir() {
+                        for (rule, rule_name) in list(&inner)? {
+                            if rule_name.ends_with(".md") {
+                                found.push(rule.to_string_lossy().into_owned());
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+    found.sort();
     Ok(found)
 }
 

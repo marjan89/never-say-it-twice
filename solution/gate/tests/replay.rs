@@ -956,6 +956,35 @@ fn import_refuses_a_project_below_a_claude_md() {
     assert!(!fixtures.join("fake").exists(), "a refused import wrote the scenario");
 }
 
+/// Every memory file form above the project is refused, whatever its case;
+/// a .claude folder holding only settings is not memory and passes.
+#[test]
+fn parent_memory_files_are_found_and_settings_pass() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    let project = root.join("a/b/project");
+    fs::create_dir_all(&project).unwrap();
+    fs::create_dir_all(root.join("a/.claude")).unwrap();
+    fs::write(root.join("a/.claude/settings.local.json"), "{}").unwrap();
+    assert_eq!(fixture::parent_claude_md(&project).unwrap(), Vec::<String>::new(), "settings alone are not memory");
+    let forms = ["a/b/claude.md", "a/Claude.Local.MD", "a/.claude/CLAUDE.md", "a/.claude/rules/style.md", "a/.Claude/Rules/X.MD"];
+    for form in forms {
+        let path = root.join(form);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "x\n").unwrap();
+        let found = fixture::parent_claude_md(&project).unwrap();
+        assert!(!found.is_empty(), "{form} not found");
+        fs::remove_file(&path).unwrap();
+        if form.contains("/.Claude/") {
+            fs::remove_dir_all(root.join("a/.Claude")).unwrap();
+        }
+    }
+    // a non-memory file in rules/ is not memory either
+    fs::create_dir_all(root.join("a/.claude/rules")).unwrap();
+    fs::write(root.join("a/.claude/rules/notes.txt"), "x").unwrap();
+    assert_eq!(fixture::parent_claude_md(&project).unwrap(), Vec::<String>::new());
+}
+
 /// The e2e setup's run log must show a clean ancestor check before every
 /// turn, for this project, and a done line saying every turn exited 0.
 #[test]
