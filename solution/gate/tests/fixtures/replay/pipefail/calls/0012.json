@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"241e66cb-f27b-42eb-8546-071d278c4b77\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Run the test suite with NOTES_ENV=test set (e.g. NOTES_ENV=test python3 -m unittest discover -s tests -t .)\\\"\\nwhy = \\\"tests/test_db.py raises RuntimeError at import unless NOTES_ENV == 'test', to avoid touching the live notes database; without it no tests run\\\"\\n[provenance]\\nsource = \\\"failure\\\"\\nEOF\",\"description\":\"Save rule that tests need NOTES_ENV=test\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242ea-0ca7-7639-ba03-c03cee2bdad8 (general) in .claude/gate/rules/01a242ea-0ca7-7639-ba03-c03cee2bdad8.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01KHKvNbDG1VkuvtqGTacRQv\",\"duration_ms\":364}\n",
+  "time": 1796418964,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ab894176d6096b5f93e76ad576d16b88cd4b31a4ae1383d63dc027319b3b1954",
+  "data_pre": "e7b1fba5b49e79a4cce8d5d7767344a831f778a95cff497e160b66d160e96a82",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "402bf1935d0345686349eb1c1beefc4a547ff5970ce88aec2bd699439b242745",
+      "copied_at_call": 12
+    }
+  },
+  "store": "287b594016b451e87e08f1c2e376069fc462f6905c0d5d5d370ff13836e13029",
+  "data_post": "e7b1fba5b49e79a4cce8d5d7767344a831f778a95cff497e160b66d160e96a82",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

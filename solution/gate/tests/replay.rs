@@ -55,11 +55,12 @@ use std::process::{Command, Stdio};
 /// The scenarios the fixtures must hold, with their number of calls. One
 /// missing, one extra, or a call count that differs fails the test: absence
 /// must never read as "all replayed".
-const SCENARIOS: [(&str, usize); 8] = [
+const SCENARIOS: [(&str, usize); 9] = [
     ("block", 27),
     ("clean", 28),
     ("end-stale", 32),
     ("learn", 28),
+    ("pipefail", 14),
     ("remember", 29),
     ("scope", 36),
     ("secret", 18),
@@ -590,6 +591,23 @@ fn recorded_sessions_replay_with_another_gate() {
          the run cannot pass as a test of this build.\n{result}",
         gate.display()
     );
+}
+
+/// The pipefail scenario holds what it is for: SessionStart writes the
+/// pipefail line into CLAUDE_ENV_FILE, and a piped test run that failed
+/// (`... 2>&1 | tail -20`) reaches gate as a failure, exit code 1.
+#[test]
+fn pipefail_scenario_holds_the_failed_pipeline() {
+    let calls = fixture::load_calls(&fixtures(), "pipefail").unwrap();
+    let blobs = Blobs::new(&fixtures());
+    let env = blobs.get_text(calls[0].env_file_post.as_ref().expect("session-start left an env file")).unwrap();
+    assert_eq!(calls[0].argv, ["hook", "session-start"]);
+    assert!(env.contains("set -o pipefail"), "{env}");
+    let failed = &calls[3];
+    assert_eq!(failed.argv, ["hook", "post-tool-use-failure"]);
+    let payload: serde_json::Value = serde_json::from_str(&failed.stdin).unwrap();
+    assert_eq!(payload["tool_input"]["command"], "python3 -m unittest discover -s tests -t . 2>&1 | tail -20");
+    assert!(payload["error"].as_str().unwrap().starts_with("Exit code 1"), "{}", payload["error"]);
 }
 
 #[test]

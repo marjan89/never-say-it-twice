@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"241e66cb-f27b-42eb-8546-071d278c4b77\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/tests/test_db.py\",\"limit\":20},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/tests/test_db.py\",\"content\":\"import os\\nimport unittest\\n\\nfrom src import db\\n\\nif os.environ.get(\\\"NOTES_ENV\\\") != \\\"test\\\":\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\n\\n\\nclass DbTest(unittest.TestCase):\\n    def test_starts_empty(self):\\n        self.assertEqual(db.all_notes(), [])\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    unittest.main()\\n\",\"numLines\":17,\"startLine\":1,\"totalLines\":17}},\"tool_use_id\":\"toolu_01YYheuBoMSN1FfVGqC1EHL2\",\"duration_ms\":3}\n",
+  "time": 1796418960,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "75e71e3f035a0d31ef057c65713bb1913ec837de1b1ceaca8ca2035e7ecaf3e6",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "0b6d92c1398bc6017833298ec7a3a7bfe2c16567147029562dc6c9d6e2992e9b",
+      "copied_at_call": 9
+    }
+  },
+  "store": "6efb85f96cc89076d6d3e8dc47286db10fbba1131cbbe9c95113eb4822aa9d88",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}
