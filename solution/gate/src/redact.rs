@@ -64,6 +64,8 @@ pub struct Redactor {
     global_allowlist: Allowlist,
     /// Literal secret values and their encoded forms, with the id to report.
     known: Vec<Known>,
+    /// All of `known` in one search; None when there is nothing to find.
+    known_search: Option<KnownSearch>,
     /// What could not be searched for secret files; see `warnings()`.
     warnings: Vec<String>,
 }
@@ -99,7 +101,9 @@ impl Redactor {
                 values.push(("env", value));
             }
         }
-        Ok(Redactor { rules, global_allowlist, known: known_forms(values), warnings })
+        let known = known_forms(values);
+        let known_search = KnownSearch::new(&known)?;
+        Ok(Redactor { rules, global_allowlist, known, known_search, warnings })
     }
 
     /// Searches for secret files that stopped early (a huge tree without
@@ -182,22 +186,25 @@ impl Redactor {
     }
 
     fn known_spans(&self, text: &str, spans: &mut Vec<Span>) {
-        if self.known.is_empty() {
-            return;
-        }
-        for known in &self.known {
-            for (start, _) in text.match_indices(known.form.as_str()) {
-                let end = start + known.form.len();
-                if known.glued || on_token_boundary(text, start, end) {
-                    spans.push(Span { start, end, id: known.id.to_string() });
-                }
-            }
+        let Some(search) = &self.known_search else { return };
+        for (start, end, id) in search.find_all(text) {
+            spans.push(Span { start, end, id: id.to_string() });
         }
         // A known value hidden inside base64, e.g. `Basic base64(user:pass)`.
+        // A long value is looked for in the raw bytes; any value, short ones
+        // too, as a whole token when the bytes decode to printable text (a
+        // short value turns up by chance in the random bytes most words
+        // decode to).
         for token in base64_token_regex().find_iter(text) {
             let Some(decoded) = decode_base64(token.as_str()) else { continue };
-            if let Some(known) = self.known.iter().find(|k| k.raw && contains_bytes(&decoded, k.form.as_bytes())) {
-                spans.push(Span { start: token.start(), end: token.end(), id: known.id.to_string() });
+            let in_bytes = self.known.iter().find(|k| k.raw && k.long && contains_bytes(&decoded, k.form.as_bytes())).map(|k| k.id);
+            let in_text = || {
+                let decoded = std::str::from_utf8(&decoded).ok()?;
+                let printable = decoded.chars().all(|c| !c.is_control() || c.is_whitespace());
+                if printable { search.find_all(decoded).first().map(|(_, _, id)| *id) } else { None }
+            };
+            if let Some(id) = in_bytes.or_else(in_text) {
+                spans.push(Span { start: token.start(), end: token.end(), id: id.to_string() });
             }
         }
     }
@@ -960,10 +967,13 @@ fn is_not_a_secret(v: &str) -> bool {
     v.is_empty() || v.chars().all(|c| c.is_ascii_digit() || ".,_+-:".contains(c)) || is_bool_word(v) || is_placeholder(v)
 }
 
-/// A known value (from `.env*` or the environment) is matched anywhere in
-/// the text only when it is 8+ characters, or 6+ with three character
-/// classes: "test" as a password must not turn "cargo test" into a marker.
-/// In a credential context (`DB_PASSWORD=test`) the patterns still catch it.
+/// A known value from the environment, `.npmrc` or `.pgpass` is matched
+/// anywhere in the text only when it is 8+ characters, or 6+ with three
+/// character classes: a short password "test" in the environment does not
+/// turn "cargo test" into a marker. In a credential context
+/// (`DB_PASSWORD=test`) the patterns still catch it. Values from `.env*`
+/// files are matched at any length (operator ruling 2026-12-04), see
+/// `known_forms`.
 fn worth_matching_anywhere(v: &str) -> bool {
     let n = v.chars().count();
     let classes = [
@@ -1018,6 +1028,8 @@ struct Known {
     raw: bool,
     /// Matched inside longer words too, not only as a whole token.
     glued: bool,
+    /// Long enough to look for in the raw bytes of a base64 token.
+    long: bool,
 }
 
 /// Directories never searched for secret files.
@@ -1154,8 +1166,9 @@ fn secret_file_values(root: &Path, warnings: &mut Vec<String>) -> anyhow::Result
 }
 
 /// `KEY=value` lines (with optional `export`, quotes, multi-line double
-/// quotes and inline comments). Which values count depends on the key: see
-/// `SecretName`; under a plain name only values that look random do.
+/// quotes and inline comments). Every value counts, whatever its key and
+/// length (operator ruling 2026-12-04): `PORT=3000` makes `3000` a secret.
+/// Only an empty value, or one of spaces only, has nothing to redact.
 /// The lines of a multi-line value (a PEM key) also count one by one.
 fn dotenv_values(content: &str) -> Vec<String> {
     let mut out = vec![];
@@ -1190,15 +1203,12 @@ fn dotenv_values(content: &str) -> Vec<String> {
             }
         } else if let Some(rest) = raw.strip_prefix('\'') {
             rest.rsplit_once('\'').map(|(v, _)| v).unwrap_or(rest).to_string()
+        } else if raw.starts_with('#') {
+            String::new() // `KEY= # comment`
         } else {
             raw.split(" #").next().unwrap_or("").trim().to_string()
         };
-        let keep = match secret_name_strength(key) {
-            SecretName::Strong => !is_trivial_value(&value),
-            SecretName::Weak => looks_secret_for_weak_name(&value),
-            SecretName::No => looks_random(&value),
-        };
-        if keep {
+        if !key.is_empty() && !value.trim().is_empty() {
             if value.contains('\n') {
                 out.extend(value.lines().map(str::trim).filter(|l| l.len() >= 16 && !l.starts_with("-----")).map(String::from));
             }
@@ -1276,39 +1286,83 @@ fn pgpass_values(content: &str) -> Vec<String> {
 fn known_forms(values: Vec<(&'static str, String)>) -> Vec<Known> {
     let mut out: Vec<Known> = vec![];
     let mut seen = std::collections::HashSet::new();
-    let mut add = |out: &mut Vec<Known>, form: String, id, raw, glued| {
+    let mut add = |out: &mut Vec<Known>, form: String, id, raw, glued, long| {
         if !form.is_empty() && seen.insert(form.clone()) {
-            out.push(Known { form, id, raw, glued });
+            out.push(Known { form, id, raw, glued, long });
         }
     };
-    for (id, value) in values.into_iter().filter(|(_, v)| worth_matching_anywhere(v)) {
+    // `.env*` values count at any length (operator ruling 2026-12-04);
+    // other sources only when long enough (see `worth_matching_anywhere`).
+    let counts = |id: &str, v: &str| (id == "dotenv" && !v.trim().is_empty()) || worth_matching_anywhere(v);
+    for (id, value) in values.into_iter().filter(|(id, v)| counts(id, v)) {
         // A real token (12+ random-looking chars) is found even when glued to
         // other text (`tok_<value>`); a word-like value only as its own token.
         let glued = value.chars().count() >= 12 && looks_random(&value);
+        let long = worth_matching_anywhere(&value);
         let json = serde_json::to_string(&value).expect("a string serializes");
-        add(&mut out, value.clone(), id, true, glued);
-        add(&mut out, json[1..json.len() - 1].to_string(), id, false, glued);
-        add(&mut out, percent_encode(&value, false, true), id, false, glued);
-        add(&mut out, percent_encode(&value, false, false), id, false, glued);
-        add(&mut out, percent_encode(&value, true, true), id, false, glued);
+        add(&mut out, value.clone(), id, true, glued, long);
+        add(&mut out, json[1..json.len() - 1].to_string(), id, false, glued, long);
+        add(&mut out, percent_encode(&value, false, true), id, false, glued, long);
+        add(&mut out, percent_encode(&value, false, false), id, false, glued, long);
+        add(&mut out, percent_encode(&value, true, true), id, false, glued, long);
     }
     // Longest forms first; the raw values are what base64 tokens are checked for.
     out.sort_by(|a, b| b.raw.cmp(&a.raw).then(b.form.len().cmp(&a.form.len())));
     out
 }
 
-/// Whether `text[start..end]` stands as its own token: a value that starts
-/// or ends with a word character must not continue a longer word, so the
-/// value `postgres` does not hit `postgresql`.
-fn on_token_boundary(text: &str, start: usize, end: usize) -> bool {
-    let word = |c: char| c.is_alphanumeric() || c == '_';
-    let inner_first = text[start..end].chars().next();
-    let inner_last = text[start..end].chars().next_back();
-    let before = text[..start].chars().next_back();
-    let after = text[end..].chars().next();
-    let joins_before = inner_first.is_some_and(word) && before.is_some_and(word);
-    let joins_after = inner_last.is_some_and(word) && after.is_some_and(word);
-    !joins_before && !joins_after
+/// Every known form in one regex, so many short values cost one pass, not
+/// one pass each. A form whose first (last) character is a word character
+/// gets `\b` on that side: it must not continue a longer word, so the value
+/// `postgres` does not hit `postgresql` and `3000` does not hit `30001`. A
+/// side that is not a word character has no condition (`localhost:3000`).
+/// Glued forms (random tokens, see `known_forms`) have no `\b` at all.
+/// Matching is case-sensitive.
+#[derive(Debug)]
+struct KnownSearch {
+    regex: Regex,
+    ids: std::collections::HashMap<String, &'static str>,
+}
+
+impl KnownSearch {
+    fn new(known: &[Known]) -> anyhow::Result<Option<KnownSearch>> {
+        if known.is_empty() {
+            return Ok(None);
+        }
+        let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+        // Longest first: of the forms that match at one position the longest
+        // wins, and it covers the shorter ones.
+        let mut sorted: Vec<&Known> = known.iter().collect();
+        sorted.sort_by(|a, b| b.form.len().cmp(&a.form.len()));
+        let alternatives: Vec<String> = sorted
+            .iter()
+            .map(|k| {
+                let before = if !k.glued && word(k.form.chars().next()) { r"\b" } else { "" };
+                let after = if !k.glued && word(k.form.chars().next_back()) { r"\b" } else { "" };
+                format!("{before}{}{after}", regex::escape(&k.form))
+            })
+            .collect();
+        let regex = regex::RegexBuilder::new(&alternatives.join("|"))
+            .size_limit(256 << 20)
+            .build()
+            .map_err(|e| anyhow::anyhow!("cannot build the search for {} known secret values: {e}", known.len()))?;
+        let ids = known.iter().map(|k| (k.form.clone(), k.id)).collect();
+        Ok(Some(KnownSearch { regex, ids }))
+    }
+
+    /// Every match as (start, end, id), overlapping ones too: the search
+    /// starts again one character after each match start, so of "one two"
+    /// and "two three" in "one two three" both are found.
+    fn find_all(&self, text: &str) -> Vec<(usize, usize, &'static str)> {
+        let mut out = vec![];
+        let mut at = 0;
+        while let Some(m) = self.regex.find_at(text, at) {
+            let id = self.ids.get(m.as_str()).copied().expect("every match is a known form");
+            out.push((m.start(), m.end(), id));
+            at = m.start() + text[m.start()..].chars().next().map_or(1, char::len_utf8);
+        }
+        out
+    }
 }
 
 /// encodeURIComponent; `plus` writes a space as `+` (form encoding).
