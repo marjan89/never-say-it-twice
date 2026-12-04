@@ -646,6 +646,34 @@ fn synthetic_hooks_puts_the_secret_on_gates_write_paths() {
     assert!(calls[persist].stderr.contains("redacted 1 secret"), "{}", calls[persist].stderr);
 }
 
+/// The learn scenario (gate 104e717) holds what it is for: the opening
+/// probe (`ls; ...; cat CLAUDE.md 2>/dev/null`) failed but is no lesson, the
+/// real test failure is, and Stop asks about that one failure only.
+#[test]
+fn learn_scenario_keeps_the_real_failure_and_drops_the_probe() {
+    let calls = fixture::load_calls(&fixtures(), "learn").unwrap();
+    let blobs = Blobs::new(&fixtures());
+    let failures = |n: usize| -> String {
+        let entries = blobs.manifest(&calls[n].store).unwrap();
+        match entries.iter().find(|e| e.path == ".claude/gate/state/failures.jsonl") {
+            Some(e) => blobs.get_text(e.blob.as_ref().unwrap()).unwrap(),
+            None => String::new(),
+        }
+    };
+    let payload = |n: usize| -> serde_json::Value { serde_json::from_str(&calls[n].stdin).unwrap() };
+    assert_eq!(calls[3].argv, ["hook", "post-tool-use-failure"]);
+    assert!(payload(3)["tool_input"]["command"].as_str().unwrap().starts_with("ls; "), "{}", payload(3));
+    assert!(failures(3).trim().is_empty(), "the probe was recorded as a failure: {}", failures(3));
+    assert_eq!(calls[7].argv, ["hook", "post-tool-use-failure"]);
+    assert_eq!(failures(7).lines().count(), 1, "{}", failures(7));
+    assert_eq!(calls[15].argv, ["hook", "stop"]);
+    let stop: serde_json::Value = serde_json::from_str(&calls[15].stdout).unwrap();
+    let reason = stop["reason"].as_str().unwrap();
+    assert_eq!(stop["decision"], "block");
+    assert_eq!(reason.matches("\n- Bash: ").count(), 1, "{reason}");
+    assert!(!reason.contains("cat CLAUDE.md"), "{reason}");
+}
+
 #[test]
 fn fixtures_hold_nothing_personal() {
     let mut hits = vec![];

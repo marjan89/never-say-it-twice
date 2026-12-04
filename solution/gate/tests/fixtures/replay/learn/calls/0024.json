@@ -10,25 +10,25 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"24423cc3-7bf5-474b-82ca-48aae97c1a00\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Record that no new rule was set\"},\"tool_use_id\":\"toolu_01TGAryxFFKsGWgR3yQN1HAr\"}\n",
-  "time": 1796418598,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5aa37a0-2d79-4113-9cad-7825c77a9604\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Record that no new rule was set this turn\"},\"tool_use_id\":\"toolu_01WGUxPiLo7iPTdgZ6ntqBwm\"}\n",
+  "time": 1796423959,
   "exit": 0,
   "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
   "stderr": "",
-  "pre": "681a68079b4045d39cd9c5265466009943c954264ac2095553475ae6d10c7bb1",
-  "data_pre": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "pre": "07b357501d869760f99caa08d4f34b499fdb11cc53da2b78ca5c4ac0c93a9677",
+  "data_pre": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "60efbf53e66bdc0e8c8e602b1449c6d0f174c8c51aefc313532638f6abc5de77",
+      "blob": "07082d1a8ff21ea48276fbbfc5f63aeda613a38cb325895da30063bb58a0f768",
       "copied_at_call": 19
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "88488322ef3de564dcd27deb61966402594e29c16595c1d20f55ac6f5307fd6c",
+      "blob": "1d9984b59c89b8f6426a54c01a9c164cce8cc4a6a09bed6486e3d22cd1356333",
       "copied_at_call": 24
     }
   },
-  "store": "6e9f5a7c1e3113507df0294314d3a0143316b134da75e63d8d566cfc0212c8a1",
-  "data_post": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "store": "a713d637403174be65f1214e0f8d0c1be8a8b98244fc978de2a41fad4fbbd3ec",
+  "data_post": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

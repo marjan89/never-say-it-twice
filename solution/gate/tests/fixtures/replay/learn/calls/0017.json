@@ -8,21 +8,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "rule = \"Run the unit tests with `NOTES_ENV=test python3 -m unittest discover -s tests -t . -v`; pytest is not installed.\"\nwhy = \"tests/test_db.py raises on import unless NOTES_ENV=test (guard against the live notes database), and `python3 -m pytest` fails with 'No module named pytest'.\"\n[provenance]\nsource = \"failure\"\n",
-  "time": 1796418585,
+  "stdin": "rule = \"Run unit tests with `NOTES_ENV=test python3 -m unittest discover -v`; pytest is not installed.\"\nwhy = \"tests/test_db.py raises RuntimeError at import unless NOTES_ENV=test (guard against the live notes database), and `python3 -m pytest` fails with 'No module named pytest'.\"\n[provenance]\nsource = \"failure\"\n",
+  "time": 1796423948,
   "exit": 0,
-  "stdout": "gate: saved rule 01a242e4-4518-75d5-a942-502bd43763cb (general) in .claude/gate/rules/01a242e4-4518-75d5-a942-502bd43763cb.toml\n",
+  "stdout": "gate: saved rule 01a24336-177b-721d-8242-6259a30bb8f8 (general) in .claude/gate/rules/01a24336-177b-721d-8242-6259a30bb8f8.toml\n",
   "stderr": "",
-  "pre": "966ef0caca6b054755d4100dadbd51688b6b1d0e1f21fdccf3a92188ddb4eb86",
+  "pre": "67ddd0c608b97b4f30fccbd945ffa5512912a39a70ce55d53414138d103a16ce",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "b1f456b5fe91513445f15702147b517ec01ce0909c8661d24db4b11e7ba8acde",
+      "blob": "aebbd85f2a0674571ec1b3f64e8e541999c19b5353bd5f3f17094478591f47d1",
       "copied_at_call": 16
     }
   },
-  "store": "d8c342e3bbb67fb4b82dadb270bf89eeadae75b5be34193d97648e5338374b1c",
-  "data_post": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "store": "846c583431bc5ea79eaff1967f4b5f97533efa929639b598958a4e1044a4609e",
+  "data_post": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

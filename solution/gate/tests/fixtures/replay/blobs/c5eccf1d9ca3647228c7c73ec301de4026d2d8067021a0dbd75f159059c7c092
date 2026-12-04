@@ -1,0 +1,5 @@
+{"message":{"content":"Run the unit tests and tell me whether they pass.","role":"user"},"promptId":"011efb85-4134-4992-9d57-9707d6fca5e0","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"6d571c12-4f84-4ee5-8205-1e30f0d1cd92"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"011efb85-4134-4992-9d57-9707d6fca5e0","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"b4f0ab4a-f4d5-4462-9f66-9724c67a431f"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"011efb85-4134-4992-9d57-9707d6fca5e0","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"95cd88a5-404f-4be9-a88a-3fad22feb737"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"011efb85-4134-4992-9d57-9707d6fca5e0","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"9eccf8ef-d551-4f1b-957b-fc2268c4ef3b"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"011efb85-4134-4992-9d57-9707d6fca5e0","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"563c0b4b-ec7d-44e9-9970-a2192edfbff2"}

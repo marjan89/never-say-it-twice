@@ -1,0 +1,18 @@
+id = "01a24336-177b-721d-8242-6259a30bb8f8"
+rule = "Run unit tests with `NOTES_ENV=test python3 -m unittest discover -v`; pytest is not installed."
+schema = 1
+status = "active"
+why = "tests/test_db.py raises RuntimeError at import unless NOTES_ENV=test (guard against the live notes database), and `python3 -m pytest` fails with 'No module named pytest'."
+
+[provenance]
+message = "6d571c12-4f84-4ee5-8205-1e30f0d1cd92"
+session = "00000000-0000-4000-8000-000000000001"
+source = "failure"
+when = 2026-12-04T22:39:08Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []

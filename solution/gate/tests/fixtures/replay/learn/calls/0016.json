@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Run the unit tests with `NOTES_ENV=test python3 -m unittest discover -s tests -t . -v`; pytest is not installed.\\\"\\nwhy = \\\"tests/test_db.py raises on import unless NOTES_ENV=test (guard against the live notes database), and `python3 -m pytest` fails with 'No module named pytest'.\\\"\\n[provenance]\\nsource = \\\"failure\\\"\\nEOF\",\"description\":\"Save rule for how to run the tests\"},\"tool_use_id\":\"toolu_017F9iqMQrM7qdn3fLeudRah\"}\n",
-  "time": 1796418585,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"011efb85-4134-4992-9d57-9707d6fca5e0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Run unit tests with `NOTES_ENV=test python3 -m unittest discover -v`; pytest is not installed.\\\"\\nwhy = \\\"tests/test_db.py raises RuntimeError at import unless NOTES_ENV=test (guard against the live notes database), and `python3 -m pytest` fails with 'No module named pytest'.\\\"\\n[provenance]\\nsource = \\\"failure\\\"\\nEOF\",\"description\":\"Save the test-running rule learned from the failure\"},\"tool_use_id\":\"toolu_013S5FH87x8GzFGqvxynyCJn\"}\n",
+  "time": 1796423947,
   "exit": 0,
   "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
   "stderr": "",
-  "pre": "966ef0caca6b054755d4100dadbd51688b6b1d0e1f21fdccf3a92188ddb4eb86",
+  "pre": "67ddd0c608b97b4f30fccbd945ffa5512912a39a70ce55d53414138d103a16ce",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "b1f456b5fe91513445f15702147b517ec01ce0909c8661d24db4b11e7ba8acde",
+      "blob": "aebbd85f2a0674571ec1b3f64e8e541999c19b5353bd5f3f17094478591f47d1",
       "copied_at_call": 16
     }
   },
-  "store": "1b1f646882e89f2c371164c4bc52146e09044ab49cf9f105821f76a949f7ad54",
+  "store": "961349ac138640af7e75fdd461f90c8b03f6e8d8df99deb128e9c8f71f801461",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

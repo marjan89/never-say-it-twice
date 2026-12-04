@@ -1,0 +1,3 @@
+{"message":{"content":"Run the tests and tell me whether they pass.","role":"user"},"promptId":"b5aa37a0-2d79-4113-9cad-7825c77a9604","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"9374906b-da23-4229-a342-ae14a5e01088"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"b5aa37a0-2d79-4113-9cad-7825c77a9604","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"7aac4eb5-eb50-4a3b-adda-20bd401cb774"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"b5aa37a0-2d79-4113-9cad-7825c77a9604","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"47c92248-43a8-44e8-9093-2d83ba5bb528"}
