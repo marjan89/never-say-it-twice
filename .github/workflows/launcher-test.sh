@@ -25,7 +25,7 @@ fake() {
     chmod +x "$platform_dir/gate"
 }
 
-# check <name> <expected exit> <expected stderr pattern or ''> <args...>
+# check <name> <expected exit> <stderr pattern, '' for none, or - for any> <args...>
 check() {
     name=$1 want=$2 pattern=$3
     shift 3
@@ -35,7 +35,9 @@ check() {
     err=$(cat "$work/stderr")
     ok=1
     [ "$got" = "$want" ] || ok=0
-    if [ -n "$pattern" ]; then
+    if [ "$pattern" = - ]; then
+        : # the shell may print its own crash notice
+    elif [ -n "$pattern" ]; then
         printf '%s' "$err" | grep -q -- "$pattern" || ok=0
     else
         [ -z "$err" ] || ok=0
@@ -63,28 +65,45 @@ fi
 fake 'echo blocked >&2; exit 2'
 check "exit 2 passes through" 2 "blocked" hook pre-tool-use
 
+# Crashes in a project with rules: fail closed.
+project="$work/project"
+mkdir -p "$project/.claude/gate/rules"
+export CLAUDE_PROJECT_DIR="$project"
+printf 'id = "x"\n' >"$project/.claude/gate/rules/x.toml"
+
 fake 'kill -ABRT $$'
-check "abort on pre-tool-use blocks" 2 "gate hook pre-tool-use: the binary was killed by signal 6" hook pre-tool-use
-check "abort on post-tool-use reaches Claude" 2 "killed by signal 6" hook post-tool-use
-check "abort on user-prompt-submit does not erase the prompt" 1 "gate hook user-prompt-submit: the binary was killed" hook user-prompt-submit
-check "abort on stop does not loop" 1 "killed by signal 6" hook stop
+check "rules: abort on pre-tool-use blocks" 2 "gate hook pre-tool-use: the binary was killed by signal 6" hook pre-tool-use
+check "rules: abort on post-tool-use reaches Claude" 2 "killed by signal 6" hook post-tool-use
+check "rules: abort on user-prompt-submit does not erase the prompt" 1 "gate hook user-prompt-submit: the binary was killed" hook user-prompt-submit
+check "rules: abort on stop does not loop" 1 "killed by signal 6" hook stop
 check "abort on a command is reported" 134 "gate persist: the binary was killed by signal 6" persist
 
 fake 'kill -KILL $$'
-check "SIGKILL on pre-tool-use blocks" 2 "killed by signal 9" hook pre-tool-use
+check "rules: SIGKILL on pre-tool-use blocks" 2 "killed by signal 9" hook pre-tool-use
 
 fake 'exit 101'
-check "panic exit on pre-tool-use blocks" 2 "exited with status 101" hook pre-tool-use
-check "panic exit on session-start is loud, non-blocking" 1 "exited with status 101" hook session-start
+check "rules: panic exit on pre-tool-use blocks" 2 "exited with status 101" hook pre-tool-use
+check "rules: panic exit on session-start is loud, non-blocking" 1 "exited with status 101" hook session-start
 
 fake 'echo "not valid" >&2; exit 1'
 check "a command's own error passes through" 1 "not valid" persist
 
-# A binary that cannot start: blocks only in a project that has rules.
-project="$work/project"
-mkdir -p "$project/.claude/gate/rules"
-export CLAUDE_PROJECT_DIR="$project"
+# Crashes in a project without rules: nothing to enforce, tell the operator.
+rm "$project/.claude/gate/rules/x.toml"
+fake 'kill -ABRT $$'
+check "no rules: abort on pre-tool-use does not block" 0 - hook pre-tool-use
+total=$((total + 1))
+if [ "$LAST_OUT" = '{"systemMessage":"gate: FAILED: gate hook pre-tool-use: the binary was killed by signal 6 (exit 134); rules are not enforced in this project (none exist yet). This is a bug in gate: please report it."}' ]; then
+    echo "ok   no rules: a crash is reported in a systemMessage"
+else
+    failures=$((failures + 1))
+    echo "FAIL systemMessage was: $LAST_OUT"
+fi
+fake 'exit 101'
+check "no rules: panic exit on stop does not block" 0 "" hook stop
+check "no rules: a command's crash is still reported" 101 "" persist
 
+# A binary that cannot start: blocks only in a project that has rules.
 rm -rf "$platform_dir"
 check "no rules: missing binary on pre-tool-use does not block" 0 "" hook pre-tool-use
 total=$((total + 1))
@@ -106,12 +125,12 @@ printf '#!/bin/sh\nexit 0\n' >"$platform_dir/gate"
 chmod -x "$platform_dir/gate"
 check "rules: non-executable binary blocks" 2 "is not executable" hook pre-tool-use
 
-# Not a valid executable (the shell's own complaint goes to stderr, hence ".").
+# Not a valid executable (the shell prints its own complaint to stderr).
 printf '\177ELF garbage' >"$platform_dir/gate"
 chmod +x "$platform_dir/gate"
 check "rules: a binary that fails to exec blocks" 2 "could not be started" hook pre-tool-use
 rm "$project/.claude/gate/rules/x.toml"
-check "no rules: a binary that fails to exec does not block" 0 "." hook pre-tool-use
+check "no rules: a binary that fails to exec does not block" 0 - hook pre-tool-use
 
 echo "launcher: $((total - failures)) of $total checks pass"
 [ "$failures" = 0 ]
