@@ -12,7 +12,7 @@
 #   stdin, stdout, stderr
 #   exit     gate's exit status
 #   pre.tar        the whole project (.git included) before the call
-#   data-pre.tar   $CLAUDE_PLUGIN_DATA/gate before the call, when set
+#   data-pre.tar   $CLAUDE_PLUGIN_DATA/gate before the call, when known (env or state/plugin-data)
 #   transcript.jsonl   a copy of the payload's transcript_path, when it has one
 #   env-file-pre   $CLAUDE_ENV_FILE before the call, when it exists (gate appends to it)
 #   store.tar      .claude/gate, CLAUDE.md and .gitignore of the project after the call
@@ -41,7 +41,13 @@ cat >"$d/stdin"
 
 project=${CLAUDE_PROJECT_DIR:-$PWD}
 (cd "$project" 2>/dev/null && tar -cf "$d/pre.tar" .)
+# Claude Code sets CLAUDE_PLUGIN_DATA for hooks but not for the agent's own
+# Bash calls (gate persist, gate violation); gate then finds the folder through
+# .claude/gate/state/plugin-data, and so does the recorder.
 data=${CLAUDE_PLUGIN_DATA:-}
+if [ -z "$data" ] && [ -f "$project/.claude/gate/state/plugin-data" ]; then
+    data=$(head -n 1 "$project/.claude/gate/state/plugin-data")
+fi
 if [ -n "$data" ] && [ -d "$data/gate" ]; then
     (cd "$data" && tar -cf "$d/data-pre.tar" gate)
 fi
