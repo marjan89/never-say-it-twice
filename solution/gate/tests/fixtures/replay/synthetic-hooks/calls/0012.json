@@ -1,0 +1,37 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
+  "time": 1796414369,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "04b51d9792ed984a1b26fbf5ecfc206b4adea795aef24d23f4cfd03ab5146e08",
+  "data_pre": "224d63a8cd08080b6699c8e603b8ae3f0d648ba6de3c395245b7e0ac4b3b5938",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
+      "copied_at_call": 12
+    }
+  },
+  "store": "4ba4bd68f96bc7cea88df8555c3abcebcb9ede80be42f2ca5977a84ce117f6a8",
+  "data_post": "224d63a8cd08080b6699c8e603b8ae3f0d648ba6de3c395245b7e0ac4b3b5938",
+  "lengths": {
+    "{{DATA}}": 140,
+    "{{ENV_FILE}}": 154,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 142,
+    "{{PROJECT}}": 143,
+    "{{TRANSCRIPTS}}": 147
+  }
+}

@@ -12,10 +12,12 @@
 #   stdin, stdout, stderr
 #   exit     gate's exit status
 #   pre.tar        the whole project (.git included) before the call
-#   data-pre.tar   $CLAUDE_PLUGIN_DATA/gate before the call, when set
+#   data-pre.tar   $CLAUDE_PLUGIN_DATA/gate before the call, when known (env or state/plugin-data)
 #   transcript.jsonl   a copy of the payload's transcript_path, when it has one
+#   env-file-pre   $CLAUDE_ENV_FILE before the call, when it exists (gate appends to it)
 #   store.tar      .claude/gate, CLAUDE.md and .gitignore of the project after the call
 #   data-post.tar  $CLAUDE_PLUGIN_DATA/gate after the call, when set
+#   env-file-post  $CLAUDE_ENV_FILE after the call, when it exists
 #   time     seconds since the epoch, at the start of the call
 # Replay restores pre.tar, data-pre.tar and the transcript, runs gate with the
 # same argv and stdin, and compares stdout, exit, store.tar and data-post.tar.
@@ -39,13 +41,23 @@ cat >"$d/stdin"
 
 project=${CLAUDE_PROJECT_DIR:-$PWD}
 (cd "$project" 2>/dev/null && tar -cf "$d/pre.tar" .)
+# Claude Code sets CLAUDE_PLUGIN_DATA for hooks but not for the agent's own
+# Bash calls (gate persist, gate violation); gate then finds the folder through
+# .claude/gate/state/plugin-data, and so does the recorder.
 data=${CLAUDE_PLUGIN_DATA:-}
+if [ -z "$data" ] && [ -f "$project/.claude/gate/state/plugin-data" ]; then
+    data=$(head -n 1 "$project/.claude/gate/state/plugin-data")
+fi
 if [ -n "$data" ] && [ -d "$data/gate" ]; then
     (cd "$data" && tar -cf "$d/data-pre.tar" gate)
 fi
 transcript=$(sed -n 's/.*"transcript_path" *: *"\([^"]*\)".*/\1/p' "$d/stdin" | head -n 1)
 if [ -n "$transcript" ] && [ -f "$transcript" ]; then
     cp "$transcript" "$d/transcript.jsonl"
+fi
+env_file=${CLAUDE_ENV_FILE:-}
+if [ -n "$env_file" ] && [ -f "$env_file" ]; then
+    cp "$env_file" "$d/env-file-pre"
 fi
 
 "$real" "$@" <"$d/stdin" >"$d/stdout" 2>"$d/stderr"
@@ -55,6 +67,9 @@ echo "$status" >"$d/exit"
 (cd "$project" 2>/dev/null && tar -cf "$d/store.tar" .claude/gate CLAUDE.md .gitignore 2>/dev/null)
 if [ -n "$data" ] && [ -d "$data/gate" ]; then
     (cd "$data" && tar -cf "$d/data-post.tar" gate)
+fi
+if [ -n "$env_file" ] && [ -f "$env_file" ]; then
+    cp "$env_file" "$d/env-file-post"
 fi
 
 cat "$d/stdout"
