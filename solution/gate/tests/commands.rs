@@ -99,7 +99,7 @@ fn persist_scoped_rule_stays_out_of_claude_md() {
     p.start_turn("x");
     let stdin = format!("rule = \"Never force-push to main\"\nwhy = \"w\"\n{FORCE_PUSH}");
     assert_eq!(p.gate(&["persist"], &stdin, &[]).code, 0);
-    assert!(!p.read("CLAUDE.md").contains("force-push"));
+    assert!(!p.read_opt("CLAUDE.md").unwrap_or_default().contains("force-push"));
 }
 
 #[test]
@@ -127,7 +127,7 @@ fn persist_supersedes_unknown_id_fails_loud() {
 #[test]
 fn persist_without_session_fails_loud() {
     let p = Project::new();
-    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[("GATE_SESSION", "")]);
+    let out = p.gate_no_session(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[]);
     assert_ne!(out.code, 0);
     assert!(out.stderr.contains("session"), "{}", out.stderr);
 }
@@ -172,7 +172,7 @@ fn demote_removes_promotion_and_counter() {
     assert_eq!(p.gate(&["demote", R1], "", &[]).code, 0);
     assert!(!p.rule_file(R1).contains("[promotion]"));
     assert_eq!(p.bash("git push --force origin main").decision(), "deny");
-    assert_ne!(p.bash("git push --force origin main").decision(), "deny", "soft again");
+    p.bash("git push --force origin main").passes(); // soft again
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn bypass_lets_one_call_through_a_hard_rule() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
     assert_eq!(p.gate(&["bypass", R1], "", &[]).code, 0);
-    assert_ne!(p.bash("git push --force origin main").decision(), "deny");
+    p.bash("git push --force origin main").passes();
     assert_eq!(p.bash("git push --force origin main").decision(), "deny", "one call only");
 }
 
