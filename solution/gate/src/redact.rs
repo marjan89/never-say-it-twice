@@ -724,7 +724,7 @@ fn patterns() -> &'static [Pattern] {
             // DB_PASSWORD=x, client_secret: x, "apiKey": "x", PASSWORD<TAB>x
             p(
                 "secret-assignment",
-                r#"(?i)([a-z0-9_.-]*(?:pass|secret|token|key|auth|dsn|credential|pw)[a-z0-9_.-]*)["']?(?:[ \t]*(?:=>|:=|=|:)|\t)[ \t]*(?:\\?"([^"\\\n]*)\\?"|'([^'\n]*)'|((?:[^\s"'`,;\\]|\\[^\s"'])+))"#
+                r#"(?i)([a-z0-9_.-]*(?:pass|secret|token|key|auth|dsn|credential|pw|pin)[a-z0-9_.-]*)["']?(?:[ \t]*(?:=>|:=|=|:)|\t)[ \t]*(?:\\?"([^"\\\n]*)\\?"|'([^'\n]*)'|((?:[^\s"'`,;\\]|\\[^\s"'])+))"#
                     .into(),
                 Check::Assignment,
             ),
@@ -805,7 +805,7 @@ const BENIGN_NAME_WORDS: &[&str] = &[
 const NOT_SECRET_SUFFIXES: &[&str] = &[
     "id", "ids", "name", "names", "sock", "url", "uri", "path", "file", "dir", "type", "prefix", "length", "size", "count", "enabled",
     "header", "field", "format", "algorithm", "alg", "provider", "mode", "version", "env", "expiry", "expires", "ttl", "hint", "budget",
-    "limit", "max", "min", "tokens", "rounds", "iterations", "cost", "policy", "strength", "hash", "salt_rounds",
+    "limit", "max", "min", "tokens", "rounds", "iterations", "cost", "policy", "strength", "hash", "salt_rounds", "manager", "store",
 ];
 
 pub fn secret_name_strength(name: &str) -> SecretName {
@@ -828,7 +828,7 @@ pub fn secret_name_strength(name: &str) -> SecretName {
     if bare.contains(&compact.as_str()) {
         return SecretName::Weak;
     }
-    if strong.iter().any(|s| compact.contains(s)) || compact == "pw" || compact == "pwd" || lower.ends_with("_pw") || lower.ends_with("_pwd") {
+    if strong.iter().any(|s| compact.contains(s)) || is_password_class(name) {
         return SecretName::Strong;
     }
     if compact.contains("key") || compact.contains("auth") {
@@ -881,13 +881,13 @@ fn compact_name(name: &str) -> String {
 /// PASS, PASSWD, PASSWORD, PWD, PW, SECRET, PRIVATE, DSN, CREDENTIAL: a
 /// number under these names is a password (operator ruling).
 fn is_password_class(name: &str) -> bool {
-    let compact = compact_name(name);
-    let lower = name.to_ascii_lowercase();
+    let mut lower = name.to_ascii_lowercase().replace(['-', '.'], "_");
+    for benign in BENIGN_NAME_WORDS {
+        lower = lower.replace(benign, "_"); // passport, compass, bypass
+    }
+    let compact = compact_name(&lower);
     ["pass", "secret", "private", "dsn", "credential"].iter().any(|s| compact.contains(s))
-        || compact == "pw"
-        || compact == "pwd"
-        || lower.ends_with("_pw")
-        || lower.ends_with("_pwd")
+        || ["pw", "pwd", "pin"].iter().any(|w| compact == *w || lower.ends_with(&format!("_{w}")))
 }
 
 /// `{ token: token }`, `refresh_token: refreshToken`: the value is the
@@ -1833,7 +1833,8 @@ mod tests {
         assert_hidden(&r, "db:\n  password: |\n    {}\n", &pw());
         assert_hidden(&r, "openssl rsa -in k.pem -passin pass:{} -out x", &pw());
         assert_hidden(&r, "aws configure set aws_secret_access_key {}", &pw());
-        for text in ["passport: local", "PASSWORD_HASH_ROUNDS=12", "bcrypt_salt_rounds: 10"] {
+        assert_hidden(&r, "PIN={}", &format!("{}{}", "48", "21"));
+        for text in ["passport: local", "PASSWORD_HASH_ROUNDS=12", "bcrypt_salt_rounds: 10", "secretsManager: aws", "spinner: dots"] {
             assert_eq!(r.redact(text).text, text);
         }
     }
