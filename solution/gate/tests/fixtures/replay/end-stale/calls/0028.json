@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fb22cf52-e1fc-4cea-84f0-ada452aa6838\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Tell gate there are no new rules this turn\"},\"tool_response\":{\"stdout\":\"gate: noted, nothing to save this turn.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01AAJYVhFxD6F3pSrPjz5Phe\",\"duration_ms\":1314}\n",
+  "time": 1796417730,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "3f46130cded7d030815164ffc994a7539cce4b6a7e294bbd04c79808e142cd66",
+  "data_pre": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c2a8d53756f0944bf3d7c39dbb8af25bf9e626fce7dc7bede105758e0b155779",
+      "copied_at_call": 21
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "bf8b235001fffb9f62308d06f9f3ee065f6a34a18f95e38f164a81efa502f971",
+      "copied_at_call": 28
+    }
+  },
+  "store": "adf35f22c8d492b000ba4c50dee8ef30bc42a02f40eb8e22e3e0a48b4dcbd2b7",
+  "data_post": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

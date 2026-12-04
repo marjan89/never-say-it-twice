@@ -1,0 +1,5 @@
+from src import db
+
+
+def test_starts_empty():
+    assert db.all_notes() == []

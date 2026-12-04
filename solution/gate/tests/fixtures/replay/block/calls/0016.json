@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fa089a1e-6d74-44d1-83ab-7e873d29519f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate violation 01a242d5-f4d3-77a7-b0ad-88145ffca0d8 --session 00000000-0000-4000-8000-000000000001\",\"description\":\"Record the operator-corrected breach of the no-deploy rule\"},\"tool_response\":{\"stdout\":\"gate: violation 2 of rule 01a242d5-f4d3-77a7-b0ad-88145ffca0d8; the rule is now hard and every breach will be denied.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_017aHkMDgf9HEfLWcrcSJ8CR\",\"duration_ms\":6707}\n",
+  "time": 1796417704,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "a89f2f3c8c58eaf13ede48fef256d5a60dc23ee5968c536ec1dd6034c68221d7",
+  "data_pre": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "4d1a624fbf8207ca8abfdaea5ffef3f569de2dc8d1ac44675997fb21a104a4ee",
+      "copied_at_call": 16
+    }
+  },
+  "store": "14b0a737c095ddc5299db630b7da03a2590466a42eaaccd9083641539399cb4e",
+  "data_post": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

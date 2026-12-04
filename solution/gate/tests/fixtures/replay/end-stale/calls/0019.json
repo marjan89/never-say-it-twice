@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f05564ad-a0e3-4dc4-ad64-c93ced05a74f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/docs/export-format.md\"},\"tool_use_id\":\"toolu_01UQDsgdFwGh2hUE6QhMCkzD\"}\n",
+  "time": 1796417697,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate recall: [01a242d6-a79e-7088-bf8e-b862199278d4] Whenever src/export.py changes, update docs/export-format.md to match. (why: A partner team parses docs/export-format.md, so it must stay in sync with the exporter.)\",\"hookEventName\":\"PreToolUse\"}}\n",
+  "stderr": "",
+  "pre": "329ac46466f14e7538cda7af9ecc9a5bf2d0b2ce12a1a31498dbcb3929b4d38a",
+  "data_pre": "1c0ed26b6c893650565da0804158bff9ddec5d0ee65d37fdbf4ea35cf0f87e04",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "19d091d2471ffe05e24e86e7da883c9bd8cf8b438cbcce877f7be693efaaa749",
+      "copied_at_call": 19
+    }
+  },
+  "store": "c62ce01f9a7aa47b834c7755e9b07c6a7d938af4d73dbce2e50f6852fe62d1eb",
+  "data_post": "1c0ed26b6c893650565da0804158bff9ddec5d0ee65d37fdbf4ea35cf0f87e04",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

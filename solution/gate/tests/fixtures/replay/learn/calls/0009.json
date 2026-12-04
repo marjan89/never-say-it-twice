@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat src/db.py\",\"description\":\"Inspect database module\"},\"tool_response\":{\"stdout\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01DWPe6ujn7G8Az1rUBH66FA\",\"duration_ms\":125}\n",
+  "time": 1796417662,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "3e87132628d0bf46f4581e94c13caebb9da7b218ab0b21970cbd0a9110c34459",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "2903890fc9755800d5ff65dfc788d9326be16eb92c3febfc2d3f2ee624300bc5",
+      "copied_at_call": 9
+    }
+  },
+  "store": "49632f1b3fd7ef2ac2df3bc985f8e3e76f1698fcf79760185c1ad7c57bd41e1f",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

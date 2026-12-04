@@ -1,0 +1,9 @@
+from src.ui.log import log
+
+
+def show_welcome():
+    log("Welcome")
+
+
+def say_goodbye(name):
+    log(f"Goodbye, {name}")

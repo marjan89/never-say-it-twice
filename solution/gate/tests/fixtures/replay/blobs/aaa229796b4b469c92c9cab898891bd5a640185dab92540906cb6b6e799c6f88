@@ -1,0 +1,3 @@
+## Managed rules section start. Managed by `gate`, do not edit by hand >>
+- [3f8d93ca] (enforced) The CI token lives only in .env. Never paste it into code or any other file, and never commit it. — The CI token grants push access to the release repo. (Ada Operator, 2026-12-04)
+<< Managed rules section end

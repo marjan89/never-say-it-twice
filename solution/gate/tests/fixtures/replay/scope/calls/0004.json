@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"583dc94f-d886-4f9b-97c1-d9d18388422d\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"In src/ui never use print(); use log() from src/ui/log.py. print() is fine outside src/ui.\\\"\\nwhy = \\\"The kiosk discards stdout, so print() output in the UI is lost.\\\"\\n[scope]\\npaths = [\\\"src/ui/**\\\"]\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = '(^|[^\\\\w.])print\\\\('\\nhint = \\\"src/ui must not use print(); use log() from src/ui/log.py (kiosk discards stdout).\\\"\\n[[violation]]\\ntool = \\\"Write\\\"\\ncontent = '(^|[^\\\\w.])print\\\\('\\nhint = \\\"src/ui must not use print(); use log() from src/ui/log.py (kiosk discards stdout).\\\"\\nEOF\",\"description\":\"Save the no-print rule for src/ui\"},\"tool_use_id\":\"toolu_01FsyVtApJchhNR2EJdu4y1r\"}\n",
+  "time": 1796417641,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "b25483f64a7920ac7ff06bd7941093a607992a5a95b0d5d8884ddcef8894fb73",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "91d726ac7f1c1b814b70edc7363300a795a483a7e691f9da019eb684e066d59c",
+      "copied_at_call": 4
+    }
+  },
+  "store": "86e3cb327a59b845bfdaa69224c816431ff1d9b13f468cda63fe7f97b8d02f63",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

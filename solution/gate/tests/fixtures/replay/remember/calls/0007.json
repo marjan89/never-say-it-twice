@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Store timestamps as integer epoch seconds, never ISO strings.\"\nwhy = \"The sync service compares timestamps numerically.\"\n[[violation]]\ntool = \"Edit\"\ncontent = 'isoformat\\(|strftime\\('\nhint = \"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO/formatted strings — the sync service compares them numerically.\"\n[[violation]]\ntool = \"Write\"\ncontent = 'isoformat\\(|strftime\\('\nhint = \"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO/formatted strings — the sync service compares them numerically.\"\n",
+  "time": 1796417846,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242d8-fe33-772c-bee3-d4ea442cc47d (soft) in .claude/gate/rules/01a242d8-fe33-772c-bee3-d4ea442cc47d.toml\n",
+  "stderr": "",
+  "pre": "a49bf690f8ee500d2eb2e8dbe2b4467e3dbaf8ec006d42817acbd7e0b4c0cafd",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "013876f7244d37341d0c278fc278d009c6720377aa079074cee3872e1d9ee764",
+      "copied_at_call": 6
+    }
+  },
+  "store": "e2afafed75150ac13c89bf38f87ef9aa499ca33d12d7b47778520cd3705e79ca",
+  "data_post": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

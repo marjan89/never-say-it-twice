@@ -1,0 +1,34 @@
+{
+  "argv": [
+    "hook",
+    "session-start"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
+  "time": 1796417633,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n[scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n[[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n[[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\nA rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000001`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000001`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stderr": "",
+  "pre": "8461e1c61dd7144ff1d2b790dd115c36f633e8fb13d1c757b8d43f64000f80e8",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {},
+  "store": "0bd0894f5d1749ba507f814b0e85ba632f88043c66662823a607d130cb18df5c",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+}

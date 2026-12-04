@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"29f2bb27-6311-4391-b7e1-8c37070ae34b\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Run the tests and tell me whether they pass.\"}\n",
+  "time": 1796417698,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "77edf40b756ddbde9f4bebd9cfaf52194e351b39d6b41fdc63bdc7be9ecc0c88",
+  "data_pre": "b3dc2a4232e455604d52081d10c207aca52ce059e288033c4bfe6f4412d3faa9",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "771fb5e4515ed06e3f1f66a9051441504639468141157fe53559a9471b164f63",
+      "copied_at_call": 19
+    }
+  },
+  "store": "e59f4dd80f6f3725936d7560f2e2cc17e128881e6ace9a959e7e687d718fb610",
+  "data_post": "b3dc2a4232e455604d52081d10c207aca52ce059e288033c4bfe6f4412d3faa9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

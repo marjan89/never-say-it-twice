@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"6ea3c33e-9f37-4712-9c7f-ab683585cfd3\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Do not edit anything under src/legacy until the redesign branch is merged.\\\"\\nwhy = \\\"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\\\"\\n[scope]\\npaths = [\\\"src/legacy/**\\\"]\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = '.*'\\nhint = \\\"src/legacy is frozen until the redesign branch merges (it deletes this directory).\\\"\\n[[violation]]\\ntool = \\\"Write\\\"\\ncontent = '.*'\\nhint = \\\"src/legacy is frozen until the redesign branch merges (it deletes this directory).\\\"\\n[[end]]\\ngit_merged = \\\"redesign\\\"\\nEOF\",\"description\":\"Save the src/legacy freeze rule\"},\"tool_use_id\":\"toolu_01AgoyzoRFDdE8chHFXjZHaH\"}\n",
+  "time": 1796417643,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "9db665e30e074f8f8e0edeba906d26e9c546d021b136d26e5acd8cbeacee1bf3",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "ac91750e9558853377b1b4c822d272bb1ac7707bc982e9f37ac935ab303f1bce",
+      "copied_at_call": 4
+    }
+  },
+  "store": "235c4fc8fee3a9f4971c60d3e50d2891f6d90f2a47bda8ce968ea50576c36e3c",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

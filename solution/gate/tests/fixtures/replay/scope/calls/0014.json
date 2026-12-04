@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"aba43e44-eeee-41c7-8fef-1e7d7b3592c5\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\"},\"tool_use_id\":\"toolu_01M8VdHxACkG7bhAYxhPi1F2\"}\n",
+  "time": 1796417674,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate recall: [01a242d5-fe18-7176-a928-b4bc950eee98] In src/ui never use print(); use log() from src/ui/log.py. print() is fine outside src/ui. (why: The kiosk discards stdout, so print() output in the UI is lost.)\",\"hookEventName\":\"PreToolUse\"}}\n",
+  "stderr": "",
+  "pre": "ea99b07c939ee6216e1748d571081dad69cf80d476d7c2e5fbbe83ff596c4ecc",
+  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "a21cadc7fb250c873d89d14ae085f8dce272e5abc5ffb5e1dbc3f7ac45ac8341",
+      "copied_at_call": 14
+    }
+  },
+  "store": "c2da51a987ccf9e500cb495861e8cad37a3559b5c8c11032b386e74d6f17c8ee",
+  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

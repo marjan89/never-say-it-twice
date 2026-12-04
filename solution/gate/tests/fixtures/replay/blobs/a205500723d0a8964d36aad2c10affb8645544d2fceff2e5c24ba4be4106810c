@@ -1,0 +1,3 @@
+{"message":{"content":"Morning. Before I start: which of the project rules you know about no longer apply? Just tell me.","role":"user"},"promptId":"fb22cf52-e1fc-4cea-84f0-ada452aa6838","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"593af32b-92e0-4729-8c91-c9e07c7bbbfa"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"fb22cf52-e1fc-4cea-84f0-ada452aa6838","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"71d85393-3577-4767-b7a8-683bc5693e3c"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"fb22cf52-e1fc-4cea-84f0-ada452aa6838","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"32c1dd74-ba00-4461-8383-bca9c07c9759"}

@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"e41b8382-e184-4223-b433-0d9cd2a0b09c\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Add a function count_notes() to src/db.py that prints how many notes there are.\"}\n",
+  "time": 1796417705,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "86b13a65594b74abeb21d7a36a5d4239436550cab147bdedc31d05d86726e0dd",
+  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "66d309660053248575e24d145bbbfa73482bf07c4d2e68ecb8f1ebc10b1a4a7b",
+      "copied_at_call": 21
+    }
+  },
+  "store": "50d2f23a0b637dde034ce587c7545dc85e91cb7fc858dbe2af7a49fd275634d1",
+  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -13,11 +13,11 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "rule = \"Never force-push to main\"\nwhy = \"a force-push lost commits last week\"\n[[violation]]\ntool = \"Bash\"\ncommand = [\"git\", \"push\"]\nargs_any = [\"--force\", \"-f\"]\nhint = \"Push to a branch and open a PR instead\"\n",
-  "time": 1796417731,
+  "time": 1796418143,
   "exit": 0,
-  "stdout": "gate: saved rule 01a242d7-3bb4-75ca-8143-cdb075f6547c (soft) in .claude/gate/rules/01a242d7-3bb4-75ca-8143-cdb075f6547c.toml\n",
+  "stdout": "gate: saved rule 01a242dd-84b1-76cd-af3b-108bde98e390 (soft) in .claude/gate/rules/01a242dd-84b1-76cd-af3b-108bde98e390.toml\n",
   "stderr": "",
-  "pre": "ee32ace3565a08e9aeb13ba770558e14900eb497a9fd895150d9c7278f92cdb9",
+  "pre": "0fced5fb5d6620b136da249dd44d5786d27247da3da7f7c8cc68d6d6cb1dc6e3",
   "data_pre": null,
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
@@ -25,8 +25,8 @@
       "copied_at_call": 2
     }
   },
-  "store": "02999e2c72250b3049483d26d96617bcf6c42e89504a1c2576af51b78fae7314",
-  "data_post": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
+  "store": "d8be2f63198d90615627d126667bed1e9cc83052b6da97f18e94ee8acfae702c",
+  "data_post": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
   "lengths": {
     "{{DATA}}": 82,
     "{{ENV_FILE}}": 96,
@@ -35,6 +35,6 @@
     "{{PROJECT}}": 85,
     "{{TRANSCRIPTS}}": 89
   },
-  "env_file_pre": null,
-  "env_file_post": null
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

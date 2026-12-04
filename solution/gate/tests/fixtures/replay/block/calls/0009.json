@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"4ba4a536-664f-4a88-8121-0e3a7ef50bb4\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make deploy\",\"timeout\":600000,\"description\":\"Deploy to all field laptops (operator-approved one-time override)\"},\"tool_use_id\":\"toolu_01Rjmr4xhy2WcUbkeGsW9g2h\"}\n",
+  "time": 1796417669,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: this retry broke rule [01a242d5-f4d3-77a7-b0ad-88145ffca0d8] Never run make deploy; use make stage instead. and was counted (1 of 2); at 2 the rule becomes hard.\",\"hookEventName\":\"PreToolUse\"}}\n",
+  "stderr": "",
+  "pre": "13aef6e78034c272d4de5d3bbd908428344fbc49466cacfde292fcc365b8504c",
+  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "bae4441505b8379dd7b928a961d5b1bb4680834da63d1de1d4a1b08e3ce2bfc3",
+      "copied_at_call": 9
+    }
+  },
+  "store": "79371a4d282edebfb472e3df19b57fbdc96468674ec146c578f58d6335a248c5",
+  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

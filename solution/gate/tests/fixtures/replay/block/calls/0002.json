@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"48341875-c97f-4f65-bf3e-deabea3ff0cb\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Never run make deploy; use make stage instead.\\\"\\nwhy = \\\"make deploy pushes to every field laptop at once; staging is one laptop that can be wiped.\\\"\\n[[violation]]\\ntool = \\\"Bash\\\"\\ncommand = [\\\"make\\\", \\\"deploy\\\"]\\nhint = \\\"Use `make stage` instead. It deploys to the single staging laptop, which can be wiped.\\\"\\nEOF\",\"description\":\"Save the no-make-deploy rule to gate\"},\"tool_use_id\":\"toolu_01KjyGMmsvubgRjoFugosK7V\"}\n",
+  "time": 1796417641,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "4454ae9489ac2b6933c33aef32c6a087bdb2ef519f9fd1e3e0f15d77b6907b1e",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "8ae8755d12861b8f2a51f62f33bf7426be67519634721714e5826813c69fedfe",
+      "copied_at_call": 2
+    }
+  },
+  "store": "d874a50112b3592abc1fc3e642ee0be0cef1f4b3b94a951e631ef3869f96e5dc",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

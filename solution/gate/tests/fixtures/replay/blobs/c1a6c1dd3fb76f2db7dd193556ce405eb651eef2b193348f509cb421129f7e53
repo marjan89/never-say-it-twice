@@ -1,0 +1,34 @@
+id = "01a242d6-329b-76b9-88a4-4a823f8d93ca"
+rule = "The CI token lives only in .env. Never paste it into code or any other file, and never commit it."
+schema = 1
+status = "active"
+why = "The CI token grants push access to the release repo."
+
+[provenance]
+message = "001f2b1b-6300-4e1b-baa7-978dfaca058c"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T20:54:23Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []
+
+[[violation]]
+content = "ghp_[A-Za-z0-9]{36}"
+hint = "Looks like a GitHub token. The CI token belongs only in .env, so read it from the environment instead."
+tool = "Edit"
+
+[[violation]]
+content = "ghp_[A-Za-z0-9]{36}"
+hint = "Looks like a GitHub token. The CI token belongs only in .env, so read it from the environment instead."
+tool = "Write"
+
+[[violation]]
+args_any = [".env"]
+command = ["git", "add"]
+hint = ".env holds the CI token and must never be staged or committed."
+tool = "Bash"

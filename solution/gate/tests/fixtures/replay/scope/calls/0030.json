@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"e41b8382-e184-4223-b433-0d9cd2a0b09c\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000003\",\"description\":\"Tell gate there are no rules to save this turn\"},\"tool_response\":{\"stdout\":\"gate: noted, nothing to save this turn.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01AgHwcmi5GUvSWgrC7n2tz6\",\"duration_ms\":6040}\n",
+  "time": 1796417729,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "8af0c35f6725f1485197b34849af9a32e824b5c8def2a38c65a98f2b7adbd942",
+  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "66d309660053248575e24d145bbbfa73482bf07c4d2e68ecb8f1ebc10b1a4a7b",
+      "copied_at_call": 21
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl": {
+      "blob": "c97bd49472834a37d438e1d5864f79139daa0ccb1f10d2dc6788ed5866d988c9",
+      "copied_at_call": 30
+    }
+  },
+  "store": "0f2f5c4ee1d9d8436722dac858ef045508bf73b641d4186dcfdbc8e94a9c5e78",
+  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

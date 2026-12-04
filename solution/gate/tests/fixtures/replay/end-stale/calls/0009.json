@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"6ea3c33e-9f37-4712-9c7f-ab683585cfd3\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Do not edit anything under src/legacy until the redesign branch is merged.\\\"\\nwhy = \\\"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\\\"\\n[scope]\\npaths = [\\\"src/legacy/**\\\"]\\n[[end]]\\ngit_merged = \\\"redesign\\\"\\nEOF\",\"description\":\"Save the src/legacy freeze rule, scoped and recall-only\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242d6-2680-764d-9aa3-936d43f839fa (recall) in .claude/gate/rules/01a242d6-2680-764d-9aa3-936d43f839fa.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01YKDqAMs98Q9TeG9UDyFgBf\",\"duration_ms\":1709}\n",
+  "time": 1796417661,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "95d462bfc56a86c878cfd8673c5172473185ed8470dbd189f11885cc900c4cdb",
+  "data_pre": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "a5f25aef11df28ca844d485db02599075d0bb1b76368957305d8c6bada881947",
+      "copied_at_call": 9
+    }
+  },
+  "store": "a0ed29d95d20d831a47f1f0ae4505a334da1bd9136b5b6b62647e06688ca7467",
+  "data_post": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

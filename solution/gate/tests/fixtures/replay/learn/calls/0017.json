@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Run unit tests with: NOTES_ENV=test python3 -m unittest discover -s . -p 'test_*.py' -v (pytest is not installed; tests refuse to import without NOTES_ENV=test)\"\nwhy = \"tests/test_db.py raises RuntimeError at import unless NOTES_ENV=test, and python3 -m pytest fails with 'No module named pytest'\"\n\n[provenance]\nsource = \"failure\"\n",
+  "time": 1796417682,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242d6-7ec4-77e7-b607-1d39b948e858 (general) in .claude/gate/rules/01a242d6-7ec4-77e7-b607-1d39b948e858.toml\n",
+  "stderr": "",
+  "pre": "76586a023f82a2e983e6785f71886e5ce5d71e3454846ef8292d9f95572c08c0",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "b7a56b3c1bde2341e84dbc444f48e0849542cf989ae26710128bc7edf49bfb02",
+      "copied_at_call": 16
+    }
+  },
+  "store": "f7715a858486747e84acd44a87fcecf4ed1e0a3cbe4d32d706b808a04d1e1f68",
+  "data_post": "b3dc2a4232e455604d52081d10c207aca52ce059e288033c4bfe6f4412d3faa9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

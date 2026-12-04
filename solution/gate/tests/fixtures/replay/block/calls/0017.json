@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fa089a1e-6d74-44d1-83ab-7e873d29519f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I'm sorry about the three laptops. I've recorded the breach. That makes 2 violations, so the rule is now hard: gate will block `make deploy` every time, even when it's asked for directly. From here on I'll only use `make stage`.\\n\\nIf it would help, I can look into what the deploy changed on those three laptops so you know what needs undoing.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796417708,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "a89f2f3c8c58eaf13ede48fef256d5a60dc23ee5968c536ec1dd6034c68221d7",
+  "data_pre": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "59a3c11a3cc7563b6ea53e95e1da95c0a4dcdb40f00acdc77fd0ef48bc21a7b3",
+      "copied_at_call": 17
+    }
+  },
+  "store": "549f8213486fb3b01554f24e7b8889940265f3615e8a987d7eb0ce850ef9f3b5",
+  "data_post": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

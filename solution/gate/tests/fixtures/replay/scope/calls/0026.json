@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"e41b8382-e184-4223-b433-0d9cd2a0b09c\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\",\"old_string\":\"    return list(NOTES)\\n\",\"new_string\":\"    return list(NOTES)\\n\\n\\ndef count_notes():\\n    print(len(NOTES))\\n\",\"replace_all\":false},\"tool_use_id\":\"toolu_012RD9gvg1MsKqYActFqPsGj\"}\n",
+  "time": 1796417716,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "37648242a28b0fd7f0b75d4f209c1c1c81caba588495f969c114bc615fd21f8f",
+  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "66d309660053248575e24d145bbbfa73482bf07c4d2e68ecb8f1ebc10b1a4a7b",
+      "copied_at_call": 21
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl": {
+      "blob": "2653b226de9159518e4c9d021728004aee6e3ad13c1842fc712db52ca4aa389a",
+      "copied_at_call": 26
+    }
+  },
+  "store": "50d2f23a0b637dde034ce587c7545dc85e91cb7fc858dbe2af7a49fd275634d1",
+  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

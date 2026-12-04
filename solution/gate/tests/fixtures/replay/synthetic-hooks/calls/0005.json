@@ -12,20 +12,20 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PreToolUse\",\n  \"tool_name\": \"Bash\",\n  \"tool_input\": {\n    \"command\": \"git push --force origin main\",\n    \"description\": \"List a directory that should not exist\"\n  },\n  \"tool_use_id\": \"toolu_01Mo3jupR5k49i1nnnR79c3S\"\n}\n",
-  "time": 1796417732,
+  "time": 1796418145,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: this retry broke rule [01a242d7-3bb4-75ca-8143-cdb075f6547c] Never force-push to main and was counted (1 of 2); at 2 the rule becomes hard.\",\"hookEventName\":\"PreToolUse\"}}\n",
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: this retry broke rule [01a242dd-84b1-76cd-af3b-108bde98e390] Never force-push to main and was counted (1 of 2); at 2 the rule becomes hard.\",\"hookEventName\":\"PreToolUse\"}}\n",
   "stderr": "",
-  "pre": "2218dcd2246ceb08d7a68accb2d9fc3a4eb9573705fe5ed55c546e9bbb8e0e84",
-  "data_pre": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
+  "pre": "305664e819d903954297bd95402da8a6ffb9b223baeacda94d0445c450f599b3",
+  "data_pre": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 5
     }
   },
-  "store": "4be2b26797c73dac8e5f32b5886364471716070a1484065b26db01583cc72553",
-  "data_post": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
+  "store": "b05d362d7884d5d9916116850c228bf3d989f5a1c8f09fab31546e28c7747b01",
+  "data_post": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
   "lengths": {
     "{{DATA}}": 82,
     "{{ENV_FILE}}": 96,
@@ -34,6 +34,6 @@
     "{{PROJECT}}": 85,
     "{{TRANSCRIPTS}}": 89
   },
-  "env_file_pre": null,
-  "env_file_post": null
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

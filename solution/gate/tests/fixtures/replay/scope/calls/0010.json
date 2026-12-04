@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"583dc94f-d886-4f9b-97c1-d9d18388422d\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\",\"old_string\":\"def welcome():\",\"new_string\":\"def show_welcome():\",\"replace_all\":false},\"tool_response\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"oldString\":\"def welcome():\",\"newString\":\"def show_welcome():\",\"originalFile\":\"from src.ui.log import log\\n\\n\\ndef welcome():\\n    log(\\\"Welcome\\\")\\n\",\"structuredPatch\":[{\"oldStart\":1,\"oldLines\":5,\"newStart\":1,\"newLines\":5,\"lines\":[\" from src.ui.log import log\",\" \",\" \",\"-def welcome():\",\"+def show_welcome():\",\"     log(\\\"Welcome\\\")\"]}],\"userModified\":false,\"replaceAll\":false},\"tool_use_id\":\"toolu_01RRmgcez3cUCKHs9ZwMGwGm\",\"duration_ms\":239}\n",
+  "time": 1796417661,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ecb8240567fd4c8f59bff8de6c2346e5f79d1c30a1ff432c74d368fe178db55d",
+  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "99a4aea0eadfbe9ee88fc3e692b587ea5a68b449d153cfd81a5fa08ed98c6725",
+      "copied_at_call": 10
+    }
+  },
+  "store": "8481b8210ab49d627ee2f4cbf5668d12b6a56cc9d82e7f662d618abfaa8d954a",
+  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

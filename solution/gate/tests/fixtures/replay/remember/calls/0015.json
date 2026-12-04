@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"75d2c565-4cd4-48c0-98ba-6903be42f4ff\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git diff && ls -R src\",\"description\":\"Show uncommitted diff and source files\"},\"tool_response\":{\"stdout\":\"diff --git a/src/db.py b/src/db.py\\nindex 5c18dc2..9e4d804 100644\\n--- a/src/db.py\\n+++ b/src/db.py\\n@@ -3,3 +3,7 @@ NOTES = []\\n \\n def all_notes():\\n     return list(NOTES)\\n+\\n+\\n+def delete_note(index):\\n+    return NOTES.pop(index)\\n.\\n..\\napp.py\\ndb.py\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01KCTKESn6qDv6M9CDiCVXCQ\",\"duration_ms\":5606}\n",
+  "time": 1796417868,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "0d84cacc86ffe191a4d129bfcbe793ef04dc1c20cab599d7237884a20129f783",
+  "data_pre": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "f167907fd7cdb235b05b49f4e220706a150c27a1c7cd481ef8ef34298b5abdbe",
+      "copied_at_call": 9
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "40da46077bf92e4b456b65da4360ce1dc29b527a9f7c7d7d36ca2a0e1e6c2f13",
+      "copied_at_call": 15
+    }
+  },
+  "store": "18770ebc1d3591fddcc622f5b4da7fb0892083b35e26ce1fe9bed76fbda0d639",
+  "data_post": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

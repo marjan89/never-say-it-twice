@@ -1,0 +1,21 @@
+import time
+
+NOTES = []
+
+
+def save_note(text):
+    note = {"text": text, "created": int(time.time())}
+    NOTES.append(note)
+    return note
+
+
+def all_notes():
+    return list(NOTES)
+
+
+def notes_since(ts):
+    return [note for note in NOTES if note["created"] > ts]
+
+
+def delete_note(index):
+    return NOTES.pop(index)

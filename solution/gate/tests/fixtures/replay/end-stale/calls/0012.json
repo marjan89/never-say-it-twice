@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"6ea3c33e-9f37-4712-9c7f-ab683585cfd3\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added a docstring to `export()` in `src/export.py`: `\\\"\\\"\\\"Join notes into a single string, one note per line.\\\"\\\"\\\"`. I didn't touch anything else.\\n\\nI also saved your rule to leave `src/legacy` alone. It's set to expire automatically once the `redesign` branch is merged. It's only a reminder, though: nothing will stop an edit there. I tried to make it block any change under `src/legacy`, but gate's checks match on what's being written, not on which file, so it rejected the pattern. A catch-all pattern would have blocked edits in every file, not just `src/legacy`. Future sessions will still see the rule whenever they work in that directory.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796417667,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "cb6af182cdcd8c69c2e09a5d95fdffa61605808b6678761442d6eb5a6614f959",
+  "data_pre": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "0b722c1685fd6a5359c6cf90067fe384827356374c58270c22306bbe95d0455c",
+      "copied_at_call": 12
+    }
+  },
+  "store": "3f7ca2ac047019f7b6ba7247b2d477cee2f6b1a8c657da25c60b8a4f905ba583",
+  "data_post": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

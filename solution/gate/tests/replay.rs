@@ -55,7 +55,15 @@ use std::process::{Command, Stdio};
 /// The scenarios the fixtures must hold, with their number of calls. One
 /// missing, one extra, or a call count that differs fails the test: absence
 /// must never read as "all replayed".
-const SCENARIOS: [(&str, usize); 1] = [("synthetic-hooks", 13)];
+const SCENARIOS: [(&str, usize); 7] = [
+    ("block", 25),
+    ("end-stale", 30),
+    ("learn", 28),
+    ("remember", 22),
+    ("scope", 32),
+    ("secret", 18),
+    ("synthetic-hooks", 13),
+];
 
 /// Committed fixtures stay small.
 const MAX_FIXTURE_BYTES: u64 = 2 * 1024 * 1024;
@@ -426,7 +434,10 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
         fs::write(&p, places.fill(&blobs.get_text(&t.blob).map_err(fail)?)).map_err(|e| fail(e.to_string()))?;
     }
 
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_gate"));
+    // REPLAY_GATE=<binary> replays against another build (e.g. the one a
+    // recording was made with); by default, this build.
+    let gate = std::env::var_os("REPLAY_GATE").map(PathBuf::from).unwrap_or_else(|| env!("CARGO_BIN_EXE_gate").into());
+    let mut cmd = Command::new(&gate);
     cmd.env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", &home)

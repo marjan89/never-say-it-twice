@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Run unit tests with: NOTES_ENV=test python3 -m unittest discover -s . -p 'test_*.py' -v (pytest is not installed; tests refuse to import without NOTES_ENV=test)\\\"\\nwhy = \\\"tests/test_db.py raises RuntimeError at import unless NOTES_ENV=test, and python3 -m pytest fails with 'No module named pytest'\\\"\\n\\n[provenance]\\nsource = \\\"failure\\\"\\nEOF\",\"description\":\"Save the working test command as a project rule\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242d6-7ec4-77e7-b607-1d39b948e858 (general) in .claude/gate/rules/01a242d6-7ec4-77e7-b607-1d39b948e858.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01QfHDYn7Ko389Xb4x5Xeq4D\",\"duration_ms\":2205}\n",
+  "time": 1796417685,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "b733c5572ebf296ecfc7ef9bea0551a396b8f4effba1526377cb0e0bb6058d40",
+  "data_pre": "b3dc2a4232e455604d52081d10c207aca52ce059e288033c4bfe6f4412d3faa9",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "b7a56b3c1bde2341e84dbc444f48e0849542cf989ae26710128bc7edf49bfb02",
+      "copied_at_call": 18
+    }
+  },
+  "store": "f7715a858486747e84acd44a87fcecf4ed1e0a3cbe4d32d706b808a04d1e1f68",
+  "data_post": "b3dc2a4232e455604d52081d10c207aca52ce059e288033c4bfe6f4412d3faa9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

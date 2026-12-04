@@ -12,20 +12,20 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
-  "time": 1796417738,
+  "time": 1796418148,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "d676db8843d9e43814a4a74c64ee26a1be54716f264af0d1a9cad89fbd585406",
-  "data_pre": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
+  "pre": "9cdff8cee3425da1d7d6b47b0f1eaee2a42214a00316eb5a4c6c3c3491893e82",
+  "data_pre": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 12
     }
   },
-  "store": "68b99c6f742e1ed3c54153cc85f73f1cd1b40662e173b5b7528fa0ab2d5a2c1f",
-  "data_post": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
+  "store": "b59d01026d1ce5d05cddc2cfd389e06fbc2c629796747ce81ad31eb96275699f",
+  "data_post": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
   "lengths": {
     "{{DATA}}": 82,
     "{{ENV_FILE}}": 96,
@@ -34,6 +34,6 @@
     "{{PROJECT}}": 85,
     "{{TRANSCRIPTS}}": 89
   },
-  "env_file_pre": null,
-  "env_file_post": null
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

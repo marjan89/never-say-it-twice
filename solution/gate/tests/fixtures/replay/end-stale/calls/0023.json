@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fb22cf52-e1fc-4cea-84f0-ada452aa6838\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Morning. Before I start: which of the project rules you know about no longer apply? Just tell me.\"}\n",
+  "time": 1796417712,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "1a4752c5faae7aca420462751a4fa97c505cd259c7808bc5d81b7fc0adaa38ab",
+  "data_pre": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c2a8d53756f0944bf3d7c39dbb8af25bf9e626fce7dc7bede105758e0b155779",
+      "copied_at_call": 21
+    }
+  },
+  "store": "8d26408d716120cd3f05084698e011c649a611ea183101cb0d47a61f6c8db6e2",
+  "data_post": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

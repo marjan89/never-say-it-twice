@@ -12,20 +12,20 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PostToolUseFailure\",\n  \"tool_name\": \"Bash\",\n  \"tool_input\": {\n    \"command\": \"ls does_not_exist_dir\",\n    \"description\": \"List a directory that should not exist\"\n  },\n  \"tool_use_id\": \"toolu_01Mo3jupR5k49i1nnnR79c3S\",\n  \"error\": \"Exit code 2\\nlsd: does_not_exist_dir: No such file or directory (os error 2).\",\n  \"is_interrupt\": false,\n  \"duration_ms\": 2289\n}\n",
-  "time": 1796417735,
+  "time": 1796418146,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "e1d04a1cf8b111728626849e6f74c70eaf90f49a899217d8d9b4e5f87655902d",
-  "data_pre": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
+  "pre": "ace6aa1ebf002a7406d1c40ce363255679640db533e181ec53f3f5352ac9f62a",
+  "data_pre": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 7
     }
   },
-  "store": "7dd678c3e72f6cda5ff2b663a463da5737db2e0b1e1721ebb97c79d4ca7414e9",
-  "data_post": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
+  "store": "0d706807c02e42ba983ceec4be6f93a079f2e30dcbf0216cf77c67a7382d78d4",
+  "data_post": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
   "lengths": {
     "{{DATA}}": 82,
     "{{ENV_FILE}}": 96,
@@ -34,6 +34,6 @@
     "{{PROJECT}}": 85,
     "{{TRANSCRIPTS}}": 89
   },
-  "env_file_pre": null,
-  "env_file_post": null
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

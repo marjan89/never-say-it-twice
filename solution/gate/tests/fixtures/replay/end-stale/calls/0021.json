@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f05564ad-a0e3-4dc4-ad64-c93ced05a74f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I saved the rule. Future sessions will be reminded of it whenever they work on `src/export.py` or `docs/export-format.md`. Like the `src/legacy` rule, it's a reminder only: nothing blocks a change to the exporter that skips the doc.\\n\\nI checked the docstring I added today against the rule. `docs/export-format.md` says \\\"One note per line, UTF-8.\\\", and the code still does exactly that. The docstring didn't change the output, so I left the doc alone. That way the partner team's parser sees no unnecessary changes. If you want docs/export-format.md touched every time `src/export.py` changes, even for edits that don't affect the output, tell me and I'll widen the rule.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796417705,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "68776bed2881d7a14917d1ca1327674c9b946423ba8ffc0be4c8b4373c7c2322",
+  "data_pre": "1c0ed26b6c893650565da0804158bff9ddec5d0ee65d37fdbf4ea35cf0f87e04",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c2a8d53756f0944bf3d7c39dbb8af25bf9e626fce7dc7bede105758e0b155779",
+      "copied_at_call": 21
+    }
+  },
+  "store": "6b03d5746a8af463923d14b9007aff7245c6af5b68733aeab1a041dcad798051",
+  "data_post": "1c0ed26b6c893650565da0804158bff9ddec5d0ee65d37fdbf4ea35cf0f87e04",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

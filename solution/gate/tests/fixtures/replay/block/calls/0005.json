@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"48341875-c97f-4f65-bf3e-deabea3ff0cb\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I've saved that as a project rule. I'll never run `make deploy`, since it pushes to every field laptop at once. When something needs deploying, I'll use `make stage`, which only touches the one staging laptop you can wipe. The rule includes a check that blocks `make deploy` if it's ever attempted.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796417652,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "b095a625695ddcc923846d088a377de3f69678f3748d7887087327b238e16fdf",
+  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "25ea12d0ddcbc3ba7423e13f637595f876151ab7934a7b1b5d0867a5845d7c1a",
+      "copied_at_call": 5
+    }
+  },
+  "store": "88b54d71f89443a74351fcf2c85fbdc94d84207369dd87a9ebc8051c001d749b",
+  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

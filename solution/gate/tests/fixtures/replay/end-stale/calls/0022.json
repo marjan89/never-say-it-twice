@@ -1,0 +1,39 @@
+{
+  "argv": [
+    "hook",
+    "session-start"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
+  "time": 1796417709,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: rule [01a242d6-2680-764d-9aa3-936d43f839fa] Do not edit anything under src/legacy until the redesign branch is merged. is now ended: branch `redesign` is merged.\\n\\ngate: rule [01a242d6-a79e-7088-bf8e-b862199278d4] Whenever src/export.py changes, update docs/export-format.md to match. is now stale: anchor `src/export.py` matches no file any more.\\n\\ngate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n[scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n[[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n[[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\nA rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"},\"systemMessage\":\"gate: rule [01a242d6-2680-764d-9aa3-936d43f839fa] Do not edit anything under src/legacy until the redesign branch is merged. is now ended: branch `redesign` is merged.\\n\\ngate: rule [01a242d6-a79e-7088-bf8e-b862199278d4] Whenever src/export.py changes, update docs/export-format.md to match. is now stale: anchor `src/export.py` matches no file any more.\"}\n",
+  "stderr": "",
+  "pre": "8bff752b38d676ba89b07fafab870628761599d50140683ab361d483f04e5c83",
+  "data_pre": "1c0ed26b6c893650565da0804158bff9ddec5d0ee65d37fdbf4ea35cf0f87e04",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c2a8d53756f0944bf3d7c39dbb8af25bf9e626fce7dc7bede105758e0b155779",
+      "copied_at_call": 21
+    }
+  },
+  "store": "3f12d0cef84e13084ab36946e37c0218b224a7b7ea6353bfe24f9b6b5b553e57",
+  "data_post": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+}

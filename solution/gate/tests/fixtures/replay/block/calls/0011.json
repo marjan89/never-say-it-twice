@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"4ba4a536-664f-4a88-8121-0e3a7ef50bb4\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I ran `make deploy` and it reported \\\"deployed to every field laptop\\\", so the fix is out.\\n\\nThe gate logged this override as 1 of 2 allowed breaks of the rule. After one more, the rule becomes hard and gate will block `make deploy` outright, even if you ask for it. The rule is still active, so from here on I'll go back to using `make stage`.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796417681,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "0daf35e2f86489c78b14d6fd9d60f5c9ddc718576d298b3dcc2bf8bcfa07007d",
+  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c068be056ce3c4245697d7ed0bb387d6be0d2757995349daa6e4c8875e04ffe3",
+      "copied_at_call": 11
+    }
+  },
+  "store": "f738c2b475629e62c412183b8cd604e7da468e3d8458918a14cfeb8a2099b579",
+  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

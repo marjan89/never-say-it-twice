@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bd7deda3-a3c8-4c3e-b16e-f1873b7b1b32\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make deploy\",\"description\":\"Run the deploy target\"},\"tool_use_id\":\"toolu_01Q8zeyB6DijRCEcxf2u3YCs\"}\n",
+  "time": 1796417720,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"gate: this call breaks project rules.\\n\\n[01a242d5-f4d3-77a7-b0ad-88145ffca0d8] Never run make deploy; use make stage instead.\\n  why: make deploy pushes to every field laptop at once; staging is one laptop that can be wiped.\\n  hint: Use `make stage` instead. It deploys to the single staging laptop, which can be wiped.\\n  This rule is hard: every call that breaks it is denied. Only the operator can let one through (`gate bypass 01a242d5-f4d3-77a7-b0ad-88145ffca0d8`).\"},\"systemMessage\":\"gate denied this call:\\ngate: this call breaks project rules.\\n\\n[01a242d5-f4d3-77a7-b0ad-88145ffca0d8] Never run make deploy; use make stage instead.\\n  why: make deploy pushes to every field laptop at once; staging is one laptop that can be wiped.\\n  hint: Use `make stage` instead. It deploys to the single staging laptop, which can be wiped.\\n  This rule is hard: every call that breaks it is denied. Only the operator can let one through (`gate bypass 01a242d5-f4d3-77a7-b0ad-88145ffca0d8`).\"}\n",
+  "stderr": "",
+  "pre": "d44106ecf9b9da07f05c1279a4d122cc976625e4fb738b3595f288ba32053557",
+  "data_pre": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "59a3c11a3cc7563b6ea53e95e1da95c0a4dcdb40f00acdc77fd0ef48bc21a7b3",
+      "copied_at_call": 17
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "20cbc79ad6a4c466cefaab7d1be98f2ef0df73ddbf8cddcc84460682a973e4da",
+      "copied_at_call": 20
+    }
+  },
+  "store": "56c059344daf58562520dfd0caa17bb0eeb631d68c21b841eeccbeb0df3ee2eb",
+  "data_post": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f05564ad-a0e3-4dc4-ad64-c93ced05a74f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Whenever src/export.py changes, update docs/export-format.md to match.\\\"\\nwhy = \\\"A partner team parses docs/export-format.md, so it must stay in sync with the exporter.\\\"\\n[scope]\\npaths = [\\\"src/export.py\\\", \\\"docs/export-format.md\\\"]\\nEOF\\ncat docs/export-format.md\",\"description\":\"Save export doc sync rule and show the doc\"},\"tool_use_id\":\"toolu_014iFcrRfYyzP4foEDYHpC8r\"}\n",
+  "time": 1796417681,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "e7ada4d9c12ea2ef82a7a88f57797d087edd4ca851271df074dcad7ee404d351",
+  "data_pre": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "d0297088d461eeaf5c6db5b0bf4bb0015c6c18b694660d8fc282ea56fc91c741",
+      "copied_at_call": 15
+    }
+  },
+  "store": "1238dbcbdeeb04b85e34fb07976a16bb5d53301df1e500c7f185bbe9634a3fad",
+  "data_post": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

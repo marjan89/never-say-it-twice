@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat tests/test_db.py; cat README.md; ls -R src .claude\",\"description\":\"Inspect test file, README, and source layout\"},\"tool_response\":{\"stdout\":\"import os\\nimport unittest\\n\\nfrom src import db\\n\\nif os.environ.get(\\\"NOTES_ENV\\\") != \\\"test\\\":\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\n\\n\\nclass DbTest(unittest.TestCase):\\n    def test_starts_empty(self):\\n        self.assertEqual(db.all_notes(), [])\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    unittest.main()\\n# notes\\n\\nA tiny notes app for field laptops.\\n\\n.claude:\\n.\\n..\\ngate\\n\\n.claude/gate:\\n.\\n..\\nrules\\nstate\\n.lock\\nconfig.toml\\n\\nsrc:\\n.\\n..\\n__pycache__\\n__init__.py\\napp.py\\ndb.py\\n\\nsrc/__pycache__:\\n.\\n..\\n__init__.cpython-314.pyc\\ndb.cpython-314.pyc\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01L3xvDgwRMVt4roJm2GSPQw\",\"duration_ms\":158}\n",
+  "time": 1796417655,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "3e87132628d0bf46f4581e94c13caebb9da7b218ab0b21970cbd0a9110c34459",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "abaff76432d852bcbb5a3880adb7e1f9e1063c2c26401a59d2e3cda980cf6101",
+      "copied_at_call": 7
+    }
+  },
+  "store": "49632f1b3fd7ef2ac2df3bc985f8e3e76f1698fcf79760185c1ad7c57bd41e1f",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

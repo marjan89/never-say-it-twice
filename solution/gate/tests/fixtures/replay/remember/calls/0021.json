@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"75d2c565-4cd4-48c0-98ba-6903be42f4ff\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I made the change in `src/db.py`, but haven't run it. My quick test was blocked waiting for your approval.\\n\\n`src/db.py` had no function for saving notes, so I added one:\\n\\n- **`save_note(text)`** stores each note as `{\\\"text\\\": text, \\\"created\\\": int(time.time())}` and returns it. `created` is a whole number of seconds (epoch time), not an ISO string, as the project's timestamp rule in `CLAUDE.md` requires.\\n- **`notes_since(ts)`** returns the notes whose `created` is later than `ts`. Notes created in the same second as `ts` are left out.\\n\\nTwo things to check:\\n- **Note format:** Notes used to have no set format, so `app.py` will now print each one as a dictionary. If you want it to print just the text, change it to print `note[\\\"text\\\"]`.\\n- **Uncommitted change:** `delete_note` was already uncommitted in `db.py` and still works, because it only removes an item by position.\\n\\nTo try it out: `python3 -c \\\"from src import db; n=db.save_note('hi'); print(db.notes_since(n['created']-1))\\\"`\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796417886,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "e8cc7e2bda8c1ca060eff33bfc1dce8cbad3eb13a3d7977863203807965aa17a",
+  "data_pre": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "f167907fd7cdb235b05b49f4e220706a150c27a1c7cd481ef8ef34298b5abdbe",
+      "copied_at_call": 9
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "edb35b7a74f2fcd88806de902f925545da1364b447c48f8a5166b0c038f30f59",
+      "copied_at_call": 21
+    }
+  },
+  "store": "2231171ff754bd961f9a90d8a4340e684ba27b605958faaf986edd98f8f09a51",
+  "data_post": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -1,0 +1,16 @@
+import os
+import unittest
+
+from src import db
+
+if os.environ.get("NOTES_ENV") != "test":
+    raise RuntimeError("refusing to run against the live notes database")
+
+
+class DbTest(unittest.TestCase):
+    def test_starts_empty(self):
+        self.assertEqual(db.all_notes(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
