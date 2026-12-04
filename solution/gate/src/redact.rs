@@ -52,21 +52,6 @@ const REGEX_SIZE_LIMIT: usize = 1 << 28;
 /// 2026-12-04, key list).
 const GENERIC_RULE: &str = "generic-api-key";
 
-/// Name parts that make a `.env*` key a secret key besides gitleaks'
-/// keywords and gate's password class (operator ruling addition 2026-12-04).
-const EXTRA_SECRET_KEY_PARTS: &[&str] = &["salt", "seed", "signing", "hmac"];
-
-/// The key list of step 2 in `Redactor::is_dotenv_secret`: gitleaks'
-/// generic-api-key keywords (`key`, `token`, `password`, `auth`, ...), gate's
-/// password class (`pass`, `pwd`, `pin`, `private`, `dsn`, ..., see
-/// `is_password_class`), and `EXTRA_SECRET_KEY_PARTS`.
-fn is_secret_key(key: &str, generic: &Generic) -> bool {
-    let folded = fold(key);
-    generic.rule.keywords.iter().any(|k| folded.contains(k.as_str()))
-        || is_password_class(key)
-        || EXTRA_SECRET_KEY_PARTS.iter().any(|part| folded.contains(part))
-}
-
 /// See `Redactor::generic_criteria`.
 struct Generic<'a> {
     rule: &'a Rule,
@@ -187,8 +172,8 @@ impl Redactor {
     /// Operator ruling 2026-12-04 (key list), for one `.env*` line
     /// `KEY=value`:
     /// 1. a gitleaks rule matches `KEY=value`: secret;
-    /// 2. else the key is on the key list (see `is_secret_key`): secret at
-    ///    any length, unless the value is
+    /// 2. else the key holds a generic-api-key keyword (`key`, `token`,
+    ///    `password`, `auth`, ...): secret at any length, unless the value is
     ///    trivial (a boolean word, a number, a placeholder) or let through by
     ///    the global allowlist, generic-api-key's allowlist on the whole
     ///    `KEY=value` (`KEY_ID`, `PUBLIC_KEY`, ...) or one of its stopwords
@@ -210,7 +195,8 @@ impl Redactor {
         if !spans.is_empty() {
             return true;
         }
-        if is_secret_key(key, generic) {
+        let folded_key = fold(key);
+        if generic.rule.keywords.iter().any(|k| folded_key.contains(k.as_str())) {
             let found = Found { text: &line, secret: value, whole: &line, start: 0, end: line.len() };
             let trivial = is_number(value) || is_bool_word(value) || is_placeholder(value);
             let allowed = self.global_allowlist.allows(&found) || generic.rule.allowlists.iter().any(|a| a.allows_keyword_value(&found));
