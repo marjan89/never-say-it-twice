@@ -65,6 +65,34 @@ pub const MAX_STEPS: usize = 100_000;
 /// Wall-clock bound on top of MAX_STEPS.
 pub const DEADLINE: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// The stages of every pipeline (two or more stages) in the command, each
+/// stage as the invocations it runs (resolved as `parse` does).
+pub fn pipeline_stages(command: &str, env: &Env) -> Result<Vec<Vec<Invocation>>, ParseError> {
+    let tree = parse_tree(command)?;
+    let mut out = vec![];
+    let mut stack = vec![tree.root_node()];
+    let mut seen = 0usize;
+    while let Some(node) = stack.pop() {
+        seen += 1;
+        if seen > MAX_STEPS {
+            return Err(ParseError::Limit("too many syntax nodes".into()));
+        }
+        if node.kind() == "pipeline" {
+            let mut cursor = node.walk();
+            let stages: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+            if stages.len() >= 2 {
+                for stage in stages {
+                    let text = &command[stage.byte_range()];
+                    out.push(parse(text, env)?);
+                }
+            }
+        }
+        let mut cursor = node.walk();
+        stack.extend(node.named_children(&mut cursor).collect::<Vec<_>>());
+    }
+    Ok(out)
+}
+
 pub fn parse(command: &str, env: &Env) -> Result<Vec<Invocation>, ParseError> {
     parse_with_redirects(command, env).map(|(invocations, _)| invocations)
 }

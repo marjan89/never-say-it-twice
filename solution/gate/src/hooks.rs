@@ -1348,9 +1348,20 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     }
     let tool = raw["tool_name"].as_str().unwrap_or("").to_string();
     let input = &raw["tool_input"];
-    // Exit code 141 (SIGPIPE): under pipefail, `cmd | head` ends this way
-    // when head stops reading. Not a failure.
-    if tool == "Bash" && raw["error"].as_str().and_then(|e| e.lines().next()) == Some("Exit code 141") {
+    // Under pipefail (see PIPEFAIL_LINE) two exits are normal, not failures:
+    // 141, a reader such as head closed the pipe early; and 1 from a pipeline
+    // with a grep-family stage, which is grep finding no match. With pipefail
+    // gate cannot tell which stage returned the 1, so a real exit 1 of
+    // another stage in such a pipeline is not recorded either (accepted).
+    let first_line = raw["error"].as_str().and_then(|e| e.lines().next());
+    if tool == "Bash" && first_line == Some("Exit code 141") {
+        return Ok(ans);
+    }
+    if tool == "Bash"
+        && first_line == Some("Exit code 1")
+        && let Some(command) = input["command"].as_str()
+        && has_grep_stage(command)
+    {
         return Ok(ans);
     }
     // gate's own commands report their errors themselves, with the fix;
@@ -1384,6 +1395,27 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     };
     ctx.state().add_failure(failure)?;
     Ok(ans)
+}
+
+/// A pipeline stage runs grep, egrep, fgrep, rg or `git grep` (from the
+/// tree-sitter parse, not the text). A command gate cannot parse has none.
+/// A lone grep (`grep x f`) counts too: its exit 1 is "no match" as well.
+fn has_grep_stage(command: &str) -> bool {
+    let env: Env = std::env::vars().collect();
+    let is_grep = |inv: &Invocation| {
+        let name = inv.binary.rsplit('/').next().unwrap_or(&inv.binary);
+        matches!(name, "grep" | "egrep" | "fgrep" | "rg")
+            || (name == "git" && inv.args.iter().find(|a| !a.starts_with('-')).map(String::as_str) == Some("grep"))
+    };
+    if let Ok(invs) = shell::parse(command, &env)
+        && invs.len() == 1
+        && is_grep(&invs[0])
+    {
+        return true;
+    }
+    shell::pipeline_stages(command, &env)
+        .map(|stages| stages.iter().flatten().any(is_grep))
+        .unwrap_or(false)
 }
 
 fn trim(s: &str, max: usize) -> String {

@@ -341,6 +341,37 @@ fn exit_141_is_not_a_failure() {
     assert!(!stop.blocked_stop(), "{}", stop.stdout);
 }
 
+/// Records one failed Bash call with this command and first error line;
+/// true when Stop then asks about it.
+fn asks_about(command: &str, first_line: &str) -> bool {
+    let p = Project::new();
+    p.start_turn("run it");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": command}, "error": format!("{first_line}\nsome output")}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    p.hook("stop", "stop", json!({})).blocked_stop()
+}
+
+/// Operator addition: grep finding no match exits 1; under pipefail that
+/// fails `grep x f | wc -l`. Not a lesson.
+#[test]
+fn exit_1_of_a_pipeline_with_grep_is_not_a_failure() {
+    for command in ["grep x f | wc -l", "egrep x f | wc -l", "fgrep x f | sort", "rg x | head", "git grep x | wc -l", "cat f | grep x", "grep x f"] {
+        assert!(!asks_about(command, "Exit code 1"), "{command}");
+    }
+}
+
+#[test]
+fn exit_1_of_a_pipeline_without_grep_is_a_failure() {
+    assert!(asks_about("python3 t.py | tail", "Exit code 1"));
+    assert!(asks_about("grep x f | wc -l", "Exit code 2"), "grep's own error is exit 2");
+    assert!(asks_about("echo grep | python3 t.py", "Exit code 1"), "the word grep is not a grep stage");
+}
+
 #[test]
 fn exit_2_is_still_a_failure() {
     let p = Project::new();
