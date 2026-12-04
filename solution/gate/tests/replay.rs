@@ -844,6 +844,8 @@ fn fake_recording(dir: &Path, transcript: &str) {
         fs::write(call.join(name), text).unwrap();
     }
     fs::write(call.join("transcript.jsonl"), transcript).unwrap();
+    let check = serde_json::json!({"ancestor_check": "clean", "project": project, "checked": ["CLAUDE.md", "CLAUDE.local.md", ".claude"]});
+    fs::write(dir.join("turns.log"), format!("{check}\n{{\"turn\":1}}\n")).unwrap();
     let mut tar = tar::Builder::new(fs::File::create(call.join("pre.tar")).unwrap());
     tar.append_dir_all(".", &project).unwrap();
     tar.finish().unwrap();
@@ -875,6 +877,28 @@ fn import_refuses_a_project_below_a_claude_md() {
     assert!(err.contains("a folder above the project holds a CLAUDE.md"), "{err}");
     assert!(err.contains(&root.join("CLAUDE.md").to_string_lossy().into_owned()), "{err}");
     assert!(!fixtures.join("fake").exists(), "a refused import wrote the scenario");
+}
+
+/// The e2e setup's ancestor check must be on line 1 of turns.log, for this project.
+#[test]
+fn import_refuses_a_recording_without_the_ancestor_check() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    fake_recording(&root, "");
+    let log = root.join("turns.log");
+    let good = fs::read_to_string(&log).unwrap();
+    let other = good.replacen("/project\"", "/elsewhere\"", 1);
+    let not_clean = good.replacen("\"clean\"", "\"skipped\"", 1);
+    let second = good.lines().rev().collect::<Vec<_>>().join("\n");
+    for (what, text) in [("other project", other), ("not clean", not_clean), ("not on line 1", second)] {
+        fs::write(&log, text).unwrap();
+        let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+        assert!(err.contains("line 1 is not the ancestor check"), "{what}: {err}");
+    }
+    fs::remove_file(&log).unwrap();
+    let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+    assert!(err.contains("without the e2e setup's ancestor check"), "{err}");
+    assert!(!root.join("fixtures/fake").exists(), "a refused import wrote the scenario");
 }
 
 #[test]

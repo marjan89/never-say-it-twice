@@ -654,6 +654,9 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
     // The cause: Claude Code loads the CLAUDE.md of every folder above the
     // project. One there puts another project's (or the operator's) text in
     // the session, whether or not the model ever mentions it.
+    // At record time: the e2e setup checked the parents before Claude ran.
+    ancestor_check(rec, &spellings(&canonical).into_iter().chain(spellings(&project)).collect::<Vec<_>>())?;
+    // At import time, again.
     let above = parent_claude_md(Path::new(&canonical))?;
     if !above.is_empty() {
         return Err(format!(
@@ -748,6 +751,28 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
         latest.len(),
         removed
     ))
+}
+
+/// The e2e setup's record of its check, made before Claude ran: line 1 of
+/// `<rec>/../turns.log` is `{"ancestor_check":"clean","project":"<path>",...}`
+/// (the setup refuses to record at all when a parent holds a CLAUDE.md).
+/// No such line, another project, or anything but "clean": refused.
+pub fn ancestor_check(rec: &Path, project: &[String]) -> Result<(), String> {
+    let log = rec.join("../turns.log");
+    let text = fs::read_to_string(&log).map_err(|e| {
+        format!("{}: {e}; without the e2e setup's ancestor check the recording is refused", log.display())
+    })?;
+    let first = text.lines().next().unwrap_or("");
+    let line: serde_json::Value = serde_json::from_str(first).unwrap_or_default();
+    let named = line["project"].as_str().unwrap_or("");
+    if line["ancestor_check"] != "clean" || !project.iter().any(|p| p == named) {
+        return Err(format!(
+            "{}: line 1 is not the ancestor check of this project ({{\"ancestor_check\":\"clean\",\"project\":<the project>}}); \
+             the recording is refused",
+            log.display()
+        ));
+    }
+    Ok(())
 }
 
 /// CLAUDE.md, CLAUDE.local.md and .claude/CLAUDE.md in the folders above
