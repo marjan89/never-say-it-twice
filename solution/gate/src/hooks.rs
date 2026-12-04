@@ -297,6 +297,11 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
+    for warning in ctx.store.redactor()?.warnings() {
+        let n = format!("gate: the secret-file search was incomplete: {warning}. Run `gate doctor`.");
+        ans.context.push(n.clone());
+        ans.notices.push(n);
+    }
     let (config, rules) = load(&ctx.store)?;
     if let Some(n) = broken_notice(&rules) {
         ans.context.push(n.clone());

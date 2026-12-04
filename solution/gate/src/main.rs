@@ -127,32 +127,35 @@ fn hook(name: &str, dry_run: bool) -> ExitCode {
     };
     let mut stdin = String::new();
     let read = std::io::stdin().read_to_string(&mut stdin);
-    let result = guarded(|| {
+    // Everything, redaction and rendering included, runs under the panic
+    // guard: a panic that escaped would exit 101 and let a PreToolUse call through.
+    let answer = guarded(|| {
         read?;
         if dry_run {
             anyhow::bail!("--dry-run is for gate's commands, not for hooks");
         }
-        hooks::run(event, &stdin)
-    });
-    let cleaner = Cleaner::for_project(Some(&stdin));
-    let answer = result.and_then(|answer| {
+        let answer = hooks::run(event, &stdin)?;
+        let cleaner = Cleaner::for_project(Some(&stdin));
         if cleaner.0.is_none()
-            && (answer.decision.is_some()
-                || !answer.context.is_empty()
-                || !answer.reasons.is_empty())
+            && (answer.decision.is_some() || !answer.context.is_empty() || !answer.reasons.is_empty())
         {
             anyhow::bail!("the secret redactor did not load, so gate cannot answer safely");
         }
-        Ok(answer)
+        Ok(answer.to_json(event, &|t| cleaner.clean(t)))
     });
     match answer {
-        Ok(answer) => {
-            if let Some(json) = answer.to_json(event, &|t| cleaner.clean(t)) {
+        Ok(json) => {
+            if let Some(json) = json {
                 println!("{json}");
             }
             ExitCode::SUCCESS
         }
-        Err(e) => hook_failed(event, &stdin, &cleaner.clean(&format!("{e:#}"))),
+        Err(e) => {
+            let detail = format!("{e:#}");
+            let msg = guarded(|| Ok(Cleaner::for_project(Some(&stdin)).clean(&detail)))
+                .unwrap_or_else(|_| "[details withheld: the secret redactor failed]".into());
+            hook_failed(event, &stdin, &msg)
+        }
     }
 }
 
@@ -161,7 +164,7 @@ fn hook(name: &str, dry_run: bool) -> ExitCode {
 fn hook_failed(event: Event, stdin: &str, msg: &str) -> ExitCode {
     let loud = format!("gate failed: {msg}");
     match event {
-        Event::PreToolUse if hooks::project_has_no_rules(stdin) => {
+        Event::PreToolUse if guarded(|| Ok(hooks::project_has_no_rules(stdin))).unwrap_or(false) => {
             print_json(
                 json!({ "systemMessage": format!("{loud}\n(This project has no gate rules, so the call was let through.)") }),
             );

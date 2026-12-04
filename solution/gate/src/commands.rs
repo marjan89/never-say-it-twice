@@ -447,16 +447,17 @@ pub fn doctor() -> Result<Outcome> {
     check(&mut out, true, format!("project root {}", root.display()));
 
     match Redactor::new(&root) {
-        Ok(r) => check(
-            &mut out,
-            true,
-            format!("gitleaks: {} secret rules compiled", r.rule_count()),
-        ),
-        Err(e) => check(
-            &mut out,
-            false,
-            format!("gitleaks: the redactor did not load: {e:#}"),
-        ),
+        Ok(r) => {
+            match r.check_all() {
+                Ok(()) => check(&mut out, true, format!("gitleaks: {} secret rules compiled", r.rule_count())),
+                Err(e) => check(&mut out, false, format!("gitleaks: rules that do not compile: {e:#}")),
+            }
+            // Not a failure of gate, but redaction by value is incomplete: loud.
+            for warning in r.warnings() {
+                out.out(format!("WARN secret-file search incomplete: {warning}"));
+            }
+        }
+        Err(e) => check(&mut out, false, format!("gitleaks: the redactor did not load: {e:#}")),
     }
     let data = std::env::var_os("CLAUDE_PLUGIN_DATA").filter(|d| !d.is_empty());
     check(
