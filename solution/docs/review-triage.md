@@ -131,3 +131,4 @@ Marks: **[V]** verified by me, **[R]** reported verified by the reviewer and not
 - D6 accept the gap.
 - D7 SessionStart injects usage, prose ends and status notices, not the scoped index.
 - D8 no network calls.
+- Short .env values (operator, 2026-12-04): a 4-letter dictionary password is not a secret. Literal .env/env values are redacted everywhere only at 8+ chars or high entropy; credential contexts (secret-named keys, -p/--password, URL userinfo, netrc, XML) redact any length.
