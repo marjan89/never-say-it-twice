@@ -445,3 +445,31 @@ fn stopwords_inside_long_random_values_under_plain_names_stay_plain() {
     let (_d, r) = dotenv_redactor(&[(".env", &format!("BUILD_TAG={seed}\n"))]);
     assert_untouched(&r, &format!("seed {seed} used"));
 }
+
+// ---- key list = gitleaks keywords + gate's password class + salt/seed/signing/hmac
+//      (operator ruling addition 2026-12-04) ----
+
+#[test]
+fn password_class_and_salt_seed_signing_hmac_keys_make_short_values_secret() {
+    let pw = format!("{}{}", "hunt", "er2");
+    let keys = [
+        "DB_PASS", "MYSQL_PWD", "SMTP_PASS", "REDIS_PASS", "ENCRYPTION_PASSPHRASE", "PRIVATE", "SENTRY_DSN", "DB_PW", "CARD_PIN",
+        "SESSION_SALT", "COOKIE_SIGNING", "HMAC", "OTP_SEED",
+    ];
+    for key in keys {
+        let (_d, r) = dotenv_redactor(&[(".env", &format!("{key}={pw}\n"))]);
+        let out = r.redact(&format!("value {pw} here"));
+        assert_eq!(out.text, "value [REDACTED:dotenv] here", "under {key}");
+    }
+    // Stopwords inside the value do not make it plain under these keys.
+    let inside = format!("{}{}", "drag", "on42");
+    let (_d, r) = dotenv_redactor(&[(".env", &format!("ROOT_PASS={inside}\n"))]);
+    assert_dotenv_hidden(&r, "it is {} ok", &inside);
+}
+
+#[test]
+fn benign_words_with_pass_in_them_are_not_password_keys() {
+    // passport, compass, bypass: not a password class (the old rule's list).
+    let (_d, r) = dotenv_redactor(&[(".env", "PASSPORT_COUNTRY=hr\nCOMPASS_MODE=north\nBYPASS_CACHE=soft\n")]);
+    assert_untouched(&r, "hr north soft");
+}
