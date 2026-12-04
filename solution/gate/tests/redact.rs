@@ -342,3 +342,13 @@ fn short_secret_named_env_vars_keep_the_old_threshold() {
     let r = Redactor::with_env(dir.path(), env).unwrap();
     assert_untouched(&r, "cargo test");
 }
+
+#[test]
+fn each_line_of_a_multi_line_dotenv_value_is_redacted_at_any_length() {
+    // reviewer-redact2: lines under 16 bytes survived (the old PEM-only filter).
+    let (_d, r) = dotenv_redactor(&[(".env", "F=\"line1zz\nab\n-----BEGIN X-----\"\n")]);
+    assert_dotenv_hidden(&r, "rule says {} here", "line1zz");
+    assert_dotenv_hidden(&r, "why {} there", "ab");
+    // A PEM armor line is not a value of its own.
+    assert_untouched(&r, "-----BEGIN X-----");
+}

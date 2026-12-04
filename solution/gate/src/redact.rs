@@ -17,9 +17,12 @@
 //! 3. Literal values the project or the hook process knows: `.env*` files at
 //!    any depth (found with `git ls-files`, or a bounded walk outside git),
 //!    `.npmrc` auth tokens, `.pgpass` passwords, secret-named environment
-//!    variables. Matched as whole tokens, and only when 8+ characters or
-//!    random-looking: `DB_PASSWORD=test` must not turn "cargo test" into a
-//!    marker (operator decision; the assignment itself is still caught by 2).
+//!    variables. Matched as whole tokens, all in one combined search. Every
+//!    non-empty `.env*` value counts at any length (operator ruling
+//!    2026-12-04): `DB_PASSWORD=test` turns "cargo test" into "cargo
+//!    [REDACTED:dotenv]". Values from the environment, `.npmrc` and `.pgpass`
+//!    count only when 8+ characters or random-looking (an assignment of a
+//!    shorter one is still caught by 2).
 //! 4. Encoded forms of those values: URL-encoded, JSON-escaped and embedded in
 //!    base64 (every base64-looking token is decoded and checked).
 //!
@@ -1210,7 +1213,7 @@ fn dotenv_values(content: &str) -> Vec<String> {
         };
         if !key.is_empty() && !value.trim().is_empty() {
             if value.contains('\n') {
-                out.extend(value.lines().map(str::trim).filter(|l| l.len() >= 16 && !l.starts_with("-----")).map(String::from));
+                out.extend(value.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("-----")).map(String::from));
             }
             out.push(value);
         }
