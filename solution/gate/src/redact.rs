@@ -188,7 +188,7 @@ impl Redactor {
         for known in &self.known {
             for (start, _) in text.match_indices(known.form.as_str()) {
                 let end = start + known.form.len();
-                if on_token_boundary(text, start, end) {
+                if known.glued || on_token_boundary(text, start, end) {
                     spans.push(Span { start, end, id: known.id.to_string() });
                 }
             }
@@ -688,6 +688,20 @@ fn patterns() -> &'static [Pattern] {
             ),
             // redis-cli -a X
             p("redis-password", format!(r"\bredis-cli\b[^\n|;&]*?\s-a\s+{ARG}"), Check::Credential),
+            // aws configure set aws_secret_access_key X (key and value as arguments)
+            p(
+                "cli-password",
+                format!(r"(?i)\b(?:aws\s+configure\s+set|git\s+config(?:\s+--\w+)*|npm\s+config\s+set|yarn\s+config\s+set)\s+\S*(?:secret|token|password|passwd|auth)\S*\s+{ARG}"),
+                Check::Credential,
+            ),
+            // openssl ... -passin pass:X (env:/file: forms name no secret)
+            p("openssl-password", r"\s-pass(?:in|out)?\s+pass:(\S+)".into(), Check::Credential),
+            // password: |\n  X (a YAML block scalar: the value is on the next line)
+            p(
+                "secret-assignment",
+                r"(?im)^[ \t-]*([a-z0-9_.-]*(?:pass|secret|token|key|auth|dsn|credential|pw)[a-z0-9_.-]*)[ \t]*:[ \t]*[|>][-+]?[ \t]*\r?\n[ \t]+(\S[^\n]*)".into(),
+                Check::Assignment,
+            ),
             // .netrc: machine h login me password X
             p("netrc-password", r"(?i)\blogin\s+\S+\s+password\s+(\S+)".into(), Check::Credential),
             // <password>X</password>, <apiKey>X</apiKey>
@@ -696,7 +710,10 @@ fn patterns() -> &'static [Pattern] {
             // to END or the end of the text.
             p(
                 "private-key",
-                r"(?s)(-----BEGIN[ A-Z0-9_-]*PRIVATE KEY(?: BLOCK)?-----.+?(?:-----END[ A-Z0-9_-]*PRIVATE KEY(?: BLOCK)?-----|\z))".into(),
+                // Needs key material after the header (optional `Proc-Type:`
+                // style lines, then 20+ base64 chars), so rule text that only
+                // names the header is left alone.
+                r"(?s)(-----BEGIN[ A-Z0-9_-]*PRIVATE KEY(?: BLOCK)?-----(?:(?:\r?\n|\\n)[A-Za-z-]+:[^\n]*)*(?:\r?\n|\\n)[ \t]*[A-Za-z0-9+/=]{20}.*?(?:-----END[ A-Z0-9_-]*PRIVATE KEY(?: BLOCK)?-----|\z))".into(),
                 Check::Always,
             ),
             // Tokens gitleaks only finds next to an assignment: an AWS secret
@@ -742,12 +759,18 @@ fn pattern_spans(text: &str, spans: &mut Vec<Span>) {
                     let key = caps.get(1).map(|m| m.as_str()).unwrap_or("");
                     assignment_is_secret(key, v)
                 }
-                Check::Credential => !v.is_empty() && !v.starts_with('-') && !is_placeholder(v),
-                Check::Prose => !is_not_a_secret(v) && !is_common_word(v),
+                // Password class: any value, numbers included.
+                Check::Credential => !v.is_empty() && !v.starts_with('-') && !is_placeholder(v) && !is_common_word(v),
+                Check::Prose => {
+                    let number_ok = !is_number(v) || v.len() >= 4;
+                    number_ok && !is_bool_word(v) && !is_placeholder(v) && !is_common_word(v) && !is_code_value(v)
+                }
                 Check::AuthHeader => {
                     v.chars().any(|c| c.is_ascii_digit() || "=+/".contains(c)) || v.chars().skip(1).any(|c| c.is_ascii_uppercase())
                 }
                 Check::UrlPassword => !is_placeholder(v) && !is_port(v),
+                // A Discord token's first part is a base64 user id: it has a digit.
+                Check::Always if pattern.id == "discord-bot-token" => v.split('.').next().is_some_and(|p| p.chars().any(|c| c.is_ascii_digit())),
                 Check::Always => true,
             };
             if accept && !v.is_empty() {
@@ -775,13 +798,14 @@ pub enum SecretName {
 const BENIGN_NAME_WORDS: &[&str] = &[
     "keyword", "keyboard", "keyframe", "keystroke", "keypress", "keymap", "monkey", "donkey", "turkey", "hockey", "jockey", "author",
     "passage", "passenger", "compass", "passive", "bypass", "tokenizer", "tokenize", "csrf", "public_key", "publickey", "token_type",
-    "tokentype", "keyspace", "keychain",
+    "tokentype", "keyspace", "keychain", "passport",
 ];
 
 /// Name endings for things next to a secret, not the secret.
 const NOT_SECRET_SUFFIXES: &[&str] = &[
     "id", "ids", "name", "names", "sock", "url", "uri", "path", "file", "dir", "type", "prefix", "length", "size", "count", "enabled",
-    "header", "field", "format", "algorithm", "alg", "provider", "mode", "version", "env", "expiry", "expires", "ttl", "hint",
+    "header", "field", "format", "algorithm", "alg", "provider", "mode", "version", "env", "expiry", "expires", "ttl", "hint", "budget",
+    "limit", "max", "min", "tokens", "rounds", "iterations", "cost", "policy", "strength", "hash", "salt_rounds",
 ];
 
 pub fn secret_name_strength(name: &str) -> SecretName {
@@ -792,6 +816,12 @@ pub fn secret_name_strength(name: &str) -> SecretName {
     let compact: String = lower.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     if lower_ends_with_suffix(&lower, name) {
         return SecretName::No; // `secretName`, `KEY_ID`, `auth_url`
+    }
+    // Counts and limits, not secrets: max_tokens, maxTokens, min_key_len,
+    // `tokens` (plural, as in LLM token counts); PWD/OLDPWD are directories.
+    let limit_prefix = ["max", "min"].iter().any(|p| lower.starts_with(&format!("{p}_")) || compact.starts_with(p) && name.chars().nth(3).is_some_and(|c| c.is_ascii_uppercase()));
+    if limit_prefix || compact.contains("tokens") || compact == "pwd" && name.chars().all(|c| c.is_ascii_uppercase()) || compact == "oldpwd" {
+        return SecretName::No;
     }
     let strong = ["pass", "secret", "token", "credential", "dsn", "apikey", "privatekey"];
     let bare = ["secret", "token", "pass", "key", "auth", "keys"];
@@ -826,15 +856,58 @@ pub fn is_secret_name(name: &str) -> bool {
 }
 
 fn assignment_is_secret(key: &str, value: &str) -> bool {
-    if is_code_value(value) || looks_like_path(value) {
+    if is_code_value(value) || looks_like_path(value) || is_block_indicator(value) || names_itself(key, value) {
         return false;
     }
+    let bare = ["secret", "token", "pass"].contains(&compact_name(key).as_str());
     match secret_name_strength(key) {
         SecretName::No => false,
-        SecretName::Weak => looks_secret_for_weak_name(value),
-        // A credential context: any value, whatever its length.
+        // `secret: supersecretvalue`: a long lowercase value still counts.
+        SecretName::Weak if bare => {
+            looks_secret_for_weak_name(value) || (value.len() >= 12 && value.chars().all(|c| c.is_ascii_lowercase()) && !is_common_word(value))
+        }
+        SecretName::Weak => !is_number(value) && looks_secret_for_weak_name(value),
+        // A credential context: any value, whatever its length. Numbers
+        // count under password-class names only, so MAX_TOKENS=4096 stays.
+        SecretName::Strong if is_number(value) => is_password_class(key),
         SecretName::Strong => !is_not_a_secret(value),
     }
+}
+
+fn compact_name(name: &str) -> String {
+    name.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase()
+}
+
+/// PASS, PASSWD, PASSWORD, PWD, PW, SECRET, PRIVATE, DSN, CREDENTIAL: a
+/// number under these names is a password (operator ruling).
+fn is_password_class(name: &str) -> bool {
+    let compact = compact_name(name);
+    let lower = name.to_ascii_lowercase();
+    ["pass", "secret", "private", "dsn", "credential"].iter().any(|s| compact.contains(s))
+        || compact == "pw"
+        || compact == "pwd"
+        || lower.ends_with("_pw")
+        || lower.ends_with("_pwd")
+}
+
+/// `{ token: token }`, `refresh_token: refreshToken`: the value is the
+/// variable of the same name, i.e. code.
+fn names_itself(key: &str, value: &str) -> bool {
+    value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && compact_name(value) == compact_name(key)
+}
+
+/// A YAML block scalar indicator (`password: |`); the value is on the next line.
+fn is_block_indicator(v: &str) -> bool {
+    ["|", ">", "|-", ">-", "|+", ">+"].contains(&v)
+}
+
+fn is_number(v: &str) -> bool {
+    !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || ".,_+-:".contains(c)) && v.chars().any(|c| c.is_ascii_digit())
+}
+
+fn is_bool_word(v: &str) -> bool {
+    ["true", "false", "yes", "no", "on", "off", "null", "none", "nil", "undefined", "enabled", "disabled"]
+        .contains(&v.to_ascii_lowercase().as_str())
 }
 
 /// For names like `cache_key` or `AUTH_PROVIDER`: 8+ characters with a
@@ -859,12 +932,20 @@ fn is_code_value(v: &str) -> bool {
     let lower = trimmed.to_ascii_lowercase();
     static MEMBER: OnceLock<Regex> = OnceLock::new();
     let member = MEMBER.get_or_init(|| Regex::new(r"^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+$").expect("member regex compiles"));
-    TYPES.contains(&lower.as_str()) || v.starts_with('&') || v.contains('(') || v.contains('<') || member.is_match(trimmed)
+    const KEYWORDS: &[&str] = &["await", "new", "yield", "async", "typeof", "function", "lambda", "require", "import", "this", "self"];
+    TYPES.contains(&lower.as_str())
+        || KEYWORDS.contains(&lower.as_str())
+        || v.starts_with('&')
+        || v.contains('(')
+        || v.contains('<')
+        || member.is_match(trimmed)
 }
 
+/// `host:443/@scope/pkg` read as userinfo: digits then a path. Digits right
+/// before `@` are a password.
 fn is_port(v: &str) -> bool {
     let digits = v.chars().take_while(|c| c.is_ascii_digit()).count();
-    digits > 0 && (digits == v.len() || v[digits..].starts_with('/'))
+    digits > 0 && v[digits..].starts_with('/')
 }
 
 /// Values that are not secrets whatever their key: shorter than 4 chars,
@@ -876,11 +957,7 @@ fn is_trivial_value(v: &str) -> bool {
 /// Values no key makes secret: empty, numbers, booleans, placeholders.
 fn is_not_a_secret(v: &str) -> bool {
     let v = v.trim();
-    let lower = v.to_ascii_lowercase();
-    v.is_empty()
-        || v.chars().all(|c| c.is_ascii_digit() || ".,_+-:".contains(c))
-        || ["true", "false", "yes", "no", "on", "off", "null", "none", "nil", "undefined", "enabled", "disabled"].contains(&lower.as_str())
-        || is_placeholder(v)
+    v.is_empty() || v.chars().all(|c| c.is_ascii_digit() || ".,_+-:".contains(c)) || is_bool_word(v) || is_placeholder(v)
 }
 
 /// A known value (from `.env*` or the environment) is matched anywhere in
@@ -924,6 +1001,7 @@ fn is_common_word(v: &str) -> bool {
         "unknown", "too", "very", "now", "managed", "handled", "not", "in", "on", "for", "and", "or", "but", "should", "must", "will",
         "can", "cannot", "could", "would", "may", "might", "does", "did", "has", "have", "had", "reset", "changed", "updated", "removed",
         "a", "an", "it", "ok", "so", "to", "of", "at", "by", "as", "is", "be", "no", "my", "our", "your", "their", "its", "all", "any",
+        "out", "mandatory", "deprecated", "obsolete", "insecure", "unsafe", "visible", "exposed", "leaked", "logged", "printed",
     ];
     let lower = v.to_ascii_lowercase();
     WORDS.contains(&lower.trim_end_matches(['.', '!', '?', ')', ':']))
@@ -938,6 +1016,8 @@ struct Known {
     id: &'static str,
     /// The value itself, not an encoding of it (checked inside base64).
     raw: bool,
+    /// Matched inside longer words too, not only as a whole token.
+    glued: bool,
 }
 
 /// Directories never searched for secret files.
@@ -1200,18 +1280,21 @@ fn pgpass_values(content: &str) -> Vec<String> {
 fn known_forms(values: Vec<(&'static str, String)>) -> Vec<Known> {
     let mut out: Vec<Known> = vec![];
     let mut seen = std::collections::HashSet::new();
-    let mut add = |out: &mut Vec<Known>, form: String, id, raw| {
+    let mut add = |out: &mut Vec<Known>, form: String, id, raw, glued| {
         if !form.is_empty() && seen.insert(form.clone()) {
-            out.push(Known { form, id, raw });
+            out.push(Known { form, id, raw, glued });
         }
     };
     for (id, value) in values.into_iter().filter(|(_, v)| worth_matching_anywhere(v)) {
+        // A real token (12+ random-looking chars) is found even when glued to
+        // other text (`tok_<value>`); a word-like value only as its own token.
+        let glued = value.chars().count() >= 12 && looks_random(&value);
         let json = serde_json::to_string(&value).expect("a string serializes");
-        add(&mut out, value.clone(), id, true);
-        add(&mut out, json[1..json.len() - 1].to_string(), id, false);
-        add(&mut out, percent_encode(&value, false, true), id, false);
-        add(&mut out, percent_encode(&value, false, false), id, false);
-        add(&mut out, percent_encode(&value, true, true), id, false);
+        add(&mut out, value.clone(), id, true, glued);
+        add(&mut out, json[1..json.len() - 1].to_string(), id, false, glued);
+        add(&mut out, percent_encode(&value, false, true), id, false, glued);
+        add(&mut out, percent_encode(&value, false, false), id, false, glued);
+        add(&mut out, percent_encode(&value, true, true), id, false, glued);
     }
     // Longest forms first; the raw values are what base64 tokens are checked for.
     out.sort_by(|a, b| b.raw.cmp(&a.raw).then(b.form.len().cmp(&a.form.len())));
@@ -1628,7 +1711,7 @@ mod tests {
     #[test]
     fn known_values_match_whole_tokens_only() {
         let dir = tempfile::tempdir().unwrap();
-        let value = format!("{}{}", "postgres", "Admin");
+        let value = format!("{}{}", "postgres", "Adm"); // under 12 chars: word-like
         std::fs::write(dir.path().join(".env"), format!("DB_PASSWORD={value}\n")).unwrap();
         let r = Redactor::with_env(dir.path(), vec![]).unwrap();
         let longer = format!("{value}Tool");
@@ -1691,6 +1774,68 @@ mod tests {
         assert_hidden(&r, "| SecretAccessKey | {} |", &aws);
         let telegram = format!("{}:AA{}", "7295729794", "hKywhnmm1CIrerVhZo8HDFq6cyxSBwwwP");
         assert_hidden(&r, "telegram bot {}", &telegram);
+    }
+
+    #[test]
+    fn numbers_are_passwords_under_password_class_names_only() {
+        let r = plain();
+        let digits = format!("{}{}", "4821", "3377");
+        assert_hidden(&r, "DB_PASSWORD={}", &digits);
+        assert_hidden(&r, "postgres://app:{}@db/app", &digits);
+        assert_hidden(&r, "the password is {}", &digits);
+        assert_hidden(&r, "PGPASSWORD={} psql", &digits);
+        for text in ["MAX_TOKENS=4096", "AUTH_ENABLED=true", "KEY_COUNT=3", "API_KEY_VERSION: 2"] {
+            assert_eq!(r.redact(text).text, text);
+        }
+    }
+
+    #[test]
+    fn random_known_values_are_found_glued_to_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let token = format!("{}{}", "Qm7xT2", "vL9pR4wZ");
+        std::fs::write(dir.path().join(".env"), format!("DEPLOY_TOKEN={token}\n")).unwrap();
+        let r = Redactor::with_env(dir.path(), vec![]).unwrap();
+        for context in ["tok_{} used", "id={}abc"] {
+            let out = r.redact(&context.replace("{}", &token));
+            assert!(!out.text.contains(&token), "{:?}", out.text);
+        }
+    }
+
+    #[test]
+    fn llm_and_js_code_is_not_a_secret() {
+        let r = plain();
+        for text in [
+            "max_tokens: maxTokens",
+            "max_tokens: auto",
+            "token_budget: high",
+            "refresh_token: refreshToken",
+            "const token = await getToken()",
+            "secret = secrets.token_hex(32)",
+            "apiKey: this.apiKey,",
+            "key = process.env.API_KEY",
+            "maxTokens: 1024",
+            "the secret is out",
+            "the pass is mandatory",
+            "docker login -p is deprecated",
+            "Never commit a file that starts with -----BEGIN RSA PRIVATE KEY----- to the repo; rotate it instead.",
+            "cd $PWD && ls",
+        ] {
+            let out = r.redact(text);
+            assert_eq!(out.text, text, "false positive, hits {:?}", out.hits);
+        }
+    }
+
+    #[test]
+    fn round_two_leaks() {
+        let r = plain();
+        assert_hidden(&r, "secret: {}", "supersecretvalue");
+        assert_hidden(&r, "token: {}", "abcdefghijkl");
+        assert_hidden(&r, "db:\n  password: |\n    {}\n", &pw());
+        assert_hidden(&r, "openssl rsa -in k.pem -passin pass:{} -out x", &pw());
+        assert_hidden(&r, "aws configure set aws_secret_access_key {}", &pw());
+        for text in ["passport: local", "PASSWORD_HASH_ROUNDS=12", "bcrypt_salt_rounds: 10"] {
+            assert_eq!(r.redact(text).text, text);
+        }
     }
 
     #[test]
