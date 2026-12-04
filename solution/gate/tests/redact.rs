@@ -389,11 +389,12 @@ fn plain_names_with_short_or_plain_values_are_not_redacted() {
 
 #[test]
 fn trivial_values_under_keyword_keys_are_plain() {
-    // Booleans, numbers, placeholders and gitleaks stopwords; KEY_ID is
+    // Booleans, numbers, placeholders and a value that is a gitleaks stopword
+    // as a whole ("password"); KEY_ID is
     // excluded by the generic-api-key allowlist on the whole `KEY=value`.
-    let env = "API_ENABLED=true\nTOKEN_TTL=3600\nAUTH_SECRET=${OTHER}\nSECRET_HINT=changeme\nKEY_ID=k7x\n";
+    let env = "API_ENABLED=true\nTOKEN_TTL=3600\nAUTH_SECRET=${OTHER}\nSECRET_HINT=password\nKEY_ID=k7x\n";
     let (_d, r) = dotenv_redactor(&[(".env", env)]);
-    assert_untouched(&r, "true 3600 ${OTHER} changeme k7x");
+    assert_untouched(&r, "true 3600 ${OTHER} password k7x");
 }
 
 #[test]
@@ -418,4 +419,29 @@ fn dotenv_keys_in_names_the_key_of_each_secret() {
     let (_d, r) = dotenv_redactor(&[(".env", &env)]);
     assert_eq!(r.dotenv_keys_in(&format!("args {token} and {}", hunter2())), vec!["API_TOKEN".to_string(), "DB_PASSWORD".to_string()]);
     assert!(r.dotenv_keys_in("port 3000 and --force").is_empty());
+}
+
+// ---- stopwords (operator decision 2026-12-04, after the key-list ruling) ----
+
+#[test]
+fn stopwords_under_keyword_keys_count_only_as_the_whole_value() {
+    // A stopword inside a password does not make it plain: a leaked
+    // password costs more than a redacted word.
+    let inside = [format!("{}{}", "supersecret", "value"), format!("{}{}", "ilove", "you"), format!("{}{}", "dra", "gon")];
+    let env: String = inside.iter().enumerate().map(|(i, v)| format!("P{i}_PASSWORD={v}\n")).collect();
+    let env = format!("{env}W1_PASSWORD=password\nW2_TOKEN=monkey\nW3_SECRET=admin\n");
+    let (_d, r) = dotenv_redactor(&[(".env", &env)]);
+    for v in &inside {
+        assert_dotenv_hidden(&r, "it was {} all along", v);
+    }
+    // The whole value is a gitleaks stopword: plain, as gitleaks has it.
+    assert_untouched(&r, "my password, the monkey, the admin");
+}
+
+#[test]
+fn stopwords_inside_long_random_values_under_plain_names_stay_plain() {
+    // Step 3 keeps gitleaks' substring stopwords: "nested" is one.
+    let seed = format!("{}{}", "Zq7rT9kP2x", "nested");
+    let (_d, r) = dotenv_redactor(&[(".env", &format!("SEED={seed}\n"))]);
+    assert_untouched(&r, &format!("seed {seed} used"));
 }
