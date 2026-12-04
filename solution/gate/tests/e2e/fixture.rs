@@ -95,6 +95,10 @@ pub struct Call {
     pub store: String,
     /// Manifest blob of CLAUDE_PLUGIN_DATA/gate after the call, if it existed.
     pub data_post: Option<String>,
+    /// Length of each path placeholder's value in the recording; replay
+    /// makes its own paths as long where it can.
+    #[serde(default)]
+    pub lengths: BTreeMap<String, usize>,
 }
 
 /// A transcript as of the latest call (at or before this one) that copied
@@ -285,7 +289,9 @@ fn personal_patterns() -> Vec<(&'static str, regex::Regex)> {
         p("a personal path", r"/Users/|/home/[^/\s]|[A-Za-z]:\\Users\\"),
         p("a Claude Code temp path", r"/tmp/claude-"),
         p("a macOS temp path", r"/var/folders/"),
-        p("an email address", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+        // The local part starts with a letter or digit: `+@pytest.fixture` in a
+        // diff is not an address.
+        p("an email address", r"[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
         // ./check's secret patterns
         p(
             "a secret",
@@ -304,6 +310,12 @@ pub fn personal_hits(bytes: &[u8], extra: &[(String, String)]) -> Vec<String> {
     if let Some(inflated) = inflate(bytes) {
         texts.push(String::from_utf8_lossy(&inflated).into_owned());
     }
+    // JSON escapes as spaces: in `"\n@pytest.fixture"` the `n` of `\n` is
+    // not the start of an address. Nothing is removed, only separated.
+    let texts: Vec<String> = texts
+        .iter()
+        .map(|t| t.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ").replace("\\\"", " "))
+        .collect();
     let mut hits = BTreeSet::new();
     let secret = scenario_secret();
     for text in &texts {
@@ -523,6 +535,12 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
     pairs.push(("{{HOME}}", home.clone()));
     pairs.push(("{{SECRET}}", scenario_secret()));
     let places = Places::new(&pairs);
+    let mut lengths = BTreeMap::new();
+    for (placeholder, real) in &pairs {
+        if real.starts_with('/') {
+            lengths.entry(placeholder.to_string()).or_insert(real.len());
+        }
+    }
 
     // Session ids, by first appearance, become fake ones.
     let mut sessions: Vec<String> = vec![];
@@ -598,13 +616,21 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
             problems.push(format!("{where_}: {hit}"));
         }
     };
-    let snapshot = |tar: &Path, check: &mut dyn FnMut(&str, &[u8])| -> Result<Option<String>, String> {
+    // CLAUDE_PLUGIN_DATA/gate holds one folder per project (named by the
+    // hash of its path); gate reads and writes only this project's. Other
+    // projects' folders (other scenarios recorded at the same time, with the
+    // same plugin data) are not this recording's and are left out.
+    let ours = |path: &str| path == "gate" || path == "gate/{{PROJECT_HASH}}" || path.starts_with("gate/{{PROJECT_HASH}}/");
+    let snapshot = |tar: &Path, data: bool, check: &mut dyn FnMut(&str, &[u8])| -> Result<Option<String>, String> {
         if !tar.exists() {
             return Ok(None);
         }
         let mut entries = vec![];
         for (mut entry, content) in read_tar(tar)? {
             entry.path = clean(&entry.path);
+            if data && !ours(&entry.path) {
+                continue;
+            }
             if entry.path.contains("/objects/pack/") && entry.path.ends_with(".pack") {
                 return Err(format!("{}: {} is a git pack; replay fixtures need loose objects (keep the e2e project small, no gc)", tar.display(), entry.path));
             }
@@ -625,14 +651,36 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
         Ok(Some(blobs.put(format_manifest(&entries).as_bytes())?))
     };
 
+    // The cause: Claude Code loads the CLAUDE.md of every folder above the
+    // project. One there puts another project's (or the operator's) text in
+    // the session, whether or not the model ever mentions it.
+    // At record time: the e2e setup checked the parents before Claude ran.
+    ancestor_check(rec, &spellings(&canonical).into_iter().chain(spellings(&project)).collect::<Vec<_>>())?;
+    // At import time, again.
+    let above = parent_claude_md(Path::new(&canonical))?;
+    if !above.is_empty() {
+        return Err(format!(
+            "a folder above the project holds a CLAUDE.md, which Claude Code loaded into the recorded \
+             session; record it again where no parent folder has one; nothing written:\n  {}",
+            above.join("\n  ")
+        ));
+    }
     let mut latest: BTreeMap<String, Transcript> = BTreeMap::new();
     let mut calls = vec![];
+    // A second net: a CLAUDE.md outside the project named in what was recorded.
+    let mut foreign: BTreeSet<String> = BTreeSet::new();
+    let project_spellings = spellings(&canonical).into_iter().chain(spellings(&project)).collect::<Vec<_>>();
     for (n, c) in raw.iter().enumerate() {
         let d = &c.dir;
+        for text in [&c.stdin, &c.stdout, &c.stderr] {
+            foreign.extend(foreign_claude_md(text, &project_spellings).into_iter().map(|p| clean(&p)));
+        }
         if let Some(path) = payload_field(&c.stdin, "transcript_path")
             && d.join("transcript.jsonl").exists()
         {
-            let trimmed = trim_transcript(&read_text(&d.join("transcript.jsonl"))?);
+            let full = read_text(&d.join("transcript.jsonl"))?;
+            foreign.extend(foreign_claude_md(&full, &project_spellings).into_iter().map(|p| clean(&p)));
+            let trimmed = trim_transcript(&full);
             let trimmed = clean(&trimmed);
             check(&format!("{} transcript", d.display()), trimmed.as_bytes());
             latest.insert(clean(&path), Transcript { blob: blobs.put(trimmed.as_bytes())?, copied_at_call: n });
@@ -651,19 +699,28 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
             exit: c.exit,
             stdout: clean(&c.stdout),
             stderr: clean(&c.stderr),
-            pre: snapshot(&d.join("pre.tar"), &mut check)?
+            pre: snapshot(&d.join("pre.tar"), false, &mut check)?
                 .ok_or_else(|| format!("{}: no pre.tar", d.display()))?,
-            data_pre: snapshot(&d.join("data-pre.tar"), &mut check)?,
+            data_pre: snapshot(&d.join("data-pre.tar"), true, &mut check)?,
             transcripts: latest.clone(),
-            store: match snapshot(&d.join("store.tar"), &mut check)? {
+            store: match snapshot(&d.join("store.tar"), false, &mut check)? {
                 Some(s) => s,
                 None => blobs.put(b"")?,
             },
-            data_post: snapshot(&d.join("data-post.tar"), &mut check)?,
+            data_post: snapshot(&d.join("data-post.tar"), true, &mut check)?,
+            lengths: lengths.clone(),
         };
         let json = serde_json::to_string_pretty(&call).unwrap();
         check(&format!("{} (argv, env, stdin, stdout, stderr)", d.display()), json.as_bytes());
         calls.push(json);
+    }
+    if !foreign.is_empty() {
+        return Err(format!(
+            "the session read a CLAUDE.md outside the project, so its transcripts may hold another project's \
+             or the operator's own instructions; record it again where no parent folder has a CLAUDE.md; \
+             nothing written:\n  {}",
+            foreign.into_iter().collect::<Vec<_>>().join("\n  ")
+        ));
     }
     if !problems.is_empty() {
         return Err(format!(
@@ -694,6 +751,67 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
         latest.len(),
         removed
     ))
+}
+
+/// The e2e setup's record of its check, made before Claude ran: line 1 of
+/// `<rec>/../turns.log` is `{"ancestor_check":"clean","project":"<path>",...}`
+/// (the setup refuses to record at all when a parent holds a CLAUDE.md).
+/// No such line, another project, or anything but "clean": refused.
+pub fn ancestor_check(rec: &Path, project: &[String]) -> Result<(), String> {
+    let log = rec.join("../turns.log");
+    let text = fs::read_to_string(&log).map_err(|e| {
+        format!("{}: {e}; without the e2e setup's ancestor check the recording is refused", log.display())
+    })?;
+    let first = text.lines().next().unwrap_or("");
+    let line: serde_json::Value = serde_json::from_str(first).unwrap_or_default();
+    let named = line["project"].as_str().unwrap_or("");
+    if line["ancestor_check"] != "clean" || !project.iter().any(|p| p == named) {
+        return Err(format!(
+            "{}: line 1 is not the ancestor check of this project ({{\"ancestor_check\":\"clean\",\"project\":<the project>}}); \
+             the recording is refused",
+            log.display()
+        ));
+    }
+    Ok(())
+}
+
+/// CLAUDE.md, CLAUDE.local.md and .claude/CLAUDE.md in the folders above
+/// `project`, up to /. The project must still exist: a check that cannot
+/// look fails loud.
+pub fn parent_claude_md(project: &Path) -> Result<Vec<String>, String> {
+    if !project.is_dir() {
+        return Err(format!(
+            "{} is gone, so its parent folders cannot be checked for a CLAUDE.md; import the recording \
+             where it was made, before its project is removed",
+            project.display()
+        ));
+    }
+    let mut found = vec![];
+    for dir in project.ancestors().skip(1) {
+        for name in ["CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md"] {
+            let path = dir.join(name);
+            if path.exists() {
+                found.push(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Absolute paths of CLAUDE.md files (CLAUDE.md, CLAUDE.local.md) named in
+/// `text` that are not inside the project. Claude Code loads the CLAUDE.md
+/// of every parent folder and the operator's own; a recording that read one
+/// carries someone else's instructions in its transcript.
+pub fn foreign_claude_md(text: &str, project: &[String]) -> Vec<String> {
+    let re = regex::Regex::new(r"(?:/[A-Za-z0-9._@+-]+)+/CLAUDE(?:\.local)?\.md").unwrap();
+    let mut out: Vec<String> = re
+        .find_iter(text)
+        .map(|m| m.as_str().to_string())
+        .filter(|p| !project.iter().any(|root| p.starts_with(&format!("{root}/"))))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// Every scenario folder under `fixtures` (all but blobs/), sorted.

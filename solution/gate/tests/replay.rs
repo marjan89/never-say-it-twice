@@ -364,24 +364,41 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
 
     let tmp = tempfile::tempdir().map_err(|e| fail(e.to_string()))?;
     let root = fs::canonicalize(tmp.path()).map_err(|e| fail(e.to_string()))?;
-    let path = |p: &str| root.join(p).to_string_lossy().into_owned();
-    let project = path("project");
+    // Each path as long as it was in the recording, when the temporary
+    // folder allows: gate shortens long texts (a failed call to 300
+    // characters), so where the cut falls depends on the paths' length.
+    let path = |placeholder: &str, name: &str, file: &str| {
+        let mut dir = root.join(name).to_string_lossy().into_owned();
+        if let Some(&want) = call.lengths.get(placeholder) {
+            while dir.len() + file.len() < want {
+                dir.push('_');
+            }
+        }
+        format!("{dir}{file}")
+    };
+    let project = path("{{PROJECT}}", "project", "");
+    let plugin = path("{{PLUGIN_ROOT}}", "plugin", "");
+    let data_dir = path("{{DATA}}", "data", "");
+    let home = path("{{HOME}}", "home", "");
+    let env_file = path("{{ENV_FILE}}", "env", "/hook.sh");
+    let transcripts = path("{{TRANSCRIPTS}}", "transcripts", "");
     let places = Places::new(&[
-        ("{{TRANSCRIPTS}}", path("transcripts")),
+        ("{{TRANSCRIPTS}}", transcripts.clone()),
         ("{{PROJECT}}", project.clone()),
         ("{{PROJECT_HASH}}", fixture::sha256_hex(project.as_bytes())),
-        ("{{PLUGIN_ROOT}}", path("plugin")),
-        ("{{DATA}}", path("data")),
-        ("{{ENV_FILE}}", path("env/hook.sh")),
-        ("{{HOME}}", path("home")),
+        ("{{PLUGIN_ROOT}}", plugin.clone()),
+        ("{{DATA}}", data_dir.clone()),
+        ("{{ENV_FILE}}", env_file.clone()),
+        ("{{HOME}}", home.clone()),
         ("{{SECRET}}", fixture::scenario_secret()),
     ]);
-    for dir in ["plugin/bin", "data", "env", "home", "transcripts"] {
-        fs::create_dir_all(root.join(dir)).map_err(|e| fail(e.to_string()))?;
+    let data_dir = PathBuf::from(data_dir);
+    for dir in [format!("{plugin}/bin"), data_dir.to_string_lossy().into_owned(), parent_of(&env_file), home.clone(), transcripts] {
+        fs::create_dir_all(&dir).map_err(|e| fail(format!("{dir}: {e}")))?;
     }
     restore(&blobs, &call.pre, Path::new(&project), &places).map_err(fail)?;
     if let Some(m) = &call.data_pre {
-        restore(&blobs, m, &root.join("data"), &places).map_err(fail)?;
+        restore(&blobs, m, &data_dir, &places).map_err(fail)?;
     }
     for (p, t) in &call.transcripts {
         let p = PathBuf::from(places.fill(p));
@@ -392,7 +409,7 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_gate"));
     cmd.env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-        .env("HOME", root.join("home"))
+        .env("HOME", &home)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1");
     for (k, v) in &call.env {
@@ -427,8 +444,8 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
     );
     actual.push_str(&render_tree("store", &mut store));
     let mut data = vec![];
-    if root.join("data/gate").is_dir() {
-        walk(&root.join("data"), "gate", &places, &mut data).map_err(fail)?;
+    if data_dir.join("gate").is_dir() {
+        walk(&data_dir, "gate", &places, &mut data).map_err(fail)?;
         actual.push_str(&render_tree("plugin data", &mut data));
     }
     let (expected, recorded_items) = expected_side(&blobs, call).map_err(fail)?;
@@ -449,6 +466,10 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
         println!("=== {what}: recorded\n{}\n=== replayed\n{}", expected.text, actual.text);
     }
     compare(&expected, &actual, &known_ts, &known_lines).map_err(|(e, a)| fail(format!("replay differs from the recording\n{}", diff(&e, &a))))
+}
+
+fn parent_of(path: &str) -> String {
+    Path::new(path).parent().unwrap().to_string_lossy().into_owned()
 }
 
 fn project_has(project: &str, rel: &str) -> bool {
@@ -749,6 +770,9 @@ fn replay_catches_mismatched_new_ids() {
 #[test]
 fn replay_fails_on_a_missing_or_empty_scenario() {
     let m = mutant();
+    for (scenario, _) in SCENARIOS.iter().filter(|s| s.0 != MUTANT) {
+        fs::remove_dir_all(m.root.join(scenario)).unwrap();
+    }
     let report = replay_all(&m.root, &[(MUTANT, 13), ("not-recorded", 1)]).unwrap_err();
     assert!(report.contains("missing [\"not-recorded\"]"), "{report}");
     let report = replay_all(&m.root, &[]).unwrap_err();
@@ -785,11 +809,121 @@ fn personal_data_is_found() {
         assert!(hits.iter().any(|h| h == what), "{what} not found: {hits:?}");
     }
     assert!(fixture::personal_hits(b"operator@example.invalid {{PROJECT}}/x", &[]).is_empty());
+    // a Python decorator in JSON or in a diff is not an address; one after an escape is
+    assert!(fixture::personal_hits(br#""db\n\n@pytest.fixture(autouse=True)","+@pytest.fixture""#, &[]).is_empty());
+    let escaped = format!(r#""note\n{email}""#);
+    assert!(fixture::personal_hits(escaped.as_bytes(), &[]).iter().any(|h| h == "an email address"));
     // inside a git object
     let mut z = flate2::write::ZlibEncoder::new(vec![], flate2::Compression::default());
     z.write_all(format!("blob 20\0{home}").as_bytes()).unwrap();
     let hits = fixture::personal_hits(&z.finish().unwrap(), &[]);
     assert!(hits.iter().any(|h| h == "a personal path"), "not found in a git object: {hits:?}");
+}
+
+#[test]
+fn foreign_claude_md_is_found() {
+    let project = vec!["/r/project".to_string()];
+    let text = r#"{"x":"/r/project/CLAUDE.md","y":"/r/CLAUDE.md","z":"/h/.claude/CLAUDE.md /r/project/sub/CLAUDE.local.md /r/projectx/CLAUDE.md"}"#;
+    assert_eq!(fixture::foreign_claude_md(text, &project), ["/h/.claude/CLAUDE.md", "/r/CLAUDE.md", "/r/projectx/CLAUDE.md"]);
+}
+
+/// A minimal recording as recorder.sh leaves it: one call.
+fn fake_recording(dir: &Path, transcript: &str) {
+    let call = dir.join("rec/calls/0000");
+    let project = dir.join("project");
+    fs::create_dir_all(&call).unwrap();
+    fs::create_dir_all(&project).unwrap();
+    fs::write(project.join("README.md"), "x\n").unwrap();
+    let project = project.to_string_lossy().into_owned();
+    let tr = dir.join("t/s.jsonl").to_string_lossy().into_owned();
+    fs::write(call.join("argv"), "hook\0session-start\0").unwrap();
+    fs::write(call.join("env"), format!("CLAUDE_PROJECT_DIR={project}\0PWD={project}\0")).unwrap();
+    let stdin = serde_json::json!({"session_id": "s1", "transcript_path": tr, "cwd": project, "hook_event_name": "SessionStart"});
+    fs::write(call.join("stdin"), stdin.to_string()).unwrap();
+    for (name, text) in [("stdout", ""), ("stderr", ""), ("exit", "0\n"), ("time", "1796400000\n")] {
+        fs::write(call.join(name), text).unwrap();
+    }
+    fs::write(call.join("transcript.jsonl"), transcript).unwrap();
+    let check = serde_json::json!({"ancestor_check": "clean", "project": project, "checked": ["CLAUDE.md", "CLAUDE.local.md", ".claude"]});
+    fs::write(dir.join("turns.log"), format!("{check}\n{{\"turn\":1}}\n")).unwrap();
+    let mut tar = tar::Builder::new(fs::File::create(call.join("pre.tar")).unwrap());
+    tar.append_dir_all(".", &project).unwrap();
+    tar.finish().unwrap();
+}
+
+#[test]
+fn import_refuses_a_session_that_read_a_foreign_claude_md() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    let outside = root.join("CLAUDE.md").to_string_lossy().into_owned();
+    let line = serde_json::json!({"type": "attachment", "path": outside}).to_string();
+    fake_recording(&root, &format!("{line}\n"));
+    let fixtures = root.join("fixtures");
+    let err = fixture::import(&root.join("rec"), "fake", &fixtures).unwrap_err();
+    assert!(err.contains("read a CLAUDE.md outside the project"), "{err}");
+    assert!(!fixtures.join("fake").exists(), "a refused import wrote the scenario");
+}
+
+/// The cause, not the symptom: a CLAUDE.md above the project is refused
+/// even when nothing recorded mentions it.
+#[test]
+fn import_refuses_a_project_below_a_claude_md() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    fake_recording(&root, "");
+    fs::write(root.join("CLAUDE.md"), "another project's instructions\n").unwrap();
+    let fixtures = root.join("fixtures");
+    let err = fixture::import(&root.join("rec"), "fake", &fixtures).unwrap_err();
+    assert!(err.contains("a folder above the project holds a CLAUDE.md"), "{err}");
+    assert!(err.contains(&root.join("CLAUDE.md").to_string_lossy().into_owned()), "{err}");
+    assert!(!fixtures.join("fake").exists(), "a refused import wrote the scenario");
+}
+
+/// The e2e setup's ancestor check must be on line 1 of turns.log, for this project.
+#[test]
+fn import_refuses_a_recording_without_the_ancestor_check() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    fake_recording(&root, "");
+    let log = root.join("turns.log");
+    let good = fs::read_to_string(&log).unwrap();
+    let other = good.replacen("/project\"", "/elsewhere\"", 1);
+    let not_clean = good.replacen("\"clean\"", "\"skipped\"", 1);
+    let second = good.lines().rev().collect::<Vec<_>>().join("\n");
+    for (what, text) in [("other project", other), ("not clean", not_clean), ("not on line 1", second)] {
+        fs::write(&log, text).unwrap();
+        let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+        assert!(err.contains("line 1 is not the ancestor check"), "{what}: {err}");
+    }
+    fs::remove_file(&log).unwrap();
+    let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+    assert!(err.contains("without the e2e setup's ancestor check"), "{err}");
+    assert!(!root.join("fixtures/fake").exists(), "a refused import wrote the scenario");
+}
+
+#[test]
+fn import_refuses_when_the_project_is_gone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    fake_recording(&root, "");
+    fs::remove_dir_all(root.join("project")).unwrap();
+    let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+    assert!(err.contains("parent folders cannot be checked"), "{err}");
+}
+
+#[test]
+fn import_accepts_a_clean_recording() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    let inside = root.join("project/CLAUDE.md").to_string_lossy().into_owned();
+    let line = serde_json::json!({"type": "attachment", "path": inside}).to_string();
+    fake_recording(&root, &format!("{line}\n"));
+    let fixtures = root.join("fixtures");
+    fixture::import(&root.join("rec"), "fake", &fixtures).unwrap();
+    let calls = fixture::load_calls(&fixtures, "fake").unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].env["CLAUDE_PROJECT_DIR"], "{{PROJECT}}");
+    assert_eq!(calls[0].argv, ["hook", "session-start"]);
 }
 
 /// tests/e2e/import-recording runs this with the scenario and recording.
