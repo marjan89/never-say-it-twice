@@ -99,7 +99,7 @@ fn persist_scoped_rule_stays_out_of_claude_md() {
     p.start_turn("x");
     let stdin = format!("rule = \"Never force-push to main\"\nwhy = \"w\"\n{FORCE_PUSH}");
     assert_eq!(p.gate(&["persist"], &stdin, &[]).code, 0);
-    assert!(!p.read("CLAUDE.md").contains("force-push"));
+    assert!(!p.read_opt("CLAUDE.md").unwrap_or_default().contains("force-push"));
 }
 
 #[test]
@@ -127,9 +127,52 @@ fn persist_supersedes_unknown_id_fails_loud() {
 #[test]
 fn persist_without_session_fails_loud() {
     let p = Project::new();
-    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[("GATE_SESSION", "")]);
+    let out = p.gate_no_session(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[]);
     assert_ne!(out.code, 0);
     assert!(out.stderr.contains("session"), "{}", out.stderr);
+}
+
+#[test]
+fn persist_without_session_never_falls_back_to_another_session() {
+    let p = Project::new();
+    p.start_turn("never force-push to main");
+    let out = p.gate_no_session(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[]);
+    assert_ne!(out.code, 0, "a session file exists, but persist must not guess it");
+    assert!(out.stderr.contains("session"), "{}", out.stderr);
+    assert!(saved_ids(&p).is_empty());
+}
+
+#[test]
+fn persist_with_an_unknown_session_fails_loud() {
+    let p = Project::new();
+    p.start_turn("x");
+    let other = "99999999-2222-4333-8444-555555555555";
+    let out = p.gate_no_session(&["persist", "--session", other], "rule = \"r\"\nwhy = \"w\"\n", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains(other), "{}", out.stderr);
+}
+
+#[test]
+fn who_falls_back_to_user_then_fails_loud() {
+    let p = Project::new();
+    p.git(&["config", "--unset", "user.name"]);
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[("USER", "fallback-user")]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.rule_file(&saved_ids(&p)[0]).contains("who = \"fallback-user\""));
+    let out = p.gate(&["persist"], "rule = \"r2\"\nwhy = \"w\"\n", &[]);
+    assert_ne!(out.code, 0, "no user.name and no $USER");
+    assert!(out.stderr.contains("who"), "{}", out.stderr);
+    assert!(!out.stderr.contains("panicked"), "{}", out.stderr);
+}
+
+#[test]
+fn agent_may_name_who_decided() {
+    let p = Project::new();
+    p.start_turn("x");
+    let stdin = "rule = \"r\"\nwhy = \"w\"\n[provenance]\nwho = \"Alice (team lead)\"\n";
+    assert_eq!(p.gate(&["persist"], stdin, &[]).code, 0);
+    assert!(p.rule_file(&saved_ids(&p)[0]).contains("who = \"Alice (team lead)\""));
 }
 
 // ---- violation (agent, after an operator correction) ----
@@ -172,7 +215,7 @@ fn demote_removes_promotion_and_counter() {
     assert_eq!(p.gate(&["demote", R1], "", &[]).code, 0);
     assert!(!p.rule_file(R1).contains("[promotion]"));
     assert_eq!(p.bash("git push --force origin main").decision(), "deny");
-    assert_ne!(p.bash("git push --force origin main").decision(), "deny", "soft again");
+    p.bash("git push --force origin main").passes(); // soft again
 }
 
 #[test]
@@ -202,7 +245,7 @@ fn bypass_lets_one_call_through_a_hard_rule() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
     assert_eq!(p.gate(&["bypass", R1], "", &[]).code, 0);
-    assert_ne!(p.bash("git push --force origin main").decision(), "deny");
+    p.bash("git push --force origin main").passes();
     assert_eq!(p.bash("git push --force origin main").decision(), "deny", "one call only");
 }
 
@@ -211,7 +254,7 @@ fn bypass_lets_one_call_through_a_hard_rule() {
 #[test]
 fn doctor_passes_on_a_healthy_project() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     let out = p.gate(&["doctor"], "", &[]);
     assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
@@ -221,7 +264,7 @@ fn doctor_passes_on_a_healthy_project() {
 #[test]
 fn doctor_fails_on_broken_rule() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     p.write(".claude/gate/rules/broken.toml", "nope = [");
     let out = p.gate(&["doctor"], "", &[]);
     assert_ne!(out.code, 0);
@@ -231,7 +274,7 @@ fn doctor_fails_on_broken_rule() {
 #[test]
 fn doctor_fails_on_secret_in_store() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     let token = format!("{}_{}", "ghp", "aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC1234");
     p.rule(R1, &format!("token {token}"), "");
     let out = p.gate(&["doctor"], "", &[]);
@@ -243,7 +286,7 @@ fn doctor_fails_on_secret_in_store() {
 #[test]
 fn doctor_fails_on_loose_modes() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     std::fs::set_permissions(p.path(".claude/gate/config.toml"), std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
     assert_ne!(p.gate(&["doctor"], "", &[]).code, 0);
 }

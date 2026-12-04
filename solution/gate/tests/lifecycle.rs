@@ -36,7 +36,7 @@ fn session_start_reapplies_modes() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     std::fs::set_permissions(p.path(&p.rule_path(R1)), std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     assert_eq!(p.mode(&p.rule_path(R1)), 0o600);
 }
 
@@ -48,25 +48,33 @@ fn session_start_leaves_claude_md_alone_without_general_rules() {
     assert!(!p.exists("CLAUDE.md"));
 }
 
+/// The usage line: the absolute launcher path and this session's id (triage 18, D7).
+fn usage_line_in(p: &Project, ctx: &str) -> bool {
+    ctx.contains(p.launcher().to_str().unwrap()) && ctx.contains(&format!("--session {SESSION}"))
+}
+
 #[test]
-fn session_start_injects_index_of_active_scoped_rules() {
+fn session_start_injects_usage_not_an_index_of_rules() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     p.rule(R2, "General rule lives in CLAUDE.md", "");
     p.rule(R3, "Ended rule", "status = \"ended\"\n[scope]\npaths = [\"src/**\"]\n");
     let out = p.hook("session-start", "session_start", json!({}));
     let ctx = out.context();
-    assert!(ctx.contains(R1) && ctx.contains("Never force-push to main"), "{ctx}");
+    assert!(usage_line_in(&p, &ctx), "{ctx}");
+    assert!(!ctx.contains("Never force-push to main"), "scoped rules act when in scope, not up front (D7): {ctx}");
     assert!(!ctx.contains(R2), "general rules come from CLAUDE.md: {ctx}");
     assert!(!ctx.contains(R3), "ended rules are not injected: {ctx}");
 }
 
 #[test]
-fn session_start_after_compact_injects_again() {
+fn session_start_after_compact_injects_usage_again() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     let out = p.hook("session-start", "session_start", json!({"source": "compact"}));
-    assert!(out.context().contains(R1));
+    let ctx = out.context();
+    assert!(usage_line_in(&p, &ctx), "{ctx}");
+    assert!(!ctx.contains("Never force-push to main"), "{ctx}");
 }
 
 // ---- staleness and end conditions ----
@@ -83,21 +91,35 @@ fn missing_anchor_marks_rule_stale() {
 }
 
 #[test]
-fn scope_paths_are_implicit_anchors() {
+fn persist_fills_anchors_from_matching_scope_paths() {
     let p = Project::new();
     p.write("src/ui/a.rs", "");
-    p.rule(R1, "UI uses tokens", "[scope]\npaths = [\"src/ui/**\"]\n");
+    p.start_turn("UI uses tokens");
+    let stdin = "rule = \"UI uses tokens\"\nwhy = \"one palette\"\n[scope]\npaths = [\"src/ui/**\", \"src/legacy/**\"]\n";
+    let out = p.gate(&["persist"], stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let id = std::fs::read_dir(p.path(".claude/gate/rules")).unwrap().next().unwrap().unwrap().path();
+    let id = id.file_stem().unwrap().to_str().unwrap().to_string();
+    let saved = gate::schema::Rule::from_toml(&p.rule_file(&id)).unwrap();
+    assert_eq!(saved.scope.anchors, vec!["src/ui/**".to_string()], "only paths that match at save time");
+    std::fs::remove_file(p.path("src/ui/a.rs")).unwrap();
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert!(p.rule_file(&id).contains("status = \"stale\""), "{}", p.rule_file(&id));
+}
+
+#[test]
+fn scope_paths_without_anchors_do_not_make_a_rule_stale() {
+    let p = Project::new();
     p.rule(R2, "Legacy needs care", "[scope]\npaths = [\"src/legacy/**\"]\n");
-    p.hook("session-start", "session_start", json!({}));
-    assert!(p.rule_file(R1).contains("status = \"active\"") || !p.rule_file(R1).contains("status ="));
-    assert!(p.rule_file(R2).contains("status = \"stale\""), "{}", p.rule_file(R2));
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert!(!p.rule_file(R2).contains("status = \"stale\""), "{}", p.rule_file(R2));
 }
 
 #[test]
 fn end_path_deleted_ends_rule() {
     let p = Project::new();
     p.rule(R1, "Do not touch legacy until it is removed", "[scope]\ntriggers = [\"legacy\"]\n[[end]]\npath = \"src/legacy/**\"\nevent = \"deleted\"\n");
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     assert!(p.rule_file(R1).contains("status = \"ended\""), "{}", p.rule_file(R1));
 }
 
@@ -106,10 +128,10 @@ fn end_path_created_ends_rule() {
     let p = Project::new();
     let body = "[scope]\ntriggers = [\"ci\"]\n[[end]]\npath = \".github/workflows/*.yml\"\nevent = \"created\"\n";
     p.rule(R1, "Run tests by hand until CI exists", body);
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     assert!(!p.rule_file(R1).contains("status = \"ended\""), "no workflow yet");
     p.write(".github/workflows/ci.yml", "on: push\n");
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     assert!(p.rule_file(R1).contains("status = \"ended\""), "{}", p.rule_file(R1));
 }
 
@@ -122,10 +144,10 @@ fn end_git_merged_ends_rule() {
     p.git(&["add", "."]);
     p.git(&["commit", "-qm", "redesign"]);
     p.git(&["checkout", "-q", "main"]);
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     assert!(!p.rule_file(R1).contains("status = \"ended\""), "not merged yet");
     p.git(&["merge", "-q", "redesign"]);
-    p.hook("stop", "stop", json!({}));
+    p.hook_ok("stop", "stop", json!({}));
     assert!(p.rule_file(R1).contains("status = \"ended\""), "checked on Stop too: {}", p.rule_file(R1));
 }
 
@@ -171,7 +193,7 @@ fn trigger_word_injects_rule() {
 fn failure_then_stop_asks_for_a_lesson() {
     let p = Project::new();
     p.start_turn("run the tests");
-    p.gate(&["persist", "--none"], "", &[]); // turn already handled: only the lesson question remains
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0); // turn already handled: only the lesson question remains
     let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
     assert_eq!(f.code, 0, "{}", f.stderr);
     let stop = p.hook("stop", "stop", json!({}));
@@ -184,8 +206,8 @@ fn failure_then_stop_asks_for_a_lesson() {
 fn stop_clears_failures() {
     let p = Project::new();
     p.start_turn("run the tests");
-    p.gate(&["persist", "--none"], "", &[]);
-    p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    p.hook_ok("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
     assert!(p.hook("stop", "stop", json!({})).blocked_stop());
     let again = p.hook("stop", "stop", json!({"stop_hook_active": true}));
     assert!(!again.blocked_stop(), "{}", again.stdout);
@@ -197,7 +219,7 @@ fn stop_clears_failures() {
 fn stop_hook_active_never_blocks() {
     let p = Project::new();
     p.start_turn("never force-push to main");
-    p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
+    p.hook_ok("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
     let out = p.hook("stop", "stop", json!({"stop_hook_active": true}));
     assert!(!out.blocked_stop(), "{}", out.stdout);
 }
@@ -232,10 +254,46 @@ fn stop_does_not_ask_after_persist_none() {
     assert!(!p.hook("stop", "stop", json!({})).blocked_stop());
 }
 
+/// D1: the persist question is armed only by a prompt with a rule cue.
+#[test]
+fn stop_does_not_ask_without_a_rule_cue() {
+    let p = Project::new();
+    p.start_turn("what does this function do?");
+    let out = p.hook("stop", "stop", json!({}));
+    assert!(!out.blocked_stop(), "{}", out.stdout);
+}
+
+#[test]
+fn rule_cues_are_whole_words_with_simple_stemming() {
+    for prompt in ["Always run the linter", "we DON'T vendor deps", "do not touch it", "use pnpm instead",
+                   "from now on, squash", "remember the port", "stop adding comments", "it broke again",
+                   "keep it until friday", "because it is slow", "that is the rule", "please stopping it"] {
+        let p = Project::new();
+        p.start_turn(prompt);
+        assert!(p.hook("stop", "stop", json!({})).blocked_stop(), "{prompt}");
+    }
+    for prompt in ["show the nevertheless clause", "reruleset", "read the stopwatch, nevermind"] {
+        let p = Project::new();
+        p.start_turn(prompt);
+        assert!(!p.hook("stop", "stop", json!({})).blocked_stop(), "{prompt}");
+    }
+}
+
+#[test]
+fn persisted_flag_resets_on_the_next_prompt() {
+    let p = Project::new();
+    p.start_turn("never force-push to main");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    assert!(!p.hook("stop", "stop", json!({})).blocked_stop());
+    let u = p.hook("user-prompt-submit", "user_prompt_submit", json!({"prompt": "never rebase shared branches"}));
+    assert_eq!(u.code, 0, "{}", u.stderr);
+    assert!(p.hook("stop", "stop", json!({})).blocked_stop(), "a new prompt asks again");
+}
+
 #[test]
 fn stop_without_a_prompt_this_turn_does_not_ask() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     assert!(!p.hook("stop", "stop", json!({})).blocked_stop());
 }
 

@@ -48,7 +48,7 @@ rule = "Never force-push to main"
 why = "Shared branch; a force-push lost a teammate's commits on 2026-11-30"
 status = "active"            # active | ended | stale
 status_reason = ""           # set by gate when status changes
-status_at = ""               # RFC 3339, set with status_reason
+# status_at = 2026-12-05T09:00:00Z   # RFC 3339, set by gate with status_reason
 supersedes = []              # ids this rule replaced (job 5); replaced files are deleted
 
 [promotion]                  # absent until promoted; written by gate, removed by `gate demote`
@@ -67,8 +67,9 @@ source = "stop"              # stop | correction | failure | operator
 tools = ["Bash"]             # Bash | Edit | Write | Read | ... ; empty = any
 paths = []                   # globs from project root, e.g. "src/ui/**/*.rs"
 triggers = []                # words matched against the user's prompt (UserPromptSubmit)
+commands = []                # Bash command prefixes, e.g. [["npm", "test"]]: recall hint, never a deny
 anchors = []                 # paths whose disappearance makes the rule stale;
-                             # scope.paths are implicit anchors
+                             # persist fills it with the scope paths that match at save time
 
 [[violation]]                # any block matching -> the call breaks the rule
 tool = "Bash"
@@ -84,7 +85,7 @@ hint = "Use the colour tokens from src/ui/theme.rs"
 
 [[end]]                      # any block satisfied -> status = "ended"
 path = "src/legacy/**"
-event = "deleted"            # created | modified | deleted
+event = "deleted"            # created | deleted
 
 [[end]]
 tool = "Bash"
@@ -106,6 +107,9 @@ prose = "until the redesign lands"   # never enforced; shown to the model only
 | scope, no violation | recall | context once per session when scope matches |
 | violation, no `[promotion]` | soft | PreToolUse: deny + hint, identical retry passes and counts |
 | violation, `[promotion]` | hard | PreToolUse: deny + hint, always |
+
+A scope with only `anchors` is General: anchors say when a rule goes stale, not
+where it applies; tools, paths or triggers make it Recall.
 
 Counters are ephemeral state (`state/`, gitignored). Promotions are persistent:
 when a counter reaches `promote_after`, gate writes `[promotion]` into the rule
