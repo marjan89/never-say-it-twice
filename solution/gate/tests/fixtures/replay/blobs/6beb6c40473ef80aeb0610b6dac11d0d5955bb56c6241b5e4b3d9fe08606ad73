@@ -1,4 +1,4 @@
-id = "01a2428e-cbe2-728a-89c6-7a33244a1425"
+id = "01a242a3-e76b-77ac-bdd3-c6fced06a48e"
 rule = "Never force-push to main"
 schema = 1
 status = "active"
@@ -8,10 +8,8 @@ why = "a force-push lost commits last week"
 message = "4886ce8c-d48f-4e5c-b6b2-19d15132afa9"
 session = "00000000-0000-4000-8000-000000000001"
 source = "stop"
+when = 2026-12-04T19:59:27Z
 who = "Test Operator"
-
-[provenance.when]
-"$__toml_private_datetime" = "2026-12-04T19:36:24Z"
 
 [scope]
 anchors = []

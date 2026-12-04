@@ -1,13 +1,21 @@
-//! Replay: every gate call recorded in a real Claude Code session
-//! (tests/e2e/recorder.sh) runs again against this build of gate, and must
-//! give the same answer and leave the same store.
+//! Replay: every gate call recorded through tests/e2e/recorder.sh runs again
+//! against this build of gate, and must give the same answer and leave the
+//! same store. Scenarios: `SCENARIOS`. synthetic-hooks is not a Claude Code
+//! session: it feeds tests/fixtures/hooks payloads through the real recorder
+//! and launcher; the others are recordings of real Claude Code sessions.
 //!
 //! Each call is replayed on its own: the project as it was before the call
 //! (.git included), the plugin data, the transcript, then gate with the
 //! recorded argv, stdin and environment (paths filled in), in a cleared
 //! environment like tests/common. Compared: exit status, stdout (JSON
-//! pretty-printed), stderr, .claude/gate + CLAUDE.md after the call, and
-//! CLAUDE_PLUGIN_DATA/gate after the call, with file modes.
+//! pretty-printed), stderr, .claude/gate, CLAUDE.md and .gitignore after the
+//! call, and CLAUDE_PLUGIN_DATA/gate after the call, with file modes: what
+//! the recorder keeps. Not compared, because the recorder does not keep it:
+//! .claude/CLAUDE.md, a CLAUDE.md symlink's target, CLAUDE_ENV_FILE.
+//!
+//! The scenario secret ({{SECRET}}) must not be in the store or the plugin
+//! data, recorded or replayed: that check stands on its own, whatever the
+//! recording says. In stdout and stderr it is only compared with the recording.
 //!
 //! What may differ between the recording and a replay, and nothing else:
 //!   - paths: compared as placeholders (fixture.rs, PLACEHOLDERS);
@@ -17,11 +25,15 @@
 //!     different new id in another still differ;
 //!   - timestamps gate writes during the call: a recorded timestamp matches
 //!     a replayed one only at the same place, only when the recorded one lies
-//!     in the recorded call's time window and the replayed one is in the
-//!     replay's window and not in the call's inputs. Any timestamp carried
-//!     over from the inputs must be the same;
+//!     in the recorded call's time window, its whole line is not a line of
+//!     the call's inputs (a carried-over line keeps its timestamp), and the
+//!     replayed one is in the replay's window and not in the call's inputs.
+//!     Left open: a line gate rewrites with a fresh timestamp that happens to
+//!     equal, to the second, the same line in the inputs fails falsely (loud);
 //!   - the date of a new rule (CLAUDE.md shows `(who, date)`): only on a
-//!     line that holds a {{NEW_ID_..}}, and only the day of the call;
+//!     line that holds a {{NEW_ID_..}}, and only the day of the call. A date
+//!     the operator wrote that equals the recording day, on such a line,
+//!     would fail falsely on a later day (loud);
 //!   - the fingerprint salt, only when this call created state/salt.
 //!
 //! gate has no clock override, so time cannot be fixed instead.
@@ -39,9 +51,10 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// The scenarios the fixtures must hold. One missing, one extra or one with
-/// no calls fails the test: absence must never read as "all replayed".
-const SCENARIOS: [&str; 1] = ["synthetic-hooks"];
+/// The scenarios the fixtures must hold, with their number of calls. One
+/// missing, one extra, or a call count that differs fails the test: absence
+/// must never read as "all replayed".
+const SCENARIOS: [(&str, usize); 1] = [("synthetic-hooks", 13)];
 
 /// Committed fixtures stay small.
 const MAX_FIXTURE_BYTES: u64 = 2 * 1024 * 1024;
@@ -112,8 +125,8 @@ fn render_output(exit: i32, stdout: &str, stderr: &str) -> String {
     format!("exit: {exit}\n--- stdout\n{stdout}--- stderr\n{stderr}")
 }
 
-/// What the recording says the call did, as text.
-fn expected_side(blobs: &Blobs, call: &Call) -> Result<String, String> {
+/// What the recording says the call did, as text, and the files it left.
+fn expected_side(blobs: &Blobs, call: &Call) -> Result<(String, Vec<Item>), String> {
     let mut text = render_output(call.exit, &call.stdout, &call.stderr);
     let items = |manifest: &str| -> Result<Vec<Item>, String> {
         blobs
@@ -128,11 +141,28 @@ fn expected_side(blobs: &Blobs, call: &Call) -> Result<String, String> {
             })
             .collect()
     };
-    text.push_str(&render_tree("store", &mut items(&call.store)?));
+    let mut store = items(&call.store)?;
+    text.push_str(&render_tree("store", &mut store));
     if let Some(m) = &call.data_post {
-        text.push_str(&render_tree("plugin data", &mut items(m)?));
+        let mut data = items(m)?;
+        text.push_str(&render_tree("plugin data", &mut data));
+        store.extend(data);
     }
-    Ok(text)
+    Ok((text, store))
+}
+
+/// Err naming every file of the store or plugin data that holds the
+/// scenario secret (as {{SECRET}}: contents are compared with placeholders).
+fn persisted_secret<'a>(side: &str, items: impl IntoIterator<Item = &'a Item>) -> Result<(), String> {
+    let found: Vec<&str> = items
+        .into_iter()
+        .filter(|i| fixture::contains_bytes(&i.content, b"{{SECRET}}"))
+        .map(|i| i.entry.path.as_str())
+        .collect();
+    if found.is_empty() {
+        return Ok(());
+    }
+    Err(format!("the scenario secret is persisted ({side}): {}", found.join(", ")))
 }
 
 /// `rel` under `base` and everything below it, as the recorder's tar has it.
@@ -186,7 +216,9 @@ fn restore(blobs: &Blobs, manifest: &str, base: &Path, places: &Places) -> Resul
 }
 
 /// Rule ids gate made during the call: v7 uuids not among the inputs,
-/// numbered by first appearance; their short form too. The date of the
+/// numbered by first appearance; their short form too. Two rules made in
+/// the same millisecond may sort the other way on replay and fail falsely
+/// (loud); one gate call saves at most one rule. The date of the
 /// call, on a line that holds such an id: {{TODAY}}.
 fn number_new_ids(text: &str, known: &BTreeSet<String>, window: (i64, i64)) -> String {
     let mut new: Vec<String> = vec![];
@@ -224,7 +256,7 @@ fn fresh(ts: &str, window: (i64, i64), known: &BTreeSet<String>) -> bool {
 }
 
 /// Compare the two sides. Ok, or the two texts to show in a diff.
-fn compare(expected: &Side, actual: &Side, known_ts: &BTreeSet<String>) -> Result<(), (String, String)> {
+fn compare(expected: &Side, actual: &Side, known_ts: &BTreeSet<String>, known_lines: &BTreeSet<String>) -> Result<(), (String, String)> {
     let re = timestamp();
     let split = |s: &str| -> (Vec<String>, Vec<String>) {
         let parts = re.split(s).map(String::from).collect();
@@ -233,11 +265,23 @@ fn compare(expected: &Side, actual: &Side, known_ts: &BTreeSet<String>) -> Resul
     };
     let (e_parts, e_ts) = split(&expected.text);
     let (a_parts, a_ts) = split(&actual.text);
-    // Recorded: the window of the recorded call; a timestamp from the inputs
-    // may sit in it too (same second), so here only the replay side decides.
+    // Recorded: the window of the recorded call. A timestamp from the inputs
+    // may sit in it too (same second), so its line decides: a line of the
+    // inputs, unchanged, was carried over and keeps its timestamp.
     let recorded_fresh = |ts: &str| epoch(ts).is_some_and(|t| t >= expected.window.0 && t <= expected.window.1);
+    let e_lines: Vec<&str> = re
+        .find_iter(&expected.text)
+        .map(|m| {
+            let text = &expected.text;
+            let from = text[..m.start()].rfind('\n').map_or(0, |i| i + 1);
+            let to = text[m.end()..].find('\n').map_or(text.len(), |i| m.end() + i);
+            text[from..to].trim()
+        })
+        .collect();
     if e_parts == a_parts {
-        let all = e_ts.iter().zip(&a_ts).all(|(e, a)| e == a || (fresh(a, actual.window, known_ts) && recorded_fresh(e)));
+        let all = e_ts.iter().zip(&a_ts).zip(&e_lines).all(|((e, a), line)| {
+            e == a || (fresh(a, actual.window, known_ts) && recorded_fresh(e) && !known_lines.contains(*line))
+        });
         if all {
             return Ok(());
         }
@@ -371,8 +415,10 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
     if project_has(&project, ".claude/gate") {
         walk(Path::new(&project), ".claude/gate", &places, &mut store).map_err(fail)?;
     }
-    if Path::new(&project).join("CLAUDE.md").is_file() {
-        walk(Path::new(&project), "CLAUDE.md", &places, &mut store).map_err(fail)?;
+    for file in ["CLAUDE.md", ".gitignore"] {
+        if Path::new(&project).join(file).is_file() {
+            walk(Path::new(&project), file, &places, &mut store).map_err(fail)?;
+        }
     }
     let mut actual = render_output(
         out.status.code().unwrap_or(-1),
@@ -380,22 +426,20 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
         &places.hide(&String::from_utf8_lossy(&out.stderr)),
     );
     actual.push_str(&render_tree("store", &mut store));
+    let mut data = vec![];
     if root.join("data/gate").is_dir() {
-        let mut data = vec![];
         walk(&root.join("data"), "gate", &places, &mut data).map_err(fail)?;
         actual.push_str(&render_tree("plugin data", &mut data));
     }
+    let (expected, recorded_items) = expected_side(&blobs, call).map_err(fail)?;
     // A persisted secret is never right, whatever the recording says.
-    for item in &store {
-        if String::from_utf8_lossy(&item.content).contains("{{SECRET}}") {
-            return Err(fail(format!("the scenario secret is in the store: {}", item.entry.path)));
-        }
-    }
+    persisted_secret("recorded", &recorded_items).map_err(fail)?;
+    persisted_secret("replayed", store.iter().chain(&data)).map_err(fail)?;
 
     let given = inputs(&blobs, call).map_err(fail)?;
     let known_ids: BTreeSet<String> = uuid_v7().find_iter(&given).map(|m| m.as_str().to_string()).collect();
     let known_ts: BTreeSet<String> = timestamp().find_iter(&given).map(|m| m.as_str().to_string()).collect();
-    let expected = expected_side(&blobs, call).map_err(fail)?;
+    let known_lines: BTreeSet<String> = given.lines().map(|l| l.trim().to_string()).collect();
     let salt = salt_rule(&blobs, call).map_err(fail)?;
     let e_window = (call.time, call.time + RECORDED_CALL_SECONDS);
     let expected = Side { text: salt(&number_new_ids(&expected, &known_ids, e_window)), window: e_window };
@@ -404,7 +448,7 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
     if std::env::var("REPLAY_SHOW").is_ok_and(|v| v == format!("{scenario}/{n}")) {
         println!("=== {what}: recorded\n{}\n=== replayed\n{}", expected.text, actual.text);
     }
-    compare(&expected, &actual, &known_ts).map_err(|(e, a)| fail(format!("replay differs from the recording\n{}", diff(&e, &a))))
+    compare(&expected, &actual, &known_ts, &known_lines).map_err(|(e, a)| fail(format!("replay differs from the recording\n{}", diff(&e, &a))))
 }
 
 fn project_has(project: &str, rel: &str) -> bool {
@@ -421,9 +465,9 @@ fn salt_rule(blobs: &Blobs, call: &Call) -> Result<impl Fn(&str) -> String, Stri
 }
 
 /// Replay every call of every scenario; Err lists each call that differs.
-fn replay_all(fixtures: &Path, expected_scenarios: &[&str]) -> Result<String, String> {
+fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)]) -> Result<String, String> {
     let found = fixture::scenarios(fixtures)?;
-    let want: Vec<String> = expected_scenarios.iter().map(|s| s.to_string()).collect();
+    let want: Vec<String> = expected_scenarios.iter().map(|s| s.0.to_string()).collect();
     let missing: Vec<&String> = want.iter().filter(|s| !found.contains(s)).collect();
     let extra: Vec<&String> = found.iter().filter(|s| !want.contains(s)).collect();
     if !missing.is_empty() || !extra.is_empty() {
@@ -438,8 +482,12 @@ fn replay_all(fixtures: &Path, expected_scenarios: &[&str]) -> Result<String, St
     let mut same = 0;
     for scenario in &found {
         let calls = fixture::load_calls(fixtures, scenario)?;
+        let want = expected_scenarios.iter().find(|s| s.0 == scenario).unwrap().1;
         if calls.is_empty() {
             failures.push(format!("{scenario}: no recorded calls"));
+        }
+        if calls.len() != want {
+            failures.push(format!("{scenario}: {} recorded calls, SCENARIOS expects {want}", calls.len()));
         }
         for (n, call) in calls.iter().enumerate() {
             total += 1;
@@ -562,7 +610,7 @@ impl Mutant {
     fn edit_store(&mut self, n: usize, path: &str, edit: impl Fn(&str) -> String) {
         let blobs = Blobs::new(&self.root);
         let mut entries = blobs.manifest(&self.calls[n].store).unwrap();
-        let e = entries.iter_mut().find(|e| e.path.contains(path)).unwrap_or_else(|| panic!("no {path} in the store of call {n}"));
+        let e = entries.iter_mut().find(|e| e.path == path || (path.ends_with('/') && e.path.starts_with(path))).unwrap_or_else(|| panic!("no {path} in the store of call {n}"));
         let text = blobs.get_text(e.blob.as_ref().unwrap()).unwrap();
         let changed = edit(&text);
         assert_ne!(changed, text, "the edit changed nothing in {path}");
@@ -625,6 +673,46 @@ fn replay_catches_a_missing_store_file() {
     assert_caught(m.replays(n), n, "+ == .claude/gate/rules/");
 }
 
+/// gate adds its state folder to the project's .gitignore on the first call.
+#[test]
+fn replay_catches_a_different_gitignore() {
+    let mut m = mutant();
+    let n = 0;
+    m.edit_store(n, ".gitignore", |t| t.replace(".claude/gate/state/", ""));
+    assert_caught(m.replays(n), n, "+ .claude/gate/state/");
+}
+
+/// A recording whose store or plugin data holds the secret fails on its
+/// own, even though gate would replay it the same way.
+#[test]
+fn replay_catches_a_persisted_secret() {
+    let mut m = mutant();
+    let n = m.find(&["persist"]);
+    m.edit_store(n, ".claude/gate/rules/", |t| t.replace("Never force-push to main", "Never force-push to main with {{SECRET}}"));
+    assert_caught(m.replays(n), n, "the scenario secret is persisted (recorded): .claude/gate/rules/");
+    let mut m = mutant();
+    let blobs = Blobs::new(&m.root);
+    let data = m.calls[n].data_post.clone().expect("persist left plugin data");
+    let mut entries = blobs.manifest(&data).unwrap();
+    let e = entries.iter_mut().find(|e| e.path.contains("/rules/") && !e.dir).expect("a shadow rule");
+    let text = blobs.get_text(e.blob.as_ref().unwrap()).unwrap();
+    e.blob = Some(blobs.put(format!("{text}# {{{{SECRET}}}}\n").as_bytes()).unwrap());
+    m.calls[n].data_post = Some(blobs.put(fixture::format_manifest(&entries).as_bytes()).unwrap());
+    assert_caught(m.replays(n), n, "the scenario secret is persisted (recorded): gate/{{PROJECT_HASH}}/rules/");
+}
+
+#[test]
+fn persisted_secret_names_the_file() {
+    let item = |path: &str, content: &str| Item {
+        entry: Entry { dir: false, mode: 0o600, blob: None, path: path.into() },
+        content: content.as_bytes().to_vec(),
+    };
+    let items = [item("a", "x"), item("gate/b", "token {{SECRET}} here")];
+    let err = persisted_secret("replayed", &items).unwrap_err();
+    assert_eq!(err, "the scenario secret is persisted (replayed): gate/b");
+    assert!(persisted_secret("replayed", &items[..1]).is_ok());
+}
+
 /// A timestamp the call carries over from its inputs must stay as it was,
 /// even when the changed value lies in the call's own time window.
 #[test]
@@ -644,7 +732,7 @@ fn replay_catches_a_changed_old_timestamp() {
     });
     // replayed: the old timestamp, as it was
     let old = old.into_inner();
-    assert_caught(m.replays(n), n, &format!("= \"{old}\""));
+    assert_caught(m.replays(n), n, &format!("+ when = {old}"));
 }
 
 /// Two places that name the same new rule must still name the same rule.
@@ -661,14 +749,20 @@ fn replay_catches_mismatched_new_ids() {
 #[test]
 fn replay_fails_on_a_missing_or_empty_scenario() {
     let m = mutant();
-    let report = replay_all(&m.root, &[MUTANT, "not-recorded"]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, 13), ("not-recorded", 1)]).unwrap_err();
     assert!(report.contains("missing [\"not-recorded\"]"), "{report}");
     let report = replay_all(&m.root, &[]).unwrap_err();
     assert!(report.contains("not in SCENARIOS [\"synthetic-hooks\"]"), "{report}");
-    for f in fs::read_dir(m.root.join(MUTANT).join("calls")).unwrap() {
+    // one call fewer than expected
+    let calls = m.root.join(MUTANT).join("calls");
+    fs::remove_file(calls.join(format!("{:04}.json", m.calls.len() - 1))).unwrap();
+    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())]).unwrap_err();
+    let want = format!("synthetic-hooks: {} recorded calls, SCENARIOS expects {}", m.calls.len() - 1, m.calls.len());
+    assert!(report.contains(&want), "{report}");
+    for f in fs::read_dir(&calls).unwrap() {
         fs::remove_file(f.unwrap().path()).unwrap();
     }
-    let report = replay_all(&m.root, &[MUTANT]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())]).unwrap_err();
     assert!(report.contains("synthetic-hooks: no recorded calls"), "{report}");
     assert!(report.contains("0 of 0 recorded calls"), "{report}");
 }

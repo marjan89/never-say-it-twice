@@ -1,7 +1,0 @@
-[[pending]]
-fingerprint = "88b7db522f6eee19036c77f956885b42002957245aca86423e66370e29f89040"
-rule = "01a2428e-cbe2-728a-89c6-7a33244a1425"
-session = "00000000-0000-4000-8000-000000000001"
-
-[pending.at]
-"$__toml_private_datetime" = "2026-12-04T19:36:26Z"
