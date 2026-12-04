@@ -9,8 +9,15 @@
 #   env      CLAUDE_* and GATE_* variables and PWD, each K=V ended by a NUL byte
 #   stdin, stdout, stderr
 #   exit     gate's exit status
-#   store.tar   .claude/gate and CLAUDE.md of the project after the call
+#   pre.tar        the whole project (.git included) before the call
+#   data-pre.tar   $CLAUDE_PLUGIN_DATA/gate before the call, when set
+#   transcript.jsonl   a copy of the payload's transcript_path, when it has one
+#   store.tar      .claude/gate and CLAUDE.md of the project after the call
+#   data-post.tar  $CLAUDE_PLUGIN_DATA/gate after the call, when set
 #   time     seconds since the epoch, at the start of the call
+# Replay restores pre.tar, data-pre.tar and the transcript, runs gate with the
+# same argv and stdin, and compares stdout, exit, store.tar and data-post.tar.
+# Keep end-to-end projects small: pre.tar copies the whole project per call.
 rec='@REC@'
 real='@REAL@'
 
@@ -26,12 +33,25 @@ printf '%s\0' "$@" >"$d/argv"
 env | grep -E '^(CLAUDE_[A-Z_]*|GATE_[A-Z_]*|PWD)=' | tr '\n' '\0' >"$d/env"
 cat >"$d/stdin"
 
+project=${CLAUDE_PROJECT_DIR:-$PWD}
+(cd "$project" 2>/dev/null && tar -cf "$d/pre.tar" .)
+data=${CLAUDE_PLUGIN_DATA:-}
+if [ -n "$data" ] && [ -d "$data/gate" ]; then
+    (cd "$data" && tar -cf "$d/data-pre.tar" gate)
+fi
+transcript=$(sed -n 's/.*"transcript_path" *: *"\([^"]*\)".*/\1/p' "$d/stdin" | head -n 1)
+if [ -n "$transcript" ] && [ -f "$transcript" ]; then
+    cp "$transcript" "$d/transcript.jsonl"
+fi
+
 "$real" "$@" <"$d/stdin" >"$d/stdout" 2>"$d/stderr"
 status=$?
 echo "$status" >"$d/exit"
 
-project=${CLAUDE_PROJECT_DIR:-$PWD}
 (cd "$project" 2>/dev/null && tar -cf "$d/store.tar" .claude/gate CLAUDE.md 2>/dev/null)
+if [ -n "$data" ] && [ -d "$data/gate" ]; then
+    (cd "$data" && tar -cf "$d/data-post.tar" gate)
+fi
 
 cat "$d/stdout"
 cat "$d/stderr" >&2
