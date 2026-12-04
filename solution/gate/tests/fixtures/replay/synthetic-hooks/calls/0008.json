@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "pre-tool-use"
+    "post-tool-use-failure"
   ],
   "env": {
     "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
@@ -11,21 +11,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PreToolUse\",\n  \"tool_name\": \"Write\",\n  \"tool_input\": {\n    \"file_path\": \"{{PROJECT}}/notes.txt\",\n    \"content\": \"hello\"\n  },\n  \"tool_use_id\": \"toolu_014eMSxATtkgTgqYirk2Xfb1\"\n}\n",
-  "time": 1796418639,
+  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PostToolUseFailure\",\n  \"tool_name\": \"Bash\",\n  \"tool_input\": {\n    \"command\": \"curl -H 'Authorization: token {{SECRET}}' https://api.github.com/user\",\n    \"description\": \"List a directory that should not exist\"\n  },\n  \"tool_use_id\": \"toolu_01Mo3jupR5k49i1nnnR79c3S\",\n  \"error\": \"Exit code 2\\ncurl: (22) 401 for token {{SECRET}}\",\n  \"is_interrupt\": false,\n  \"duration_ms\": 2289\n}\n",
+  "time": 1796419467,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "8afdda723c53301602ac5c179c0207fa26ab4684da6a737e3594690bb79e519d",
-  "data_pre": "c814ec1a06a5048a9b56465ec7318e181b3f9f0d63a219445a77626208790483",
+  "pre": "3afdc2c5ce35b45a346f5a43b8962173084dd30023a0d2405bf8bcb364e760c9",
+  "data_pre": "e39cbfc625a0abd1920fdfea0a058dbaa66d1b4be52157df383943f2c086a164",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 8
     }
   },
-  "store": "caf3eb420ee04b1d24a435bc4fe9ce319870092850bcfa9c132490c92999489c",
-  "data_post": "c814ec1a06a5048a9b56465ec7318e181b3f9f0d63a219445a77626208790483",
+  "store": "11c2dcafb0eadbbbb4448d67773dac5840ce9a2d1897736d6147a6d669fb687e",
+  "data_post": "e39cbfc625a0abd1920fdfea0a058dbaa66d1b4be52157df383943f2c086a164",
   "lengths": {
     "{{DATA}}": 82,
     "{{ENV_FILE}}": 96,

@@ -12,20 +12,20 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
-  "time": 1796418639,
+  "time": 1796419469,
   "exit": 0,
-  "stdout": "",
+  "stdout": "{\"decision\":\"block\",\"reason\":\"gate: What does this failure teach us? These calls failed this turn:\\n- Bash: `ls does_not_exist_dir`\\n  Exit code 2\\n  lsd: does_not_exist_dir: No such file or directory (os error 2).\\n- Bash: `curl -H 'Authorization: token [REDACTED:curl-auth-header]' https://api.github.com/user`\\n  Exit code 2\\n  curl: (22) 401 for token [REDACTED:github-pat]\\nIf one shows something a future session in this project should know (a command that does not work here, a flag it needs, a path that moved), save it as a rule with source = \\\"failure\\\": `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` with rule = \\\"...\\\", why = \\\"...\\\" and [provenance] source = \\\"failure\\\", then `EOF`. If it teaches nothing lasting, just stop.\"}\n",
   "stderr": "",
-  "pre": "5f97540ddb6d84144be991b6c86168e0a2fb87cf477958bb185935ca3df3f53e",
-  "data_pre": "c814ec1a06a5048a9b56465ec7318e181b3f9f0d63a219445a77626208790483",
+  "pre": "f1e9c17b1980809fab569338a4c78b960a4ffb52d936641a22fb83a60cd11de7",
+  "data_pre": "be555d7db8621e39388bb1ded5069290fb2255d5bbe68fab545a91d35b523ad7",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 12
     }
   },
-  "store": "8af2af6fb6048d223b36a5b4eb4a6ec4914a2419f6269b5e42451295c411b438",
-  "data_post": "c814ec1a06a5048a9b56465ec7318e181b3f9f0d63a219445a77626208790483",
+  "store": "fb8a74d18ab39c799eff5f732aa5a523f6b0f51399782bc977d47129465584d3",
+  "data_post": "be555d7db8621e39388bb1ded5069290fb2255d5bbe68fab545a91d35b523ad7",
   "lengths": {
     "{{DATA}}": 82,
     "{{ENV_FILE}}": 96,

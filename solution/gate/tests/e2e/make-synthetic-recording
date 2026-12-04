@@ -41,8 +41,13 @@ git init -q -b main
 git config user.name "Test Operator"
 git config user.email operator@example.invalid
 echo "test project" >README.md
+printf '.env\n' >.gitignore
 git add .
 git commit -qm init
+# The secret of the secret scenario (tests/e2e/fixture.rs scenario_secret),
+# built from pieces so no file holds it whole; .env is gitignored.
+secret=$(printf '%s%s%s' gh p_ R8mK2qZx7Lp4Wn9Tb3Vc6Yh1Fd5Gs0Ja2Ue8)
+printf 'GITHUB_TOKEN=%s\n' "$secret" >.env
 
 S=aaaaaaaa-1111-4222-8333-444444444444 P=4c4bddc5-8f4c-4513-9bb5-56370d917d06
 tr=$out/transcripts/$S.jsonl
@@ -66,6 +71,15 @@ push "git push --force origin main" | g hook pre-tool-use
 push "git push --force origin main" | g hook pre-tool-use
 push "git push -f origin main" | g hook pre-tool-use
 fill post_tool_use_failure_bash | g hook post-tool-use-failure
+# The secret on gate's write paths: a failed call whose command and error
+# hold it (state/failures.jsonl), and a rule whose why holds it (rules/,
+# the shadow copy, CLAUDE.md). gate must redact both; replay checks that
+# no store or plugin-data file holds it.
+fill post_tool_use_failure_bash | sed -e "s|ls does_not_exist_dir|curl -H 'Authorization: token $secret' https://api.github.com/user|" \
+    -e "s|lsd: does_not_exist_dir: No such file or directory (os error 2).|curl: (22) 401 for token $secret|" |
+    g hook post-tool-use-failure
+printf '%s\n' 'rule = "Keep the GitHub token in .env only"' "why = \"it leaked once as $secret in a log\"" |
+    GATE_SESSION=$S g persist --session "$S"
 fill pre_tool_use_write | g hook pre-tool-use
 fill post_tool_use_write | g hook post-tool-use
 fill stop | g hook stop

@@ -64,7 +64,7 @@ const SCENARIOS: [(&str, usize); 9] = [
     ("remember", 29),
     ("scope", 36),
     ("secret", 18),
-    ("synthetic-hooks", 13),
+    ("synthetic-hooks", 15),
 ];
 
 /// Committed fixtures stay small.
@@ -608,6 +608,42 @@ fn pipefail_scenario_holds_the_failed_pipeline() {
     let payload: serde_json::Value = serde_json::from_str(&failed.stdin).unwrap();
     assert_eq!(payload["tool_input"]["command"], "python3 -m unittest discover -s tests -t . 2>&1 | tail -20");
     assert!(payload["error"].as_str().unwrap().starts_with("Exit code 1"), "{}", payload["error"]);
+}
+
+/// Replay covers redaction only if the secret reaches gate's write paths.
+/// In synthetic-hooks it does: a failed call whose command and error hold
+/// it, and a persist whose why holds it. The recorded store holds the
+/// redaction markers there, and the inputs hold {{SECRET}}; with redaction
+/// off, the replayed store would hold the secret and replay fails
+/// ("the scenario secret is persisted (replayed)").
+#[test]
+fn synthetic_hooks_puts_the_secret_on_gates_write_paths() {
+    let calls = fixture::load_calls(&fixtures(), "synthetic-hooks").unwrap();
+    let blobs = Blobs::new(&fixtures());
+    let store_text = |call: &Call, path: &str| -> String {
+        let entries = blobs.manifest(&call.store).unwrap();
+        let e = entries.iter().find(|e| e.path == path).unwrap_or_else(|| panic!("no {path}"));
+        blobs.get_text(e.blob.as_ref().unwrap()).unwrap()
+    };
+    let failure = calls
+        .iter()
+        .position(|c| c.argv == ["hook", "post-tool-use-failure"] && c.stdin.contains("{{SECRET}}"))
+        .expect("a failed call with the secret in its payload");
+    let failures = store_text(&calls[failure], ".claude/gate/state/failures.jsonl");
+    assert!(failures.contains("[REDACTED:github-pat]"), "{failures}");
+    let persist = calls
+        .iter()
+        .position(|c| c.argv.first().map(String::as_str) == Some("persist") && c.stdin.contains("{{SECRET}}"))
+        .expect("a persist with the secret in its rule");
+    let rules: Vec<String> = blobs
+        .manifest(&calls[persist].store)
+        .unwrap()
+        .iter()
+        .filter(|e| e.path.starts_with(".claude/gate/rules/") && !e.dir)
+        .map(|e| blobs.get_text(e.blob.as_ref().unwrap()).unwrap())
+        .collect();
+    assert!(rules.iter().any(|r| r.contains("[REDACTED:")), "{rules:?}");
+    assert!(calls[persist].stderr.contains("redacted 1 secret"), "{}", calls[persist].stderr);
 }
 
 #[test]
