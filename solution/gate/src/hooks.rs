@@ -1372,10 +1372,12 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     {
         return Ok(ans);
     }
-    // gate's own commands report their errors themselves, with the fix;
-    // they teach nothing about the project.
+    // gate's own commands (through this plugin's launcher, not any binary
+    // named gate) report their errors themselves, with the fix; they teach
+    // nothing about the project.
     if tool == "Bash"
         && let Some(command) = input["command"].as_str()
+        && guard::starts_with_launcher(command, &ctx.launcher)
         && let Ok(invs) = shell::parse(command, &std::env::vars().collect())
         && !invs.is_empty()
         && guard::gate_calls(&invs).len() == invs.len()

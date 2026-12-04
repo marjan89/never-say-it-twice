@@ -398,6 +398,22 @@ fn exit_2_is_still_a_failure() {
     assert!(stop.reason().contains("Exit code 2"), "{}", stop.reason());
 }
 
+/// reviewer-live: a project's own binary named gate is not gate's launcher;
+/// its failures are lessons like any other.
+#[test]
+fn a_failed_project_binary_named_gate_is_a_lesson() {
+    let p = Project::new();
+    p.start_turn("run the gate script");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": "./bin/gate check"}, "error": "Exit code 2\nbad config"}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    assert!(p.hook("stop", "stop", json!({})).blocked_stop());
+}
+
 #[test]
 fn stop_clears_failures() {
     let p = Project::new();
