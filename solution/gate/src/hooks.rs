@@ -343,15 +343,34 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     ans.context.extend(claude_md_notes(ctx, &config)?);
     ans.context.extend(proposal_notes(ctx, &rules)?);
     let mut prose = vec![];
+    let repo = crate::git::find(&ctx.store.root);
     for r in active(&rules) {
         for e in &r.end {
-            if let End::Prose { prose: text } = e {
-                prose.push(format!(
+            match e {
+                End::Prose { prose: text } => prose.push(format!(
                     "- {}: ends \"{text}\". Has this happened? If so, run `{} end {} --reason \"...\"`",
                     rule_ref(r),
                     ctx.launcher,
                     r.id
-                ));
+                )),
+                // A merged branch is usually deleted; gate cannot tell
+                // whether it was merged before it went, so it asks.
+                End::GitMerged { git_merged } => {
+                    let gone = repo.as_ref().is_some_and(|repo| {
+                        crate::git::resolve_ref(repo, &format!("refs/heads/{git_merged}")).is_none()
+                    });
+                    if gone {
+                        let line = format!(
+                            "- {}: branch `{git_merged}` no longer exists; if it was merged, run `{} end {} --reason \"merged\"`",
+                            rule_ref(r),
+                            ctx.launcher,
+                            r.id
+                        );
+                        ans.notices.push(format!("gate: {}", line.trim_start_matches("- ")));
+                        prose.push(line);
+                    }
+                }
+                _ => {}
             }
         }
     }

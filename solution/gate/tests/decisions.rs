@@ -111,6 +111,39 @@ fn superseding_a_gated_rule_needs_the_operator() {
 }
 
 #[test]
+fn a_deleted_git_merged_branch_is_offered_as_a_question() {
+    let p = Project::new();
+    let body = "[scope]\ntriggers = [\"checkout\"]\n[[end]]\ngit_merged = \"redesign\"\n";
+    p.rule(R1, "Leave checkout alone until redesign is merged", body);
+    p.git(&["add", &p.rule_path(R1)]);
+    p.git(&["commit", "-qm", "rule"]);
+    p.git(&["checkout", "-qb", "redesign"]);
+    p.write("page.txt", "new\n");
+    p.git(&["add", "page.txt"]);
+    p.git(&["commit", "-qm", "redesign"]);
+    p.git(&["checkout", "-q", "main"]);
+    p.git(&["merge", "-q", "--no-ff", "-m", "merge", "redesign"]);
+    p.git(&["branch", "-q", "-d", "redesign"]);
+    let out = p.hook("session-start", "session_start", json!({}));
+    let expected = format!("branch `redesign` no longer exists; if it was merged, run `{} end {R1} --reason \"merged\"`", launcher(&p));
+    assert!(out.context().contains(&expected), "{}", out.context());
+    assert!(out.system_message().contains(&expected), "{}", out.stdout);
+    assert!(!p.rule_file(R1).contains("status = \"ended\""), "gate cannot tell, so the rule stays active");
+}
+
+#[test]
+fn an_existing_unmerged_branch_gets_no_question() {
+    let p = Project::new();
+    p.rule(R1, "Leave checkout alone until redesign is merged", "[scope]\ntriggers = [\"checkout\"]\n[[end]]\ngit_merged = \"redesign\"\n");
+    p.git(&["branch", "redesign"]);
+    p.git(&["checkout", "-q", "redesign"]);
+    p.git(&["commit", "-q", "--allow-empty", "-m", "work"]);
+    p.git(&["checkout", "-q", "main"]);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!out.stdout.contains("no longer exists"), "{}", out.stdout);
+}
+
+#[test]
 fn prose_end_is_offered_as_a_question() {
     let p = Project::new();
     p.rule(R1, "Freeze the API", "[scope]\ntriggers = [\"api\"]\n[[end]]\nprose = \"until the redesign lands\"\n");
