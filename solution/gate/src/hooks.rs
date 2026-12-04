@@ -15,7 +15,6 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
@@ -520,10 +519,17 @@ fn check_ends(ctx: &Ctx, rules: &Rules) -> Result<Vec<String>> {
                             _ => None,
                         }
                     }
-                    End::GitMerged { git_merged } => {
-                        git_merged_into_head(&ctx.store.root, git_merged)
-                            .then(|| format!("branch `{git_merged}` is merged"))
-                    }
+                    End::GitMerged { git_merged } => match git_merged_into_head(root, git_merged) {
+                        Ok(merged) => merged.then(|| format!("branch `{git_merged}` is merged")),
+                        Err(e) => {
+                            // The documented fallback: the rule is not ended, loudly.
+                            notices.push(format!(
+                                "gate: could not check whether `{git_merged}` is merged ({e:#}); rule {} stays active.",
+                                rule_ref(rule)
+                            ));
+                            None
+                        }
+                    },
                     End::Tool { .. } | End::Prose { .. } => None,
                 };
                 if let Some(reason) = hit {
@@ -541,32 +547,32 @@ fn check_ends(ctx: &Ctx, rules: &Rules) -> Result<Vec<String>> {
     Ok(notices)
 }
 
+/// How long gate's own git calls may take.
+pub const GIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// The branch exists, HEAD is not on it, and its tip is an ancestor of HEAD.
 /// (`persist` refuses a git_merged end that already holds, so a branch just
-/// created from HEAD does not end a rule at once.)
-pub fn git_merged_into_head(root: &Path, branch: &str) -> bool {
-    let git = |args: &[&str]| {
-        Command::new("git")
-            .args(args)
-            .current_dir(root)
-            .output()
-            .ok()
+/// created from HEAD does not end a rule at once.) The branch and HEAD are
+/// read from git's files; only the ancestry check runs git, hardened
+/// (gitexec). An error (no git, timeout, an unexpected exit) is the
+/// caller's to report.
+pub fn git_merged_into_head(root: &Path, branch: &str) -> Result<bool> {
+    let Some(repo) = crate::git::find(root) else {
+        return Ok(false);
     };
-    let text = |o: std::process::Output| String::from_utf8_lossy(&o.stdout).trim().to_string();
-    let tip = git(&[
-        "rev-parse",
-        "--verify",
-        "--quiet",
-        &format!("refs/heads/{branch}"),
-    ])
-    .filter(|o| o.status.success())
-    .map(text);
-    let current = git(&["symbolic-ref", "--quiet", "--short", "HEAD"])
-        .filter(|o| o.status.success())
-        .map(text);
-    let Some(tip) = tip else { return false };
-    current.as_deref() != Some(branch)
-        && git(&["merge-base", "--is-ancestor", &tip, "HEAD"]).is_some_and(|o| o.status.success())
+    let Some(tip) = crate::git::resolve_ref(&repo, &format!("refs/heads/{branch}")) else {
+        return Ok(false);
+    };
+    if crate::git::branch(&repo).as_deref() == Some(branch) {
+        return Ok(false);
+    }
+    let args = ["merge-base", "--is-ancestor", tip.as_str(), "HEAD"];
+    let out = crate::gitexec::run(&repo.toplevel, &args, GIT_TIMEOUT)?;
+    match out.status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => crate::gitexec::check(out, &args).map(|_| false),
+    }
 }
 
 // ---------------------------------------------------------------- UserPromptSubmit
@@ -1353,6 +1359,141 @@ fn stop(ctx: &mut Ctx) -> Result<Answer> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    /// Plain git for test setup only.
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            ok.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+    }
+
+    /// A repo whose `redesign` branch is merged into main by a fast-forward.
+    fn merged_repo() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path();
+        git(p, &["init", "-q", "-b", "main"]);
+        git(
+            p,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@x.invalid",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "a",
+            ],
+        );
+        git(p, &["checkout", "-q", "-b", "redesign"]);
+        git(
+            p,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@x.invalid",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "b",
+            ],
+        );
+        git(p, &["checkout", "-q", "main"]);
+        git(p, &["merge", "-q", "redesign"]);
+        d
+    }
+
+    #[test]
+    fn git_merged_does_not_run_the_repos_fsmonitor() {
+        let d = merged_repo();
+        let marker = d.path().join("fsmonitor-ran");
+        let script = d.path().join("monitor.sh");
+        std::fs::write(
+            &script,
+            format!("#!/bin/sh\ntouch '{}'\n", marker.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(
+            d.path(),
+            &["config", "core.fsmonitor", script.to_str().unwrap()],
+        );
+        let _ = Command::new("git")
+            .arg("-C")
+            .arg(d.path())
+            .args(["status", "--porcelain"])
+            .output();
+        assert!(marker.exists(), "test setup: plain git runs the fsmonitor");
+        std::fs::remove_file(&marker).unwrap();
+        assert!(git_merged_into_head(d.path(), "redesign").unwrap());
+        assert!(!marker.exists(), "git_merged ran the repo's core.fsmonitor");
+    }
+
+    #[test]
+    fn git_merged_ignores_an_inherited_git_dir() {
+        let project = merged_repo();
+        let other = tempfile::tempdir().unwrap();
+        git(other.path(), &["init", "-q"]);
+        crate::gitexec::tests::rerun_with_env(
+            "hooks::tests::child_checks_merged_in_the_project",
+            &[
+                ("GIT_DIR", &other.path().join(".git")),
+                ("GIT_WORK_TREE", other.path()),
+                ("GATE_TEST_PROJECT", project.path()),
+            ],
+        );
+    }
+
+    #[test]
+    #[ignore = "run by git_merged_ignores_an_inherited_git_dir with GIT_DIR set"]
+    fn child_checks_merged_in_the_project() {
+        assert!(
+            std::env::var_os("GIT_DIR").is_some(),
+            "run me through the parent test"
+        );
+        let project = std::env::var("GATE_TEST_PROJECT").unwrap();
+        // In the other repo the commit is unknown, so following GIT_DIR would fail.
+        assert!(git_merged_into_head(Path::new(&project), "redesign").unwrap());
+    }
+
+    #[test]
+    fn git_merged_says_no_for_an_unmerged_branch() {
+        let d = merged_repo();
+        git(d.path(), &["checkout", "-q", "-b", "later"]);
+        git(
+            d.path(),
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@x.invalid",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "c",
+            ],
+        );
+        git(d.path(), &["checkout", "-q", "main"]);
+        assert!(
+            !git_merged_into_head(d.path(), "later").unwrap(),
+            "exit 1 is no"
+        );
+        assert!(!git_merged_into_head(d.path(), "missing").unwrap());
+    }
 
     #[test]
     fn stemming() {

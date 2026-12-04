@@ -12,7 +12,6 @@ use anyhow::{Context, Result, anyhow, bail};
 use std::fmt::Write as _;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::Command;
 
 /// What a command prints, redacted by the caller before it is shown.
 #[derive(Debug, Default)]
@@ -85,13 +84,18 @@ fn sync_claude_md(store: &Store) -> Result<()> {
     Ok(())
 }
 
-/// The operator's name: `git config user.name`, else `$USER`.
-fn operator_name(root: &Path) -> Option<String> {
-    let git = Command::new("git")
-        .args(["config", "user.name"])
-        .current_dir(root)
-        .output()
-        .ok();
+/// The operator's name: `git config user.name` (hardened, gitexec), else
+/// `$USER`. A git that cannot run is reported, then `$USER` is used.
+fn operator_name(root: &Path, out: &mut Outcome) -> Option<String> {
+    let git = match crate::gitexec::run(root, &["config", "user.name"], crate::hooks::GIT_TIMEOUT) {
+        Ok(o) => Some(o),
+        Err(e) => {
+            out.err(format!(
+                "gate: could not read git's user.name ({e:#}); using $USER"
+            ));
+            None
+        }
+    };
     git.filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .filter(|n| !n.is_empty())
@@ -144,7 +148,7 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
     let who = match given.remove("who") {
         Some(toml::Value::String(w)) if !w.trim().is_empty() => w,
         Some(_) => bail!("provenance.who must be a non-empty string"),
-        None => operator_name(&store.root).ok_or_else(|| {
+        None => operator_name(&store.root, &mut out).ok_or_else(|| {
             anyhow!("who: no git user.name and no $USER; name who decided with [provenance] who = \"...\"")
         })?,
     };
@@ -219,7 +223,7 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
             }
         }
         if let End::GitMerged { git_merged } = end
-            && crate::hooks::git_merged_into_head(&store.root, git_merged)
+            && crate::hooks::git_merged_into_head(&store.root, git_merged)?
         {
             bail!(
                 "end git_merged = {git_merged:?} is already merged into HEAD, so the rule would end at once"
