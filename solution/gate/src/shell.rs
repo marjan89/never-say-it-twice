@@ -85,10 +85,10 @@ pub fn binaries_best_effort(command: &str) -> Vec<String> {
     if let Some(tree) = new_parser().parse(command, None) {
         let mut stack = vec![tree.root_node()];
         while let Some(node) = stack.pop() {
-            if node.kind() == "command_name" {
-                if let Ok(text) = node.utf8_text(command.as_bytes()) {
-                    add(text.trim_matches(|c| c == '"' || c == '\''));
-                }
+            if node.kind() == "command_name"
+                && let Ok(text) = node.utf8_text(command.as_bytes())
+            {
+                add(text.trim_matches(|c| c == '"' || c == '\''));
             }
             let mut cursor = node.walk();
             stack.extend(node.named_children(&mut cursor));
@@ -696,10 +696,10 @@ impl<'e> Walker<'e> {
                 return Err(ParseError::Unresolvable("the command name is not a literal".into()));
             };
             let rest: Vec<Word> = words[1..].to_vec();
-            if !raw.contains('/') {
-                if let Some(body) = self.functions.get(&raw).cloned() {
-                    return self.call(&body, &rest);
-                }
+            if !raw.contains('/')
+                && let Some(body) = self.functions.get(&raw).cloned()
+            {
+                return self.call(&body, &rest);
             }
             let binary = basename(&raw).to_string();
             if self.out.len() >= MAX_INVOCATIONS {
