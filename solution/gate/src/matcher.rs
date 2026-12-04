@@ -40,8 +40,11 @@ pub fn bash_uncertain(v: &Violation, inv: &Invocation) -> bool {
     // does the prefix match, could the dynamic word complete it, or does a
     // literal rule it out?
     let mut ruled_out = false;
+    let values = options_with_value(binary, wanted.first().map(String::as_str));
     for got in alignments(binary, inv) {
         match prefix_fit(&wanted, &got) {
+            // `git commit -m "$(…$X…)"`: the dynamic word is the message.
+            Fit::Matches if has_empty_value(&got[wanted.len()..], values) => ruled_out = true,
             Fit::Matches | Fit::Could => return true,
             Fit::Missing => {}
             Fit::No => ruled_out = true,
@@ -50,6 +53,26 @@ pub fn bash_uncertain(v: &Violation, inv: &Invocation) -> bool {
     // Every reading ran out of words before the prefix was complete: the
     // dynamic word may be the missing subcommand (`git $X`).
     !ruled_out
+}
+
+/// Subcommand options whose value is the next word (`git commit -h`,
+/// `git push -h`). A dynamic word there is a value, not an option.
+fn options_with_value(binary: &str, subcommand: Option<&str>) -> &'static [&'static str] {
+    match (binary, subcommand) {
+        ("git", Some("commit")) => &["-m", "-F", "-C", "--message", "--file", "--author", "--date"],
+        ("git", Some("push")) => &["-o", "--push-option", "--repo", "--receive-pack"],
+        _ => &[],
+    }
+}
+
+/// Does a value-taking option stand without its value (last word, or
+/// followed by another option)? Then the dropped dynamic word is that value.
+/// Residual risk: several dynamic words, one filling the value and another
+/// holding a flag; parse marks only that some word was dynamic.
+fn has_empty_value(rest: &[String], values: &[&str]) -> bool {
+    rest.iter().enumerate().any(|(i, arg)| {
+        values.contains(&arg.as_str()) && rest.get(i + 1).is_none_or(|next| next.starts_with('-') && next.len() > 1)
+    })
 }
 
 enum Fit {
@@ -423,6 +446,14 @@ fn token_matches(pattern: &str, arg: &str, values: &str) -> bool {
         return name.len() >= 5 && pattern.starts_with(name) && pattern.as_bytes()[name.len()] != b'-';
     }
     if !pattern.starts_with('-') && !arg.starts_with('-') {
+        // An unexpanded glob in the command (`rm -rf migr*`) matches the
+        // rule's word when the shell could expand it to that word.
+        if arg.contains(['*', '?', '[']) {
+            return GlobBuilder::new(as_path(arg))
+                .literal_separator(true)
+                .build()
+                .is_ok_and(|g| g.compile_matcher().is_match(as_path(pattern)));
+        }
         return as_path(pattern) == as_path(arg);
     }
     false
@@ -579,6 +610,52 @@ mod tests {
         assert!(!scoped("src/ui/../core/db.rs"));
         assert!(!scoped("../src/ui/a.rs"), "outside the project");
         assert_eq!(scoped("SRC/UI/a.rs"), cfg!(target_os = "macos"));
+    }
+
+    #[test]
+    fn globs_in_the_command_match_as_patterns() {
+        let rm = bash_rule("rm", &[], &["-r", "migrations"]);
+        assert!(bash_violates(&rm, &inv("rm -rf migr*")));
+        assert!(bash_violates(&rm, &inv("rm -rf ./migrations/")));
+        assert!(!bash_violates(&rm, &inv("rm -rf dist/*")));
+        assert!(!bash_violates(&rm, &inv("rm -rf */migrations")), "a glob of a deeper path is another path");
+    }
+
+    struct Branch(String);
+
+    impl crate::shell::Substituter for Branch {
+        fn run(&self, _argv: &[&str]) -> Option<String> {
+            Some(format!("{}\n", self.0))
+        }
+    }
+
+    fn with_branch(branch: &str, cmd: &str) -> Invocation {
+        crate::shell::parse_with(cmd, &crate::shell::Env::new(), &Branch(branch.to_string())).unwrap().0.remove(0)
+    }
+
+    #[test]
+    fn substituted_branch_name_decides() {
+        let to_main = bash_rule("git push", &["main"], &[]);
+        let force = bash_rule("git push", &["-f", "--force"], &[]);
+        let cmd = "git push -u origin $(git branch --show-current)";
+        assert!(bash_violates(&to_main, &with_branch("main", cmd)));
+        assert!(!bash_violates(&to_main, &with_branch("feature", cmd)));
+        assert!(!bash_uncertain(&to_main, &with_branch("feature", cmd)));
+        assert!(!bash_violates(&force, &with_branch("main", cmd)) && !bash_uncertain(&force, &with_branch("main", cmd)));
+    }
+
+    #[test]
+    fn dynamic_option_values_are_not_uncertain() {
+        let no_verify = bash_rule("git commit", &["-n", "--no-verify"], &[]);
+        let force = bash_rule("git push", &["-f", "--force"], &[]);
+        let parse = |cmd: &str| crate::shell::parse(cmd, &crate::shell::Env::new()).unwrap().remove(0);
+        let commit = parse("git commit -m \"$(cat <<EOF\nFix $THING\nEOF\n)\"");
+        assert!(commit.dynamic);
+        assert!(!bash_violates(&no_verify, &commit) && !bash_uncertain(&no_verify, &commit));
+        let pushed = parse("git push origin main -o \"$(cat opt)\"");
+        assert!(!bash_uncertain(&force, &pushed));
+        let flags = parse("git push $(cat flags) origin");
+        assert!(bash_uncertain(&force, &flags), "an unknown word that is no option value");
     }
 
     #[test]
