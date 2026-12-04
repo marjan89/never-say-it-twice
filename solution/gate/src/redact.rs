@@ -1693,13 +1693,20 @@ mod tests {
     }
 
     #[test]
-    fn short_dotenv_values_are_not_redacted_as_free_words() {
+    fn short_dotenv_values_are_redacted_as_free_words() {
+        // Operator ruling 2026-12-04: every .env value is redacted wherever it
+        // stands as a token, at any length ("cargo test" loses "test").
         let dir = tempfile::tempdir().unwrap();
         let env = "DB_PASSWORD=test\nAWS_REGION=us-east-1\nAUTH_PROVIDER=github\nNEXTAUTH_URL=http://localhost:3000\nAPP_NAME=MyShopApp\nTZ=Europe/Berlin\nKEY_PREFIX=cache\n";
         std::fs::write(dir.path().join(".env"), env).unwrap();
         let r = Redactor::with_env(dir.path(), vec![]).unwrap();
         let text = "run cargo test in us-east-1 via github on http://localhost:3000 for MyShopApp in Europe/Berlin, cache prefix";
-        assert_eq!(r.redact(text).text, text);
+        let out = r.redact(text);
+        for value in ["test", "us-east-1", "github", "http://localhost:3000", "MyShopApp", "Europe/Berlin", "cache"] {
+            assert!(!out.text.contains(value), "{value:?} survived in {:?}", out.text);
+        }
+        assert!(out.text.starts_with("run cargo [REDACTED:dotenv] in "), "{:?}", out.text);
+        assert!(out.text.ends_with(", [REDACTED:dotenv] prefix"), "{:?}", out.text);
         let out = r.redact("DB_PASSWORD=test");
         assert!(!out.text.contains("test"), "{:?}", out.text);
     }

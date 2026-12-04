@@ -79,7 +79,8 @@ fn dotenv_values_are_redacted_anywhere() {
     assert!(!out.text.contains(&secret), "{:?}", out.text);
     assert!(!out.text.contains("quoted-value-123"), "{:?}", out.text);
     assert!(out.hits.iter().any(|h| h == "dotenv"), "{:?}", out.hits);
-    assert!(out.text.contains("debug true"), "short common values are not secrets: {:?}", out.text);
+    // Operator ruling 2026-12-04: every .env value, at any length.
+    assert!(out.text.ends_with("debug [REDACTED:dotenv]"), "short .env values are redacted too: {:?}", out.text);
 }
 
 // ---- local-dev secrets gitleaks misses (adversarial review R3-6) ----
