@@ -125,7 +125,7 @@ fn a_deleted_git_merged_branch_is_offered_as_a_question() {
     p.git(&["merge", "-q", "--no-ff", "-m", "merge", "redesign"]);
     p.git(&["branch", "-q", "-d", "redesign"]);
     let out = p.hook("session-start", "session_start", json!({}));
-    let expected = format!("branch `redesign` no longer exists; if it was merged, run `{} end {R1} --reason \"merged\"`", launcher(&p));
+    let expected = format!("branch `redesign` does not exist here (deleted, or never checked out); if it was merged, run `{} end {R1} --reason \"merged\"`", launcher(&p));
     assert!(out.context().contains(&expected), "{}", out.context());
     assert!(out.system_message().contains(&expected), "{}", out.stdout);
     assert!(!p.rule_file(R1).contains("status = \"ended\""), "gate cannot tell, so the rule stays active");
@@ -140,7 +140,7 @@ fn an_existing_unmerged_branch_gets_no_question() {
     p.git(&["commit", "-q", "--allow-empty", "-m", "work"]);
     p.git(&["checkout", "-q", "main"]);
     let out = p.hook("session-start", "session_start", json!({}));
-    assert!(!out.stdout.contains("no longer exists"), "{}", out.stdout);
+    assert!(!out.stdout.contains("does not exist here"), "{}", out.stdout);
 }
 
 #[test]
