@@ -201,10 +201,9 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
     let mut rule = Rule::from_toml(&toml::to_string(&table)?).map_err(|e| anyhow!("{e}"))?;
 
     // End conditions and anchors are checked against the project as it is now (triage 22).
-    let files = store::project_files(&store.root)?;
     for end in &rule.end {
         if let End::Path { path, event } = end {
-            let exists = store::glob_matches_any(path, &files)?;
+            let exists = store::path_exists(&store.root, path)?;
             match event {
                 PathEvent::Created if exists => {
                     bail!(
@@ -228,12 +227,12 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
         }
     }
     for anchor in &rule.scope.anchors {
-        if !store::glob_matches_any(anchor, &files)? {
+        if !store::path_exists(&store.root, anchor)? {
             bail!("anchor {anchor:?} matches no file; an anchor must exist when the rule is saved");
         }
     }
     for path in rule.scope.paths.clone() {
-        if !rule.scope.anchors.contains(&path) && store::glob_matches_any(&path, &files)? {
+        if !rule.scope.anchors.contains(&path) && store::path_exists(&store.root, &path)? {
             rule.scope.anchors.push(path);
         }
     }

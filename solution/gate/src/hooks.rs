@@ -225,11 +225,23 @@ pub fn run(event: Event, stdin: &str) -> Result<Answer> {
     match event {
         Event::SessionStart => session_start(&mut ctx),
         Event::UserPromptSubmit => user_prompt_submit(&mut ctx),
-        Event::PreToolUse => pre_tool_use(&mut ctx),
+        Event::PreToolUse => pre_tool_use(&mut ctx).map(tell_operator),
         Event::PostToolUse => post_tool_use(&mut ctx),
         Event::PostToolUseFailure => post_tool_use_failure(&mut ctx),
         Event::Stop => stop(&mut ctx),
     }
+}
+
+/// Every deny and ask is shown to the operator too (systemMessage), not
+/// only to the agent.
+fn tell_operator(mut ans: Answer) -> Answer {
+    let verb = match ans.decision {
+        Some(Decision::Deny) => "denied",
+        Some(Decision::Ask) => "asks you about",
+        _ => return ans,
+    };
+    ans.notices.push(format!("gate {verb} this call:\n{}", ans.reasons.join("\n")));
+    ans
 }
 
 /// For the PreToolUse failure mapping: true only when gate can see that the
@@ -478,14 +490,12 @@ pub fn change_status(
 
 /// Anchors, path and git_merged ends (SessionStart, Stop).
 fn check_ends(ctx: &Ctx, rules: &Rules) -> Result<Vec<String>> {
-    let mut files: Option<Vec<String>> = None;
+    let root = &ctx.store.root;
     let mut notices = vec![];
     for rule in active(rules) {
         let mut change: Option<(Status, String)> = None;
         for anchor in &rule.scope.anchors {
-            let files = files
-                .get_or_insert_with(|| store::project_files(&ctx.store.root).unwrap_or_default());
-            if !store::glob_matches_any(anchor, files)? {
+            if !store::path_exists(root, anchor)? {
                 change = Some((
                     Status::Stale,
                     format!("anchor `{anchor}` matches no file any more"),
@@ -497,10 +507,7 @@ fn check_ends(ctx: &Ctx, rules: &Rules) -> Result<Vec<String>> {
             for end in &rule.end {
                 let hit = match end {
                     End::Path { path, event } => {
-                        let files = files.get_or_insert_with(|| {
-                            store::project_files(&ctx.store.root).unwrap_or_default()
-                        });
-                        let exists = store::glob_matches_any(path, files)?;
+                        let exists = store::path_exists(root, path)?;
                         match event {
                             PathEvent::Deleted if !exists => {
                                 Some(format!("`{path}` no longer exists"))
@@ -602,9 +609,9 @@ fn user_prompt_submit(ctx: &mut Ctx) -> Result<Answer> {
 /// D1: does the prompt hold a rule cue? Whole words, case-insensitive, with
 /// simple stemming (s, es, ed, ing, and a doubled final consonant).
 pub fn has_rule_cue(prompt: &str) -> bool {
-    const CUES: [&str; 10] = [
+    const CUES: [&str; 12] = [
         "always", "never", "until", "because", "instead", "stop", "again", "remember", "rule",
-        "don't",
+        "don't", "broke", "keep",
     ];
     let text = prompt.to_lowercase().replace(['\u{2019}', '\u{2018}'], "'");
     let words: Vec<String> = text
@@ -807,10 +814,11 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
                         broke = true;
                     } else if matcher::bash_uncertain(v, inv) {
                         let msg = format!(
-                            "gate could not resolve every argument of `{}` (a substitution or unset variable), and rule {} \
-                             checks this command. Write the arguments out literally.",
-                            inv.binary,
-                            rule_ref(rule)
+                            "rule {} (hint: {}): gate could not tell what an argument of `{}` will be (a substitution \
+                             or unset variable); write it literally.",
+                            rule_ref(rule),
+                            v.hint,
+                            inv.binary
                         );
                         uncertain(&config, &mut ans, msg);
                         broke = true;
@@ -977,12 +985,15 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
     Ok(ans)
 }
 
+/// A call gate cannot fully check: denied (fail_mode = closed) or let
+/// through (open), loud to the agent and to the operator either way.
 fn uncertain(config: &Config, ans: &mut Answer, msg: String) {
     match config.fail_mode {
-        FailMode::Closed => ans.decide(Decision::Deny, msg),
-        FailMode::Open => ans
-            .context
-            .push(format!("{msg} (let through: fail_mode = \"open\")")),
+        FailMode::Closed => ans.decide(Decision::Deny, format!("{msg} (denied: fail_mode = closed)")),
+        FailMode::Open => {
+            ans.context.push(format!("{msg} (let through: fail_mode = open)"));
+            ans.notices.push(format!("gate (fail open): {msg}; allowed because fail_mode = open"));
+        }
     }
 }
 

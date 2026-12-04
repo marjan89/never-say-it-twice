@@ -17,7 +17,6 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 pub const STORE_DIR: &str = ".claude/gate";
@@ -593,6 +592,20 @@ impl Store {
     /// (644 when new). The caller has redacted what gate adds; the rest of the
     /// file is the operator's own text and is not changed.
     pub fn write_project_file(&self, path: &Path, text: &str) -> Result<()> {
+        // CLAUDE.md -> AGENTS.md is common: write the target, if it is ours.
+        let is_link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
+        if is_link {
+            let target = fs::canonicalize(path)
+                .with_context(|| format!("{} is a symlink gate cannot follow", path.display()))?;
+            if !target.starts_with(&self.root) || target.starts_with(&self.dir) {
+                bail!(
+                    "{} is a symlink to {}, outside the project; gate does not write there",
+                    path.display(),
+                    target.display()
+                );
+            }
+            return self.write_file(&target, text, None);
+        }
         self.write_file(path, text, None)
     }
 
@@ -715,7 +728,7 @@ fn refuse_symlink(path: &Path) -> Result<()> {
         && meta.file_type().is_symlink()
     {
         bail!(
-            "{} is a symlink; gate does not write through symlinks in its store",
+            "{} is a symlink; gate does not write through it",
             path.display()
         );
     }
@@ -740,72 +753,72 @@ fn set_modes(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Files and directories of the project, relative to the root, for anchors
-/// and end conditions. Tracked + untracked-not-ignored files that exist on
-/// disk, plus every directory that holds one.
-pub fn project_files(root: &Path) -> Result<Vec<String>> {
-    let out = Command::new("git")
-        .args([
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-        ])
-        .current_dir(root)
-        .output()
-        .context("running git ls-files")?;
-    let mut files: Vec<String> = if out.status.success() {
-        out.stdout
-            .split(|b| *b == 0)
-            .filter(|s| !s.is_empty())
-            .map(|s| String::from_utf8_lossy(s).into_owned())
-            .filter(|f| root.join(f).exists())
-            .collect()
-    } else {
-        let mut found = vec![];
-        walk(root, root, &mut found, 0)?;
-        found
-    };
-    let mut dirs = std::collections::BTreeSet::new();
-    for f in &files {
-        let mut p = Path::new(f).parent();
-        while let Some(d) = p.filter(|d| !d.as_os_str().is_empty()) {
-            dirs.insert(d.to_string_lossy().into_owned());
-            p = d.parent();
-        }
-    }
-    files.extend(dirs);
-    Ok(files)
-}
 
-fn walk(root: &Path, dir: &Path, out: &mut Vec<String>, depth: usize) -> Result<()> {
-    if depth > 32 {
-        return Ok(());
-    }
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if matches!(name.to_str(), Some(".git" | "node_modules" | "target")) {
-            continue;
-        }
-        let path = entry.path();
-        let kind = entry.file_type()?;
-        if kind.is_dir() {
-            walk(root, &path, out, depth + 1)?;
-        } else if let Ok(rel) = path.strip_prefix(root) {
-            out.push(rel.to_string_lossy().into_owned());
-        }
-    }
-    Ok(())
-}
+/// Most entries `path_exists` looks at under one glob's literal prefix
+/// before it gives up loudly.
+const WALK_LIMIT: usize = 200_000;
 
-/// Does a project-relative glob match any of `files`?
-pub fn glob_matches_any(glob: &str, files: &[String]) -> Result<bool> {
+/// Does anything in the project match a project-relative glob (or plain
+/// path)? Decided from the filesystem, so a gitignored `.env` or `build/`
+/// counts as present. A glob is matched against every file and directory
+/// under its literal prefix (`src/legacy/**` walks src/legacy only); `.git`
+/// is skipped and symlinks are not followed. Fails loud rather than guess.
+pub fn path_exists(root: &Path, glob: &str) -> Result<bool> {
+    if !glob.contains(['*', '?', '[', '{']) {
+        return Ok(fs::symlink_metadata(root.join(glob)).is_ok());
+    }
+    let prefix: PathBuf = glob
+        .split('/')
+        .take_while(|part| !part.contains(['*', '?', '[', '{']))
+        .collect();
+    let base = root.join(&prefix);
+    if !base.is_dir() {
+        return Ok(false);
+    }
     let matcher = globset::GlobBuilder::new(glob)
         .literal_separator(true)
         .build()
         .with_context(|| format!("glob {glob:?}"))?
         .compile_matcher();
-    Ok(files.iter().any(|f| matcher.is_match(f)))
+    let mut stack = vec![base];
+    let mut seen = 0usize;
+    while let Some(dir) = stack.pop() {
+        let entries = fs::read_dir(&dir).with_context(|| format!("reading {} for {glob:?}", dir.display()))?;
+        for entry in entries {
+            let entry = entry?;
+            seen += 1;
+            if seen > WALK_LIMIT {
+                bail!("more than {WALK_LIMIT} entries under {} to check {glob:?}; use a narrower glob", prefix.display());
+            }
+            let path = entry.path();
+            let rel = path.strip_prefix(root).unwrap_or(&path);
+            if matcher.is_match(rel) {
+                return Ok(true);
+            }
+            let kind = entry.file_type()?;
+            if kind.is_dir() && entry.file_name() != ".git" {
+                stack.push(path);
+            }
+        }
+    }
+    Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ignored_files_exist_and_globs_walk_their_prefix() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join(".gitignore"), ".env\n").unwrap();
+        fs::write(d.path().join(".env"), "A=b\n").unwrap();
+        fs::create_dir_all(d.path().join("src/ui")).unwrap();
+        fs::write(d.path().join("src/ui/a.rs"), "").unwrap();
+        assert!(path_exists(d.path(), ".env").unwrap());
+        assert!(path_exists(d.path(), "src/ui/**").unwrap());
+        assert!(path_exists(d.path(), "src/*/a.rs").unwrap());
+        assert!(!path_exists(d.path(), "src/legacy/**").unwrap());
+        assert!(!path_exists(d.path(), "*.yml").unwrap());
+    }
 }
