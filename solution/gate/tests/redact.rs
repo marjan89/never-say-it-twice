@@ -442,6 +442,6 @@ fn stopwords_under_keyword_keys_count_only_as_the_whole_value() {
 fn stopwords_inside_long_random_values_under_plain_names_stay_plain() {
     // Step 3 keeps gitleaks' substring stopwords: "nested" is one.
     let seed = format!("{}{}", "Zq7rT9kP2x", "nested");
-    let (_d, r) = dotenv_redactor(&[(".env", &format!("SEED={seed}\n"))]);
+    let (_d, r) = dotenv_redactor(&[(".env", &format!("BUILD_TAG={seed}\n"))]);
     assert_untouched(&r, &format!("seed {seed} used"));
 }
