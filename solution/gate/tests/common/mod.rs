@@ -23,8 +23,9 @@ pub const R2: &str = "0193a2f4-0000-7000-8000-000000000002";
 pub const R3: &str = "0193a2f4-0000-7000-8000-000000000003";
 
 /// gate's agent commands: the only calls gate may answer with `allow`
-/// (triage 17), and only when run through the plugin's launcher.
-pub const AGENT_COMMANDS: [&str; 3] = ["persist", "violation", "doctor"];
+/// (triage 17), and only when run through the plugin's launcher. `end` is the
+/// agent's for recall and general rules (D3); gate asks for gated ones.
+pub const AGENT_COMMANDS: [&str; 4] = ["persist", "violation", "doctor", "end"];
 
 pub struct Project {
     dir: TempDir,
@@ -249,11 +250,22 @@ impl Project {
 
     /// Run `gate hook <event>` with a fixture payload, `patch` merged on top.
     pub fn hook(&self, event: &str, fixture: &str, patch: Value) -> Out {
+        self.hook_env(event, fixture, patch, &[])
+    }
+
+    /// The fixture payload for this project, `patch` merged on top.
+    pub fn payload(&self, fixture: &str, patch: Value) -> Value {
         let raw =
             fs::read_to_string(fixtures().join("hooks").join(format!("{fixture}.json"))).unwrap();
         let mut payload: Value = serde_json::from_str(&self.fill(&raw)).unwrap();
         merge(&mut payload, patch);
-        let mut out = self.run(&["hook", event], &payload.to_string(), &[]);
+        payload
+    }
+
+    /// As `hook`, with extra environment for gate.
+    pub fn hook_env(&self, event: &str, fixture: &str, patch: Value, env: &[(&str, &str)]) -> Out {
+        let payload = self.payload(fixture, patch);
+        let mut out = self.run(&["hook", event], &payload.to_string(), env);
         out.event = payload["hook_event_name"].as_str().map(String::from);
         if payload["tool_name"] == "Bash" {
             out.allow_ok =
