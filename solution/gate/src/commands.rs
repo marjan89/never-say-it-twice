@@ -536,7 +536,7 @@ pub fn doctor() -> Result<Outcome> {
             format!("repo identity: {} root commit(s), for the shadow copy", roots.len()),
         ),
         None => out.out(
-            "WARN could not tell which repo this is (`git rev-list --max-parents=0 --all` failed or timed out); \
+            "WARN could not tell which repo this is (`git rev-list --max-parents=0 --all --reflog` failed or timed out); \
              the shadow copy is trusted as this project's",
         ),
     }

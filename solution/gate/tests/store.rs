@@ -446,6 +446,37 @@ fn an_orphan_branch_in_the_same_repo_keeps_the_shadow() {
     assert_eq!(p.bash("git push --force origin main").decision(), "deny", "still hard");
 }
 
+/// reviewer-live: a repo with no commits saved "none", and "none" now is
+/// the same repo, not another project (a fresh `git init` demo project).
+#[test]
+fn a_repo_without_commits_still_gets_its_rules_back() {
+    let p = Project::new();
+    std::fs::remove_dir_all(p.path(".git")).unwrap();
+    p.git(&["init", "-q", "-b", "main"]);
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "restored: {}", out.stdout);
+    assert!(!out.stdout.contains("another project"), "{}", out.stdout);
+}
+
+/// reviewer-live: an orphan branch whose old branch was then deleted keeps
+/// the old root in the reflog; it is still the same repo.
+#[test]
+fn an_orphan_branch_after_the_old_branch_is_deleted_keeps_the_shadow() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.git(&["checkout", "-q", "--orphan", "squashed"]);
+    p.git(&["commit", "-qm", "squash"]);
+    p.git(&["branch", "-D", "main"]);
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "restored: {}", out.stdout);
+    assert!(!out.stdout.contains("another project"), "{}", out.stdout);
+}
+
 /// A git that cannot answer (here: not on PATH) must not drop the shadow:
 /// it is trusted, and SessionStart says so.
 #[test]
@@ -484,7 +515,7 @@ fn pre_tool_use_with_the_store_in_place_does_not_ask_git_for_roots() {
     assert!(!calls.contains("rev-list"), "git calls: {calls}");
     let out = p.hook_env("session-start", "session_start", json!({}), &[("PATH", &path)]);
     assert_eq!(out.code, 0, "{}", out.stderr);
-    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("rev-list --max-parents=0 --all"), "SessionStart asks");
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("rev-list --max-parents=0 --all --reflog"), "SessionStart asks");
 }
 
 /// The same repo with its store deleted (git clean -fdx) still gets it back.

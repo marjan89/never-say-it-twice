@@ -281,6 +281,10 @@ impl Store {
                 // git could not tell (no git, a timeout): keep trusting the copy.
                 let current = self.repo_identity()?;
                 if saved.is_empty() {
+                    // No commits then and none now: the same repo.
+                    if current.is_empty() {
+                        return None;
+                    }
                     // Written before the first commit, or by an older gate.
                     return (!has_toml(&self.rules_dir())).then(|| "unknown".into());
                 }
@@ -292,7 +296,7 @@ impl Store {
             .clone()
     }
 
-    /// The root commits of every ref (`git rev-list --max-parents=0 --all`),
+    /// The root commits of every ref (`git rev-list --max-parents=0 --all --reflog`),
     /// sorted: two sets that share a root are the same repo, so an orphan
     /// branch or a rewritten root keeps the old roots and stays the same
     /// repo, while an unrelated repo shares none. Empty before the first
@@ -333,7 +337,7 @@ impl Store {
     }
 
     fn read_repo_identity(&self) -> Option<Vec<String>> {
-        let args = ["rev-list", "--max-parents=0", "--all"];
+        let args = ["rev-list", "--max-parents=0", "--all", "--reflog"];
         let out = crate::gitexec::run(&self.root, &args, crate::hooks::GIT_TIMEOUT).ok()?;
         if !out.status.success() {
             return None;
