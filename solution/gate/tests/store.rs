@@ -98,7 +98,7 @@ fn redacted_rule_still_parses_with_the_exact_marker() {
 #[test]
 fn secret_with_quote_and_backslash_is_redacted_field_by_field() {
     let p = Project::new();
-    let secret = format!("{}\"{}\\{}", "pa", "ss", "word42");
+    let secret = format!("{}\"{}\\{}", "pa", "ss", "wqrd42");
     p.write(".env", &format!("DB_PASSWORD={secret}\n"));
     p.start_turn("x");
     let escaped = secret.replace('\\', "\\\\").replace('"', "\\\"");
@@ -106,14 +106,14 @@ fn secret_with_quote_and_backslash_is_redacted_field_by_field() {
     assert_eq!(out.code, 0, "{}", out.stderr);
     let file = p.rule_file(&saved_ids(&p)[0]);
     Rule::from_toml(&file).expect("still valid TOML");
-    assert!(!file.contains(&escaped) && !file.contains("word42"), "{file}");
+    assert!(!file.contains(&escaped) && !file.contains("wqrd42"), "{file}");
     let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({"error": format!("login {secret} failed")}));
     assert_eq!(f.code, 0, "{}", f.stderr);
     let lines = p.read(".claude/gate/state/failures.jsonl");
     for line in lines.lines() {
         serde_json::from_str::<serde_json::Value>(line).expect("each failure line is JSON");
     }
-    assert!(!lines.contains("word42"), "{lines}");
+    assert!(!lines.contains("wqrd42"), "{lines}");
 }
 
 /// Coordinator (reviewer-shell): fingerprints never hash secrets.
