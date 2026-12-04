@@ -515,9 +515,9 @@ pub fn doctor() -> Result<Outcome> {
             loose.is_empty(),
             format!("modes 700/600 under .claude/gate{}", list(&loose, &store)),
         );
-        if let Ok(redactor) = Redactor::new(&root) {
+        if Redactor::new(&root).is_ok() {
             let mut found = vec![];
-            secrets(&store, &store.dir, &redactor, &rules, &mut found)?;
+            secrets(&store, &store.dir, &rules, &mut found)?;
             for f in &found {
                 check(&mut out, false, f.clone());
             }
@@ -561,20 +561,21 @@ fn modes(path: &Path, loose: &mut Vec<String>) -> Result<()> {
 fn secrets(
     store: &Store,
     dir: &Path,
-    redactor: &Redactor,
     rules: &store::Rules,
     found: &mut Vec<String>,
 ) -> Result<()> {
     for e in std::fs::read_dir(dir)? {
         let path = e?.path();
         if path.is_dir() {
-            secrets(store, &path, redactor, rules, found)?;
+            secrets(store, &path, rules, found)?;
             continue;
         }
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-        let hits = redactor.redact(&text).hits;
+        // Field by field, as gate's writes redact: a short .env value equal
+        // to a key or a status word is not a secret in the store.
+        let hits = store.secret_hits(&path, &text)?;
         if hits.is_empty() {
             continue;
         }

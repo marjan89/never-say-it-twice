@@ -447,7 +447,7 @@ impl Store {
     pub fn redacted_rule(&self, rule: &Rule) -> Result<(String, Vec<String>)> {
         rule.validate()
             .map_err(|e| anyhow!("rule {}: {e}", rule.id))?;
-        let mut value = toml::Value::try_from(rule).context("serializing the rule")?;
+        let mut value = to_toml_value(rule).context("serializing the rule")?;
         let hits = self.redact_value(&mut value)?;
         let text = toml::to_string(&value).context("serializing the rule")?;
         let checked = Rule::from_toml(&text).map_err(|e| {
@@ -480,12 +480,45 @@ impl Store {
         Ok(hits)
     }
 
-    /// Replace secrets in every string and table key of `value`, field by
-    /// field: redacting serialized text could break its escaping.
+    /// Replace secrets in the free-text strings of `value`, field by field:
+    /// redacting serialized text could break its escaping. Table keys and
+    /// the fields gate owns (GATE_OWNED) are never redacted: every .env
+    /// value is redacted at any length, so a value like `active` or `why`
+    /// would otherwise rewrite a status or a key and the store would stop
+    /// loading.
     pub fn redact_value(&self, value: &mut toml::Value) -> Result<Vec<String>> {
         let redactor = self.redactor()?;
         let mut hits = vec![];
-        redact_toml(redactor, value, &mut hits);
+        redact_toml(redactor, value, None, &mut hits);
+        hits.sort();
+        hits.dedup();
+        Ok(hits)
+    }
+
+    /// The redaction rules that hit a store file's text, field by field as a
+    /// write would redact it: a .toml file per value, a .jsonl file per
+    /// line. Text that does not parse is checked whole.
+    pub fn secret_hits(&self, path: &Path, text: &str) -> Result<Vec<String>> {
+        let redactor = self.redactor()?;
+        let mut hits = vec![];
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        match ext {
+            "toml" => match toml::from_str::<toml::Table>(text) {
+                Ok(table) => {
+                    redact_toml(redactor, &mut toml::Value::Table(table), None, &mut hits)
+                }
+                Err(_) => hits = redactor.redact(text).hits,
+            },
+            "jsonl" => {
+                for line in text.lines() {
+                    match serde_json::from_str::<serde_json::Value>(line) {
+                        Ok(mut v) => hits.extend(json_hits(redactor, &mut v)),
+                        Err(_) => hits.extend(redactor.redact(line).hits),
+                    }
+                }
+            }
+            _ => hits = redactor.redact(text).hits,
+        }
         hits.sort();
         hits.dedup();
         Ok(hits)
@@ -573,7 +606,7 @@ impl Store {
 
     /// Write a value as TOML (600), each field redacted before serializing.
     pub fn write_toml<T: Serialize>(&self, path: &Path, value: &T) -> Result<Vec<String>> {
-        let mut value = toml::Value::try_from(value).context("serializing state")?;
+        let mut value = to_toml_value(value).context("serializing state")?;
         let hits = self.redact_value(&mut value)?;
         let text = toml::to_string(&value).context("serializing state")?;
         self.write_file(path, &text, Some(0o600))?;
@@ -706,36 +739,95 @@ impl Store {
     }
 }
 
-fn redact_toml(redactor: &Redactor, value: &mut toml::Value, hits: &mut Vec<String>) {
+/// Fields whose values gate writes itself or checks against a fixed set
+/// (ids, status words, levels, dates, session ids, tool names, enum values,
+/// paths gate reads back): never redacted. Every other string is free text
+/// and is redacted, so a new free-text field is safe by default. `who` and
+/// `supersedes` can come from the agent unchecked, so they are free text.
+const GATE_OWNED: [&str; 20] = [
+    "schema",
+    "id",
+    "status",
+    "status_at",
+    "level",
+    "at",
+    "when",
+    "last",
+    "violations",
+    "session",
+    "message",
+    "source",
+    "tool",
+    "tools",
+    "event",
+    "on",
+    "transcript_path",
+    "prompt_id",
+    "fingerprint",
+    "change",
+];
+
+fn gate_owned(key: Option<&str>) -> bool {
+    key.is_some_and(|k| GATE_OWNED.contains(&k))
+}
+
+/// `key`: the table key the value sits under (an array passes its own down).
+fn redact_toml(
+    redactor: &Redactor,
+    value: &mut toml::Value,
+    key: Option<&str>,
+    hits: &mut Vec<String>,
+) {
     match value {
-        toml::Value::String(s) => {
+        toml::Value::String(s) if !gate_owned(key) => {
             let r = redactor.redact(s);
             hits.extend(r.hits);
             *s = r.text;
         }
         toml::Value::Array(items) => items
             .iter_mut()
-            .for_each(|v| redact_toml(redactor, v, hits)),
+            .for_each(|v| redact_toml(redactor, v, key, hits)),
         toml::Value::Table(table) => {
-            let old = std::mem::take(table);
-            for (key, mut v) in old {
-                let key = redactor.redact(&key);
-                hits.extend(key.hits);
-                redact_toml(redactor, &mut v, hits);
-                table.insert(key.text, v);
+            for (k, v) in table.iter_mut() {
+                redact_toml(redactor, v, Some(k), hits);
             }
         }
         _ => {}
     }
 }
 
+/// A value as a TOML table. `toml::Value::try_from` keeps serde's private
+/// wrapper for dates (a `$__toml_private_datetime` table), so the value goes
+/// through TOML text, where a date is a plain datetime again.
+fn to_toml_value<T: Serialize>(value: &T) -> Result<toml::Value> {
+    let text = toml::to_string(value)?;
+    Ok(toml::Value::Table(toml::from_str::<toml::Table>(&text)?))
+}
+
 fn redact_json(redactor: &Redactor, value: &mut serde_json::Value) {
-    match value {
-        serde_json::Value::String(s) => *s = redactor.redact(s).text,
-        serde_json::Value::Array(items) => items.iter_mut().for_each(|v| redact_json(redactor, v)),
-        serde_json::Value::Object(map) => map.values_mut().for_each(|v| redact_json(redactor, v)),
-        _ => {}
+    json_hits(redactor, value);
+}
+
+/// As redact_toml: object keys and gate-owned fields stay as they are.
+/// Returns the redaction rules that hit.
+fn json_hits(redactor: &Redactor, value: &mut serde_json::Value) -> Vec<String> {
+    fn walk(r: &Redactor, value: &mut serde_json::Value, key: Option<&str>, hits: &mut Vec<String>) {
+        match value {
+            serde_json::Value::String(s) if !gate_owned(key) => {
+                let out = r.redact(s);
+                hits.extend(out.hits);
+                *s = out.text;
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(|v| walk(r, v, key, hits)),
+            serde_json::Value::Object(map) => map
+                .iter_mut()
+                .for_each(|(k, v)| walk(r, v, Some(k), hits)),
+            _ => {}
+        }
     }
+    let mut hits = vec![];
+    walk(redactor, value, None, &mut hits);
+    hits
 }
 
 fn refuse_symlink(path: &Path) -> Result<()> {
