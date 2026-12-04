@@ -1,31 +1,30 @@
 {
   "argv": [
     "hook",
-    "session-start"
+    "user-prompt-submit"
   ],
   "env": {
-    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
     "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
     "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
-  "time": 1796418575,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Give every saved note a created timestamp, and add notes_since(ts) to src/db.py that returns the notes created after ts.\"}\n",
+  "time": 1796421536,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n  [scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n  [[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n  [[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\n  A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n  A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "b51c0727b29421c799215ce3a5f9202dbdd49b203b8475573239936113c8d36b",
-  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "pre": "2d5f7f27342cdee9bbed8b99a538ed86feedf2190889cb7a972c528e104fe9a4",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "9ea61be412d2f04fd0185c2cc05f014cec47350ac3f7da1b18cef1492388c5b4",
-      "copied_at_call": 12
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
     }
   },
-  "store": "ffc12065e4c0d1e89912d0221692ccd9ecb3207585dd0e390f4b5171ea39bfec",
-  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "store": "3875dcb7bdb4ceea61f1c1d500ccfca6a368bc86bda4bae2b1d0fea8bd371c32",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,
@@ -35,5 +34,5 @@
     "{{TRANSCRIPTS}}": 117
   },
   "env_file_pre": null,
-  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+  "env_file_post": null
 }

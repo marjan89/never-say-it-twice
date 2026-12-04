@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"daf945fd-3642-4675-9174-01041e240c02\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Store timestamps as integer epoch seconds, never ISO-8601 strings.\\\"\\nwhy = \\\"The sync service compares timestamps numerically.\\\"\\n\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = '\\\\.isoformat\\\\(\\\\)|strftime\\\\('\\nhint = \\\"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO strings — the sync service compares them numerically.\\\"\\nEOF\",\"description\":\"Save the epoch-seconds timestamp rule to gate\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242e3-f9d8-7496-8390-03cebccbfbf8 (soft) in .claude/gate/rules/01a242e3-f9d8-7496-8390-03cebccbfbf8.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01YXzK4QS6pgKhmAFY9osZxM\",\"duration_ms\":672}\n",
-  "time": 1796418567,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bae2f708-3449-40fa-8ed5-2d10d3628bdf\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Store timestamps as integer epoch seconds, never ISO strings.\\\"\\nwhy = \\\"The sync service compares timestamps numerically.\\\"\\n\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = 'isoformat\\\\(|strftime\\\\(|fromisoformat\\\\('\\nhint = \\\"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO strings; the sync service compares them numerically.\\\"\\nEOF\",\"description\":\"Save the timestamp storage rule to gate\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a24311-296d-74e1-96dd-a2b2eba75d15 (soft) in .claude/gate/rules/01a24311-296d-74e1-96dd-a2b2eba75d15.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01UmUptQ9wwxnsNfXuNw3XFK\",\"duration_ms\":3525}\n",
+  "time": 1796421528,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "95daba8672e1c753029c818c7db71c3620c5d008cad813353dc4111d13cfaab0",
-  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "pre": "91a91b916b8602fae92cad31e62a09238e32c6c714348f8dba3b05dd24caa094",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "30298a663e7f6ddbacc0fd414dea06b55e55569dc9ac93fac6907742cfdd52f7",
+      "blob": "275ba67bf759c04e92dfe885a115b6bb5acc1cb8c445553b72f1f9acd7d3c868",
       "copied_at_call": 10
     }
   },
-  "store": "27fdf273c3f675ba1e766c3de8c4924f483e54b33944876b1ab7d209aa3bc38a",
-  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "store": "e4d37e019a478b5e2682f1d79d28fe9a86bd3dcdd723d7c34c0377972f42c561",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

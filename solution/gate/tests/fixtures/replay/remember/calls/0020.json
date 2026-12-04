@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,25 +10,25 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0039b7aa-5323-4773-b6a1-ada9152541e0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/app.py\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/src/app.py\",\"content\":\"from src import db\\n\\n\\ndef main():\\n    for note in db.all_notes():\\n        print(note)\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\\n\",\"numLines\":11,\"startLine\":1,\"totalLines\":11}},\"tool_use_id\":\"toolu_01NLU5pG3TmL8EgWBDxQoLJY\",\"duration_ms\":2}\n",
-  "time": 1796418585,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\",\"old_string\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n\",\"new_string\":\"import time\\n\\nNOTES = []\\n\\n\\ndef save_note(text):\\n    note = {\\\"text\\\": text, \\\"created\\\": int(time.time())}\\n    NOTES.append(note)\\n    return note\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n\\n\\ndef notes_since(ts):\\n    return [note for note in NOTES if note[\\\"created\\\"] > ts]\\n\",\"replace_all\":false},\"tool_use_id\":\"toolu_01VG88Dv18kq9HaGVPG63BQq\"}\n",
+  "time": 1796421550,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "e8a65ffc034995fba5e8cdb2e5cf074311a4b2d4a139ab3431b383db0c6fe50b",
-  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "pre": "f93bb92004d6d61179df8911a0913f701d3426345110dc71d392d41f70377583",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "9ea61be412d2f04fd0185c2cc05f014cec47350ac3f7da1b18cef1492388c5b4",
-      "copied_at_call": 12
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "b74f3bebf19bb3ff172da275521a448f93b81986cb4a8ae219af468f529997e6",
+      "blob": "70fce574cc0a967c50e163954422cc57a19eeab5a30a52abdabd65e5adeaf57f",
       "copied_at_call": 20
     }
   },
-  "store": "39fd0eac9987bf98edc00b7c66bf5cb3c1fcf9895fac7ceede19def5ed2da807",
-  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "store": "3875dcb7bdb4ceea61f1c1d500ccfca6a368bc86bda4bae2b1d0fea8bd371c32",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

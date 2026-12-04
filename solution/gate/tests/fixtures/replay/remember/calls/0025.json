@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "pre-tool-use"
+    "post-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,25 +10,25 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0039b7aa-5323-4773-b6a1-ada9152541e0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Tell gate there's no new rule to save\"},\"tool_use_id\":\"toolu_01EUUExwqku1Uo6ToZ2KvEyM\"}\n",
-  "time": 1796418596,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Record that no new rules were set this turn\"},\"tool_response\":{\"stdout\":\"gate: noted, nothing to save this turn.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01D5gr4bnS5YPijyLyrvirSm\",\"duration_ms\":506}\n",
+  "time": 1796421556,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "d4e7d9664c2711e5c6f4b52e8ff397cb6d787b53935d0e6d61037600cffd02ac",
-  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "pre": "57ffc44ba93bf15796463e50f554da798841e1f3886c76f2dd4c52002f949645",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "9ea61be412d2f04fd0185c2cc05f014cec47350ac3f7da1b18cef1492388c5b4",
-      "copied_at_call": 12
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "4cff30e266d6578c0f6f686c05f53e1a7c0df85185dc4e8c901557e6f56bf5cd",
+      "blob": "c2937b7df706285d219dbbce418ffca4905b4186d17519f293eec30b8aa8682a",
       "copied_at_call": 25
     }
   },
-  "store": "39fd0eac9987bf98edc00b7c66bf5cb3c1fcf9895fac7ceede19def5ed2da807",
-  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "store": "6fea7372d138d24e9c86be27145b8d5a126964909f0bbe6c2fc47bfbf7b5d1a4",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

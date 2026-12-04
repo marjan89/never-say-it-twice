@@ -1,3 +1,0 @@
-## Managed rules section start. Managed by `gate`, do not edit by hand >>
-- [bccbfbf8] (enforced) Store timestamps as integer epoch seconds, never ISO-8601 strings. — The sync service compares timestamps numerically. (Ada Operator, 2026-12-04)
-<< Managed rules section end

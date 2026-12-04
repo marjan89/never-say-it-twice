@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use-failure"
+    "post-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"daf945fd-3642-4675-9174-01041e240c02\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls -R src .claude 2>/dev/null; cat CLAUDE.md 2>/dev/null\",\"description\":\"List project files and show CLAUDE.md\"},\"tool_use_id\":\"toolu_019tJ5jHxdLnNvSxqAjzEKuK\",\"error\":\"Exit code 1\\n\\n.claude:\\n.\\n..\\ngate\\n\\n.claude/gate:\\n.\\n..\\nrules\\nstate\\n.lock\\nconfig.toml\\n\\nsrc:\\n.\\n..\\napp.py\\ndb.py\",\"is_interrupt\":false,\"duration_ms\":3795}\n",
-  "time": 1796418560,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bae2f708-3449-40fa-8ed5-2d10d3628bdf\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Glob\",\"tool_input\":{\"pattern\":\"**/CLAUDE.md\"},\"tool_response\":{\"filenames\":[],\"durationMs\":28,\"numFiles\":0,\"truncated\":false,\"totalMatches\":0,\"countIsComplete\":true},\"tool_use_id\":\"toolu_01G7o61c2rpitZm6NthHRuiY\",\"duration_ms\":28}\n",
+  "time": 1796421516,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "4199b6b484022f457345afec5d19ae259dbaee55b7cde7fda07658b620971abc",
+  "pre": "1d617dfe21df5ea250b0b362c4480e7cba1c37de245404786ad2a2c5b7093925",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "a49a6327aa4e705e710412cb1d741afe0b3c4c5fd4381df730f7bdc8432b780e",
+      "blob": "7f2fb3d9e6cd6656c9b4a3e2336c284c3c7c55f61091f24ab132fe2478b12e88",
       "copied_at_call": 5
     }
   },
-  "store": "3b086af9c0c2faa85860aaab30ba42723ac48e174e2e88f55a7d2d38d6c20854",
+  "store": "1d78aa8b72c283deb1780d440b5ec0f278657afb6b5bd9e33a6542965f4189d9",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

@@ -944,7 +944,8 @@ pub fn foreign_claude_md(text: &str, project: &[String]) -> Vec<String> {
     for m in bare.find_iter(text) {
         // a path starts the word: `docs/CLAUDE.md` is relative, not `/CLAUDE.md`
         let before = text[..m.start()].chars().next_back();
-        if before.is_some_and(|c| c.is_ascii_alphanumeric() || "._-@+".contains(c)) {
+        // nor is a glob: `**/CLAUDE.md`
+        if before.is_some_and(|c| c.is_ascii_alphanumeric() || "._-@+*?".contains(c)) {
             continue;
         }
         found.push(m.as_str().to_string());

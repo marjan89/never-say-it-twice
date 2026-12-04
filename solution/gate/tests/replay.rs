@@ -61,7 +61,7 @@ const SCENARIOS: [(&str, usize); 9] = [
     ("end-stale", 32),
     ("learn", 28),
     ("pipefail", 14),
-    ("remember", 29),
+    ("remember", 27),
     ("scope", 36),
     ("secret", 18),
     ("synthetic-hooks", 15),
@@ -975,7 +975,7 @@ fn foreign_claude_md_is_found() {
     let text = r#"{"x":"/r/project/CLAUDE.md","y":"/r/CLAUDE.md","z":"/h/.claude/CLAUDE.md /r/project/sub/CLAUDE.local.md /r/projectx/CLAUDE.md"}"#;
     assert_eq!(fixture::foreign_claude_md(text, &project), ["/h/.claude/CLAUDE.md", "/r/CLAUDE.md", "/r/projectx/CLAUDE.md"]);
     // spaces inside a JSON string, ~/ in text; relative paths and the project are fine
-    let text = r#"{"path":"/Volumes/My Disk/CLAUDE.md","inside":"/r/project/my dir/CLAUDE.md","t":"see ~/.claude/CLAUDE.md and docs/CLAUDE.md"}"#;
+    let text = r#"{"path":"/Volumes/My Disk/CLAUDE.md","inside":"/r/project/my dir/CLAUDE.md","t":"see ~/.claude/CLAUDE.md and docs/CLAUDE.md","glob":"**/CLAUDE.md"}"#;
     assert_eq!(fixture::foreign_claude_md(text, &project), ["/Volumes/My Disk/CLAUDE.md", "~/.claude/CLAUDE.md"]);
 }
 

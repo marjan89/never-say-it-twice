@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "user-prompt-submit"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,25 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0039b7aa-5323-4773-b6a1-ada9152541e0\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Give every saved note a created timestamp, and add notes_since(ts) to src/db.py that returns the notes created after ts.\"}\n",
-  "time": 1796418577,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\"},\"tool_use_id\":\"toolu_019vqaV9ixfYmBm517cGNbN8\"}\n",
+  "time": 1796421538,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "261e8d38db908e68204200f2d7668e23b0bac83a98cdc9e2fdbe569df94f2ec8",
-  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "pre": "f93bb92004d6d61179df8911a0913f701d3426345110dc71d392d41f70377583",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "9ea61be412d2f04fd0185c2cc05f014cec47350ac3f7da1b18cef1492388c5b4",
-      "copied_at_call": 12
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "1aa2b2173439ed3e016bcdfbeb321632e086c2572a6851a1a9bd3b3b25287112",
+      "copied_at_call": 14
     }
   },
-  "store": "39fd0eac9987bf98edc00b7c66bf5cb3c1fcf9895fac7ceede19def5ed2da807",
-  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "store": "3875dcb7bdb4ceea61f1c1d500ccfca6a368bc86bda4bae2b1d0fea8bd371c32",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

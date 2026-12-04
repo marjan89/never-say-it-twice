@@ -1,33 +1,34 @@
 {
   "argv": [
-    "persist",
-    "--none",
-    "--session",
-    "00000000-0000-4000-8000-000000000002"
+    "hook",
+    "stop"
   ],
   "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "",
-  "time": 1796418596,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added the feature to `src/db.py`, but I couldn't run my quick check: the command needed approval and didn't run, so this is untested.\\n\\nThere was no function for saving a note, so I wrote one:\\n\\n- **`save_note(text)`** saves a note as `{\\\"text\\\": text, \\\"created\\\": int(time.time())}`. The timestamp is a whole number of seconds since 1970, as the project rule requires, because the sync service compares timestamps as numbers.\\n- **`notes_since(ts)`** returns the notes whose `created` is later than `ts`. A note made in the same second as `ts` is left out.\\n\\nNotes saved this way are now dictionaries, not plain strings. `src/app.py` prints each note as-is, so it will show the whole dictionary unless you change it to print `note[\\\"text\\\"]`.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796421560,
   "exit": 0,
-  "stdout": "gate: noted, nothing to save this turn.\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "d4e7d9664c2711e5c6f4b52e8ff397cb6d787b53935d0e6d61037600cffd02ac",
-  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "pre": "57ffc44ba93bf15796463e50f554da798841e1f3886c76f2dd4c52002f949645",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "9ea61be412d2f04fd0185c2cc05f014cec47350ac3f7da1b18cef1492388c5b4",
-      "copied_at_call": 12
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "4cff30e266d6578c0f6f686c05f53e1a7c0df85185dc4e8c901557e6f56bf5cd",
-      "copied_at_call": 25
+      "blob": "6544d1954804c86f512a8d9f40b0f74b8e802e1b4bf045dd25e34cade1f578fb",
+      "copied_at_call": 26
     }
   },
-  "store": "475e27eb02d9d4832381637c81f47183e279e77b1ed503bd76897c9c6441cd94",
-  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "store": "f8cfe4182ffa15360fe2878b086fa8eeba818a7f84db6329b89c99879e3970bb",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,
