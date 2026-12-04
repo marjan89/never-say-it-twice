@@ -361,7 +361,7 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
                     });
                     if gone {
                         let line = format!(
-                            "- {}: branch `{git_merged}` no longer exists; if it was merged, run `{} end {} --reason \"merged\"`",
+                            "- {}: branch `{git_merged}` does not exist here (deleted, or never checked out); if it was merged, run `{} end {} --reason \"merged\"`",
                             rule_ref(r),
                             ctx.launcher,
                             r.id
