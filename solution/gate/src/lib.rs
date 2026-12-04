@@ -3,6 +3,7 @@
 pub mod claude_md;
 pub mod commands;
 pub mod git;
+pub mod gitexec;
 pub mod guard;
 pub mod hooks;
 pub mod matcher;

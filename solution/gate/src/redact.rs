@@ -1030,6 +1030,9 @@ const SKIP_DIRS: &[&str] = &[
 const WALK_MAX_DEPTH: usize = 6;
 const WALK_MAX_ENTRIES: usize = 10_000;
 
+/// How long `git ls-files` may take before gate kills it and walks instead.
+const GIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 fn is_secret_file_name(name: &str) -> Option<&'static str> {
     if name.starts_with(".env") {
         Some("dotenv")
@@ -1065,16 +1068,9 @@ fn git_secret_files(root: &Path) -> anyhow::Result<Vec<std::path::PathBuf>> {
     // `--directory` lists a wholly ignored directory (target/, build/) as one
     // entry instead of descending into it, which keeps this fast.
     for listing in [&["-co", "--exclude-standard"][..], &["-oi", "--exclude-standard", "--directory"][..]] {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(["ls-files", "-z"])
-            .args(listing)
-            .arg("--")
-            .args(PATHSPECS)
-            .stdin(std::process::Stdio::null())
-            .output()?;
-        anyhow::ensure!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr).trim());
+        let args: Vec<&str> = ["ls-files", "-z"].iter().chain(listing).chain(["--"].iter()).chain(PATHSPECS).copied().collect();
+        // Hardened: the repo's own config (core.fsmonitor, hooks) runs nothing.
+        let out = crate::gitexec::check(crate::gitexec::run(root, &args, GIT_TIMEOUT)?, &args)?;
         for rel in out.stdout.split(|b| *b == 0).filter(|p| !p.is_empty()) {
             let rel = String::from_utf8_lossy(rel);
             let skipped = rel.split('/').any(|part| SKIP_DIRS.contains(&part));
@@ -1903,6 +1899,55 @@ mod tests {
         let out = r.redact(&format!("{a} {b}")).text;
         assert!(!out.contains(&a) && !out.contains(&b), "{out}");
         assert!(r.known.iter().all(|k| !k.form.ends_with("build")), "ignored build/ searched");
+    }
+
+    /// A repo's own config must not run code when gate lists secret files:
+    /// core.fsmonitor names a program git would otherwise execute.
+    #[test]
+    fn git_listing_does_not_run_the_repos_fsmonitor() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let ok = std::process::Command::new("git").arg("-C").arg(dir.path()).args(args).output().unwrap().status.success();
+            assert!(ok, "git {args:?}");
+        };
+        git(&["init", "-q"]);
+        let marker = dir.path().join("fsmonitor-ran");
+        let script = dir.path().join("monitor.sh");
+        std::fs::write(&script, format!("#!/bin/sh\ntouch '{}'\n", marker.display())).unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(&["config", "core.fsmonitor", script.to_str().unwrap()]);
+        std::fs::write(dir.path().join(".env"), format!("API_TOKEN={}\n", pw() + "fsm")).unwrap();
+        // Sanity: plain git does run it, so the test can fail.
+        std::process::Command::new("git").arg("-C").arg(dir.path()).args(["ls-files", "-o"]).output().unwrap();
+        let ran_for_plain_git = marker.exists();
+        let _ = std::fs::remove_file(&marker);
+        let r = Redactor::with_env(dir.path(), vec![]).unwrap();
+        assert!(!marker.exists(), "Redactor::new ran the repo's core.fsmonitor");
+        assert!(r.warnings().is_empty(), "{:?}", r.warnings());
+        assert!(r.known.iter().any(|k| k.form.ends_with("fsm")), ".env not found through git");
+        assert!(ran_for_plain_git, "test setup: plain git did not run the fsmonitor, so this test proves nothing");
+    }
+
+    #[test]
+    fn an_inherited_git_dir_does_not_hide_the_projects_env() {
+        let (project, other) = crate::gitexec::tests::project_and_other_repo();
+        std::fs::write(project.path().join(".env"), format!("API_TOKEN={}\n", pw() + "gitdir")).unwrap();
+        crate::gitexec::tests::rerun_with_env(
+            "redact::tests::child_finds_the_projects_env",
+            &[("GIT_DIR", &other.path().join(".git")), ("GIT_WORK_TREE", other.path()), ("GATE_TEST_PROJECT", project.path())],
+        );
+    }
+
+    #[test]
+    #[ignore = "run by an_inherited_git_dir_does_not_hide_the_projects_env with GIT_DIR set"]
+    fn child_finds_the_projects_env() {
+        assert!(std::env::var_os("GIT_DIR").is_some(), "run me through the parent test");
+        let project = std::env::var("GATE_TEST_PROJECT").unwrap();
+        let r = Redactor::with_env(Path::new(&project), vec![]).unwrap();
+        assert!(r.warnings().is_empty(), "{:?}", r.warnings());
+        let out = r.redact(&format!("value {}", pw() + "gitdir"));
+        assert!(!out.text.contains("gitdir"), "{:?}", out.text);
     }
 
     #[test]
