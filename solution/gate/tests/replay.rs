@@ -967,7 +967,7 @@ fn parent_memory_files_are_found_and_settings_pass() {
     fs::create_dir_all(root.join("a/.claude")).unwrap();
     fs::write(root.join("a/.claude/settings.local.json"), "{}").unwrap();
     assert_eq!(fixture::parent_claude_md(&project).unwrap(), Vec::<String>::new(), "settings alone are not memory");
-    let forms = ["a/b/claude.md", "a/Claude.Local.MD", "a/.claude/CLAUDE.md", "a/.claude/rules/style.md", "a/.Claude/Rules/X.MD"];
+    let forms = ["a/b/claude.md", "a/Claude.Local.MD", "a/.claude/CLAUDE.md", "a/.claude/rules/style.md", "a/.claude/rules/x/y/deep.md", "a/.Claude/Rules/X.MD"];
     for form in forms {
         let path = root.join(form);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

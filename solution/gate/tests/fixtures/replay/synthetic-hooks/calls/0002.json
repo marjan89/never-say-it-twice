@@ -12,11 +12,11 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
-  "time": 1796416992,
+  "time": 1796417730,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "ae1c28c9aac07e44e7c8839a557a2cfc274fddb1600e12f4bb3e6c64e161c7e2",
+  "pre": "d7bf3b19c92d6a44bc50ffe65a2bf44e1ec389070c4d58cc1e7d1db4faabb62a",
   "data_pre": null,
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
@@ -24,15 +24,15 @@
       "copied_at_call": 2
     }
   },
-  "store": "badef6bea3ece5352693f7bfff2de3ec47c133d345287d5a127caa97829b7e87",
+  "store": "3240b084935d028b792d20ccd5ee8037dbd524407d694a01976abb33d2d88b36",
   "data_post": null,
   "lengths": {
-    "{{DATA}}": 74,
-    "{{ENV_FILE}}": 88,
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 76,
+    "{{PLUGIN_ROOT}}": 84,
     "{{PROJECT}}": 85,
-    "{{TRANSCRIPTS}}": 81
+    "{{TRANSCRIPTS}}": 89
   },
   "env_file_pre": null,
   "env_file_post": null

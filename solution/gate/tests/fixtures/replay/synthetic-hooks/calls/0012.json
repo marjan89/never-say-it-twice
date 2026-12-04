@@ -12,27 +12,27 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
-  "time": 1796416997,
+  "time": 1796417738,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "2b7cae8ce4f1d23bbca939ff18c84c9e9f7b0f8d42ce95eabad9caedbcebcf5c",
-  "data_pre": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "pre": "d676db8843d9e43814a4a74c64ee26a1be54716f264af0d1a9cad89fbd585406",
+  "data_pre": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 12
     }
   },
-  "store": "429c68b756d1f8c69a8e672fcf6c6818edece583b2f4ad927d1609b01eb8d199",
-  "data_post": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "store": "68b99c6f742e1ed3c54153cc85f73f1cd1b40662e173b5b7528fa0ab2d5a2c1f",
+  "data_post": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
   "lengths": {
-    "{{DATA}}": 74,
-    "{{ENV_FILE}}": 88,
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 76,
+    "{{PLUGIN_ROOT}}": 84,
     "{{PROJECT}}": 85,
-    "{{TRANSCRIPTS}}": 81
+    "{{TRANSCRIPTS}}": 89
   },
   "env_file_pre": null,
   "env_file_post": null

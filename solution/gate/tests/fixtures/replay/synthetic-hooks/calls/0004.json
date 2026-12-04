@@ -12,27 +12,27 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PreToolUse\",\n  \"tool_name\": \"Bash\",\n  \"tool_input\": {\n    \"command\": \"git push --force origin main\",\n    \"description\": \"List a directory that should not exist\"\n  },\n  \"tool_use_id\": \"toolu_01Mo3jupR5k49i1nnnR79c3S\"\n}\n",
-  "time": 1796416993,
+  "time": 1796417731,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"gate: this call breaks project rules.\\n\\n[01a242cb-f803-73b1-9bd6-a6c965a5beda] Never force-push to main\\n  why: a force-push lost commits last week\\n  hint: Push to a branch and open a PR instead\\n  This rule is soft: follow the hint. If the operator asked for exactly this call, run it again unchanged; gate lets the identical retry through and counts it as a violation (after 2 the rule becomes hard).\"},\"systemMessage\":\"gate denied this call:\\ngate: this call breaks project rules.\\n\\n[01a242cb-f803-73b1-9bd6-a6c965a5beda] Never force-push to main\\n  why: a force-push lost commits last week\\n  hint: Push to a branch and open a PR instead\\n  This rule is soft: follow the hint. If the operator asked for exactly this call, run it again unchanged; gate lets the identical retry through and counts it as a violation (after 2 the rule becomes hard).\"}\n",
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"gate: this call breaks project rules.\\n\\n[01a242d7-3bb4-75ca-8143-cdb075f6547c] Never force-push to main\\n  why: a force-push lost commits last week\\n  hint: Push to a branch and open a PR instead\\n  This rule is soft: follow the hint. If the operator asked for exactly this call, run it again unchanged; gate lets the identical retry through and counts it as a violation (after 2 the rule becomes hard).\"},\"systemMessage\":\"gate denied this call:\\ngate: this call breaks project rules.\\n\\n[01a242d7-3bb4-75ca-8143-cdb075f6547c] Never force-push to main\\n  why: a force-push lost commits last week\\n  hint: Push to a branch and open a PR instead\\n  This rule is soft: follow the hint. If the operator asked for exactly this call, run it again unchanged; gate lets the identical retry through and counts it as a violation (after 2 the rule becomes hard).\"}\n",
   "stderr": "",
-  "pre": "e447e1c9bb728aa8df562f0d1a8fd731f3e0310d79e692195df6a380f4faa667",
-  "data_pre": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "pre": "8450e0623a76169cd01a9c7464e7d99deb8b797627959773b4f77228867e90f5",
+  "data_pre": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 4
     }
   },
-  "store": "564cbf5457b00ac4b44601ac460b3b5ccd3267522dfc7dface11e3930374a3ac",
-  "data_post": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "store": "801b631640f0cbf30976fdddc54bd09de25822935a1e3f463dd2fbff8beef0b6",
+  "data_post": "29aadfef0211149c3e34b56fcffee705241064bcd3b36f03a616d21fb91e582f",
   "lengths": {
-    "{{DATA}}": 74,
-    "{{ENV_FILE}}": 88,
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 76,
+    "{{PLUGIN_ROOT}}": 84,
     "{{PROJECT}}": 85,
-    "{{TRANSCRIPTS}}": 81
+    "{{TRANSCRIPTS}}": 89
   },
   "env_file_pre": null,
   "env_file_post": null

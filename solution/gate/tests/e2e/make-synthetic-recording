@@ -1,0 +1,75 @@
+#!/bin/sh
+# make-synthetic-recording <out dir> <gate binary>
+#
+# Makes the synthetic-hooks recording: no Claude Code session, but the hook
+# payloads of tests/fixtures/hooks fed through a recording copy of the plugin
+# (make-recording-plugin, the real launcher), in a small git project:
+# session start, prompt, a rule saved with persist, a soft deny, the counted
+# retry, a failed tool call, Stop asking about it, persist --none.
+# <out dir> is emptied first; it must not lie below a CLAUDE.md (as the e2e
+# setup, it writes turns.log with the ancestor check and a done line).
+# Then: tests/e2e/import-recording synthetic-hooks <out dir>/rec
+set -eu
+[ $# -eq 2 ] || { echo "usage: $0 <out dir> <gate binary>" >&2; exit 2; }
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+fixtures=$here/../fixtures
+out=$1
+rm -rf "$out"
+mkdir -p "$out/project" "$out/data" "$out/session-env" "$out/transcripts"
+out=$(CDPATH='' cd -- "$out" && pwd -P)
+proj=$out/project plug=$out/plugin data=$out/data envf=$out/session-env/env.sh
+
+# No Claude Code memory file above the project (the importer checks again).
+d=$(dirname "$proj")
+while :; do
+    for f in "$d"/[Cc][Ll][Aa][Uu][Dd][Ee].md "$d"/[Cc][Ll][Aa][Uu][Dd][Ee].[Ll][Oo][Cc][Aa][Ll].md \
+        "$d"/.claude/[Cc][Ll][Aa][Uu][Dd][Ee].md "$d"/.claude/rules/*.md; do
+        [ ! -e "$f" ] || { echo "REFUSED: $f would be loaded with the project" >&2; exit 3; }
+    done
+    [ "$d" = / ] && break
+    d=$(dirname "$d")
+done
+# One "turn": the payload feed below.
+printf '{"ancestor_check":"clean","project":"%s","turn":"00"}\n{"turn":"00","mode":"synthetic","exit":0}\n{"done":true,"turns":1,"all_exit_zero":true}\n' \
+    "$proj" >"$out/turns.log"
+
+"$here/make-recording-plugin" "$plug" "$out/rec" "$2" >/dev/null
+
+cd "$proj"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git init -q -b main
+git config user.name "Test Operator"
+git config user.email operator@example.invalid
+echo "test project" >README.md
+git add .
+git commit -qm init
+
+S=aaaaaaaa-1111-4222-8333-444444444444 P=4c4bddc5-8f4c-4513-9bb5-56370d917d06
+tr=$out/transcripts/$S.jsonl
+sed -e "s|{{SESSION}}|$S|g" -e "s|{{PROMPT_ID}}|$P|g" "$fixtures/transcript.jsonl" >"$tr"
+fill() {
+    sed -e "s|{{PROJECT}}|$proj|g" -e "s|{{TRANSCRIPT}}|$tr|g" -e "s|{{SESSION}}|$S|g" \
+        -e "s|{{PROMPT_ID}}|$P|g" "$fixtures/hooks/$1.json"
+}
+push() { fill pre_tool_use_bash | sed "s|ls does_not_exist_dir|$1|"; }
+export CLAUDE_PROJECT_DIR="$proj" CLAUDE_PLUGIN_DATA="$data" CLAUDE_PLUGIN_ROOT="$plug" CLAUDE_ENV_FILE="$envf"
+# gate's own exit status is recorded; a deny or block is not a failure here.
+g() { "$plug/bin/gate" "$@" >/dev/null 2>&1 || true; }
+
+fill session_start | g hook session-start
+fill user_prompt_submit | g hook user-prompt-submit
+fill stop | g hook stop
+printf '%s\n' 'rule = "Never force-push to main"' 'why = "a force-push lost commits last week"' \
+    '[[violation]]' 'tool = "Bash"' 'command = ["git", "push"]' 'args_any = ["--force", "-f"]' \
+    'hint = "Push to a branch and open a PR instead"' | GATE_SESSION=$S g persist --session "$S"
+push "git push --force origin main" | g hook pre-tool-use
+push "git push --force origin main" | g hook pre-tool-use
+push "git push -f origin main" | g hook pre-tool-use
+fill post_tool_use_failure_bash | g hook post-tool-use-failure
+fill pre_tool_use_write | g hook pre-tool-use
+fill post_tool_use_write | g hook post-tool-use
+fill stop | g hook stop
+echo '' | GATE_SESSION=$S g persist --none --session "$S"
+fill stop | g hook stop
+n=$(ls "$out/rec/calls" | wc -l | tr -d ' ')
+echo "synthetic recording: $n calls in $out/rec"

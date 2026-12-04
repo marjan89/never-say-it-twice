@@ -603,7 +603,8 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
     for c in &raw {
         for (k, v) in &c.env {
             // Tokens, ids and paths; not short words like `medium` or `cli`.
-            let telling = v.len() >= 12 || v.contains('/');
+            // /dev/null (GIT_CONFIG_GLOBAL in e2e runs) names no one.
+            let telling = (v.len() >= 12 || v.contains('/')) && !v.starts_with("/dev/");
             if !ENV_KEEP.contains(&k.as_str()) && telling && !kept_values.contains(v) {
                 extra.push((format!("the value of the dropped variable {k}"), v.clone()));
             }
@@ -825,7 +826,7 @@ pub fn ancestor_check(rec: &Path, project: &[String]) -> Result<(), String> {
 }
 
 /// Claude Code memory files in the folders above `project`, up to /:
-/// CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md and .claude/rules/*.md,
+/// CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md and .claude/rules/**/*.md,
 /// names compared without case (macOS file systems ignore it). Anything else,
 /// such as .claude/settings.local.json, is not memory and passes. The project
 /// must still exist and every folder must be readable: a check that cannot
@@ -861,9 +862,15 @@ pub fn parent_claude_md(project: &Path) -> Result<Vec<String>, String> {
                         found.push(inner.to_string_lossy().into_owned());
                     }
                     if inner_name == "rules" && inner.is_dir() {
-                        for (rule, rule_name) in list(&inner)? {
-                            if rule_name.ends_with(".md") {
-                                found.push(rule.to_string_lossy().into_owned());
+                        // rules/**/*.md: Claude Code loads nested rule files too
+                        let mut todo = vec![inner.clone()];
+                        while let Some(folder) = todo.pop() {
+                            for (rule, rule_name) in list(&folder)? {
+                                if rule.is_dir() {
+                                    todo.push(rule);
+                                } else if rule_name.ends_with(".md") {
+                                    found.push(rule.to_string_lossy().into_owned());
+                                }
                             }
                         }
                     }
