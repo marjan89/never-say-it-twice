@@ -447,7 +447,7 @@ impl Store {
     pub fn redacted_rule(&self, rule: &Rule) -> Result<(String, Vec<String>)> {
         rule.validate()
             .map_err(|e| anyhow!("rule {}: {e}", rule.id))?;
-        let mut value = toml::Value::try_from(rule).context("serializing the rule")?;
+        let mut value = to_toml_value(rule).context("serializing the rule")?;
         let hits = self.redact_value(&mut value)?;
         let text = toml::to_string(&value).context("serializing the rule")?;
         let checked = Rule::from_toml(&text).map_err(|e| {
@@ -573,7 +573,7 @@ impl Store {
 
     /// Write a value as TOML (600), each field redacted before serializing.
     pub fn write_toml<T: Serialize>(&self, path: &Path, value: &T) -> Result<Vec<String>> {
-        let mut value = toml::Value::try_from(value).context("serializing state")?;
+        let mut value = to_toml_value(value).context("serializing state")?;
         let hits = self.redact_value(&mut value)?;
         let text = toml::to_string(&value).context("serializing state")?;
         self.write_file(path, &text, Some(0o600))?;
@@ -727,6 +727,14 @@ fn redact_toml(redactor: &Redactor, value: &mut toml::Value, hits: &mut Vec<Stri
         }
         _ => {}
     }
+}
+
+/// A value as a TOML table. `toml::Value::try_from` keeps serde's private
+/// wrapper for dates (a `$__toml_private_datetime` table), so the value goes
+/// through TOML text, where a date is a plain datetime again.
+fn to_toml_value<T: Serialize>(value: &T) -> Result<toml::Value> {
+    let text = toml::to_string(value)?;
+    Ok(toml::Value::Table(toml::from_str::<toml::Table>(&text)?))
 }
 
 fn redact_json(redactor: &Redactor, value: &mut serde_json::Value) {

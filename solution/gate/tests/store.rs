@@ -154,6 +154,33 @@ fn persist_cannot_forge_id_status_or_promotion() {
     assert!(rule.promotion.is_none());
 }
 
+/// Found running the release binary: dates were written as serde's private
+/// wrapper table (`[provenance.when]` holding `"$__toml_private_datetime"`)
+/// instead of the plain `when = <datetime>` schema.md shows.
+#[test]
+fn dates_are_written_as_plain_toml_datetimes() {
+    let p = Project::new();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let ids = saved_ids(&p);
+    assert_eq!(ids.len(), 1);
+    let text = p.rule_file(&ids[0]);
+    assert!(!text.contains("$__toml_private_datetime"), "rule file:\n{text}");
+    let when = text.lines().find(|l| l.starts_with("when = ")).unwrap_or_else(|| panic!("no plain when line:\n{text}"));
+    assert!(when["when = ".len()..].starts_with("20") && when.ends_with('Z'), "{when}");
+    let rule = Rule::from_toml(&text).unwrap();
+    assert_eq!(rule.id, ids[0], "round-trips");
+
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+    p.bash("git push -f origin main").passes();
+    let counters = p.read(".claude/gate/state/counters.toml");
+    assert!(!counters.contains("$__toml_private_datetime"), "counters.toml:\n{counters}");
+    assert!(counters.lines().any(|l| l.starts_with("last = 20")), "counters.toml:\n{counters}");
+    assert!(p.read(".claude/gate/state/counters.toml").contains("violations = 1"));
+}
+
 // ---- sessions, transcript, concurrency ----
 
 #[test]
