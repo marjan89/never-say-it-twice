@@ -254,8 +254,8 @@ fn bypass_lets_one_call_through_a_hard_rule() {
 #[test]
 fn doctor_passes_on_a_healthy_project() {
     let p = Project::new();
-    p.hook_ok("session-start", "session_start", json!({}));
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
     let out = p.gate(&["doctor"], "", &[]);
     assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
     assert!(out.stdout.contains("gitleaks"), "{}", out.stdout);
