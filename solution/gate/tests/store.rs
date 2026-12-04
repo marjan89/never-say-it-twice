@@ -1,0 +1,516 @@
+//! The store's integrity: redaction of every write, forged fields, the
+//! shadow copy (D4), concurrency, sessions, and loud failure per event.
+
+mod common;
+
+use common::*;
+use gate::schema::{Rule, Status};
+use serde_json::json;
+use std::path::Path;
+
+/// A GitHub token, built at runtime so no literal secret is in the source.
+fn token() -> String {
+    format!("{}_{}", "ghp", "aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC1234")
+}
+
+fn saved_ids(p: &Project) -> Vec<String> {
+    let mut ids: Vec<String> = std::fs::read_dir(p.path(".claude/gate/rules"))
+        .map(|d| d.filter_map(|e| e.ok()?.path().file_stem()?.to_str().map(String::from)).collect())
+        .unwrap_or_default();
+    ids.sort();
+    ids
+}
+
+/// Every file under `dir`, recursively, as text.
+fn all_text(dir: &Path, out: &mut Vec<(String, String)>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let path = e.path();
+        if path.is_dir() {
+            all_text(&path, out);
+        } else if let Ok(t) = std::fs::read_to_string(&path) {
+            out.push((path.display().to_string(), t));
+        }
+    }
+}
+
+fn assert_nowhere(p: &Project, secret: &str, outputs: &[&Out]) {
+    let mut files = vec![];
+    all_text(&p.path(".claude"), &mut files);
+    all_text(&p.plugin_data(), &mut files);
+    for rel in ["CLAUDE.md", ".gitignore"] {
+        if let Some(t) = p.read_opt(rel) {
+            files.push((rel.into(), t));
+        }
+    }
+    assert!(!files.is_empty());
+    for (path, text) in files {
+        assert!(!text.contains(secret), "secret written to {path}:\n{text}");
+    }
+    for out in outputs {
+        assert!(!out.stdout.contains(secret) && !out.stderr.contains(secret), "secret printed: {}{}", out.stdout, out.stderr);
+    }
+}
+
+// ---- redaction (triage 5, 27) ----
+
+#[test]
+fn no_secret_anywhere_after_a_turn_full_of_tokens() {
+    let p = Project::new();
+    let t = token();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.write("CLAUDE.md", "# Project\n");
+    let mut outs = vec![];
+    outs.push(p.hook("session-start", "session_start", json!({})));
+    outs.push(p.hook("user-prompt-submit", "user_prompt_submit", json!({"prompt": format!("never push, the token is {t}")})));
+    outs.push(p.bash(&format!("git push --force https://x:{t}@github.com/o/r main")));
+    outs.push(p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": format!("curl -H 'Authorization: {t}' x")}, "error": format!("bad token {t}")}),
+    ));
+    let stdin = format!(
+        "rule = \"Use {t} for CI\"\nwhy = \"the token is {t}\"\n[scope]\ntriggers = [\"{t}\"]\n\
+         [[violation]]\ntool = \"Bash\"\ncommand = [\"curl\"]\nhint = \"not {t}\"\n[[end]]\nprose = \"until {t} rotates\"\n\
+         [provenance]\nwho = \"{t}\"\n"
+    );
+    outs.push(p.gate(&["persist"], &stdin, &[]));
+    let general = format!("rule = \"Deploy key {t}\"\nwhy = \"w\"\n");
+    outs.push(p.gate(&["persist"], &general, &[]));
+    outs.push(p.hook("stop", "stop", json!({})));
+    for o in &outs {
+        assert!(o.code == 0, "{}{}", o.stdout, o.stderr);
+    }
+    assert_nowhere(&p, &t, &outs.iter().collect::<Vec<_>>());
+    assert!(p.read("CLAUDE.md").contains("[REDACTED:"), "{}", p.read("CLAUDE.md"));
+}
+
+#[test]
+fn redacted_rule_still_parses_with_the_exact_marker() {
+    let p = Project::new();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], &format!("rule = \"r\"\nwhy = \"the token is {}\"\n", token()), &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let rule = Rule::from_toml(&p.rule_file(&saved_ids(&p)[0])).expect("redacted file parses");
+    assert_eq!(rule.why, "the token is [REDACTED:github-pat]");
+}
+
+#[test]
+fn secret_with_quote_and_backslash_is_redacted_field_by_field() {
+    let p = Project::new();
+    let secret = format!("{}\"{}\\{}", "pa", "ss", "word42");
+    p.write(".env", &format!("DB_PASSWORD={secret}\n"));
+    p.start_turn("x");
+    let escaped = secret.replace('\\', "\\\\").replace('"', "\\\"");
+    let out = p.gate(&["persist"], &format!("rule = \"r\"\nwhy = \"pw {escaped}\"\n"), &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let file = p.rule_file(&saved_ids(&p)[0]);
+    Rule::from_toml(&file).expect("still valid TOML");
+    assert!(!file.contains(&escaped) && !file.contains("word42"), "{file}");
+    let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({"error": format!("login {secret} failed")}));
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    let lines = p.read(".claude/gate/state/failures.jsonl");
+    for line in lines.lines() {
+        serde_json::from_str::<serde_json::Value>(line).expect("each failure line is JSON");
+    }
+    assert!(!lines.contains("word42"), "{lines}");
+}
+
+/// Coordinator (reviewer-shell): fingerprints never hash secrets.
+#[test]
+fn pending_fingerprint_holds_no_secret_and_no_plain_hash() {
+    use sha2::{Digest, Sha256};
+    let p = Project::new();
+    p.rule(R1, "No mysql from the agent", "[[violation]]\ntool = \"Bash\"\ncommand = [\"mysql\"]\nhint = \"Ask the operator\"\n");
+    let password = format!("{}{}", "Passw0rd", "X1");
+    let command = format!("mysql -p{password} db");
+    assert_eq!(p.bash(&command).decision(), "deny");
+    let pending = p.read(".claude/gate/state/pending.toml");
+    assert!(!pending.contains(&password), "{pending}");
+    let plain = hex::encode(Sha256::digest(command.as_bytes()));
+    assert!(!pending.contains(&plain), "{pending}");
+    if let Ok(unsalted) = gate::shell::fingerprint_command(&command) {
+        assert!(!pending.contains(&unsalted), "{pending}");
+    }
+    assert_eq!(p.mode(".claude/gate/state/salt"), 0o600);
+}
+
+#[test]
+fn persist_cannot_forge_id_status_or_promotion() {
+    let p = Project::new();
+    p.start_turn("x");
+    let stdin = format!(
+        "id = \"{R1}\"\nstatus = \"ended\"\nstatus_reason = \"x\"\nrule = \"r\"\nwhy = \"w\"\n\
+         [promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 9\n{FORCE_PUSH}"
+    );
+    let out = p.gate(&["persist"], &stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.stderr.contains("ignored"), "{}", out.stderr);
+    let ids = saved_ids(&p);
+    assert_eq!(ids.len(), 1);
+    assert_ne!(ids[0], R1);
+    let rule = Rule::from_toml(&p.rule_file(&ids[0])).unwrap();
+    assert_eq!(rule.status, Status::Active);
+    assert!(rule.promotion.is_none());
+}
+
+// ---- sessions, transcript, concurrency ----
+
+#[test]
+fn hooks_from_a_subdirectory_use_the_project_store() {
+    let p = Project::new();
+    p.write("src/lib.rs", "");
+    let payload = p.payload("session_start", json!({"cwd": p.path("src")}));
+    let out = p.gate_no_session(&["hook", "session-start"], &payload.to_string(), &[("CLAUDE_PROJECT_DIR", "")]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.exists(".claude/gate/config.toml"));
+    assert!(!p.exists("src/.claude"), "never the raw cwd");
+}
+
+#[test]
+fn soft_pending_is_per_session() {
+    let mut p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+    p.session = "99999999-2222-4333-8444-555555555555".into();
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny", "another session's deny is no retry");
+}
+
+#[test]
+fn bypass_for_one_session_only() {
+    let mut p = Project::new();
+    p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    assert_eq!(p.gate(&["bypass", R1, "--session", SESSION], "", &[]).code, 0);
+    let mine = p.session.clone();
+    p.session = "99999999-2222-4333-8444-555555555555".into();
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny", "other session");
+    p.session = mine;
+    p.bash("git push -f origin main").passes();
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny", "used up");
+}
+
+#[test]
+fn transcript_with_two_prompts_gives_the_current_one() {
+    let p = Project::new();
+    let second_prompt = "7d4e2b1a-0000-4000-8000-00000000000b";
+    let second_msg = "9a8b7c6d-0000-4000-8000-00000000000c";
+    let mut t = p.read("transcript.jsonl");
+    t.push_str(&format!(
+        "{{\"type\":\"user\",\"uuid\":\"{second_msg}\",\"promptId\":\"{second_prompt}\",\"sessionId\":\"{SESSION}\",\"message\":{{\"role\":\"user\",\"content\":\"never rebase\"}}}}\n"
+    ));
+    p.write("transcript.jsonl", &t);
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.hook_ok("user-prompt-submit", "user_prompt_submit", json!({"prompt": "never rebase", "prompt_id": second_prompt}));
+    assert_eq!(p.gate(&["persist"], "rule = \"Never rebase\"\nwhy = \"w\"\n", &[]).code, 0);
+    let file = p.rule_file(&saved_ids(&p)[0]);
+    assert!(file.contains(&format!("message = \"{second_msg}\"")), "{file}");
+}
+
+#[test]
+fn eight_parallel_hooks_keep_counters_consistent() {
+    let p = Project::new();
+    p.start_turn("you broke it again");
+    let cfg = p.read(".claude/gate/config.toml").replace("promote_after = 2", "promote_after = 100");
+    p.write(".claude/gate/config.toml", &cfg);
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| assert_eq!(p.gate(&["violation", R1], "", &[]).code, 0));
+        }
+    });
+    let counters = p.read(".claude/gate/state/counters.toml");
+    assert!(counters.contains("violations = 8"), "{counters}");
+}
+
+#[test]
+fn a_held_lock_fails_loud_instead_of_writing() {
+    use fs4::FileExt;
+    let p = Project::new();
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let lock = std::fs::File::open(p.path(".claude/gate/.lock")).unwrap();
+    FileExt::lock(&lock).unwrap();
+    let out = p.bash("git push -f origin main");
+    assert_eq!(out.code, 2, "{}", out.stderr);
+    assert!(out.stderr.contains(".lock"), "{}", out.stderr);
+    FileExt::unlock(&lock).unwrap();
+}
+
+// ---- levels and ends (triage 27) ----
+
+#[test]
+fn demote_clears_the_counter() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+    p.bash("git push -f origin main").passes();
+    assert!(p.read(".claude/gate/state/counters.toml").contains("violations = 1"));
+    assert_eq!(p.gate(&["demote", R1], "", &[]).code, 0);
+    assert!(!p.read(".claude/gate/state/counters.toml").contains(R1));
+}
+
+#[test]
+fn edit_soft_retry_passes_and_counts() {
+    let p = Project::new();
+    p.write("src/ui/a.rs", "");
+    p.rule(R1, "UI colours come from theme tokens", "[scope]\npaths = [\"src/ui/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '#[0-9a-fA-F]{6}'\nhint = \"Use theme.accent\"\n");
+    assert_eq!(p.edit("src/ui/a.rs", "c: #ff00aa").decision(), "deny");
+    p.edit("src/ui/a.rs", "c: #ff00aa").passes();
+    assert!(p.read(".claude/gate/state/counters.toml").contains("violations = 1"));
+    assert_eq!(p.edit("src/ui/a.rs", "c: #00ff00").decision(), "deny", "different content is a new attempt");
+}
+
+#[test]
+fn an_edit_content_rule_covers_write_too() {
+    let p = Project::new();
+    p.rule(R1, "UI colours come from theme tokens", "[scope]\npaths = [\"src/ui/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '#[0-9a-fA-F]{6}'\nhint = \"Use theme.accent\"\n");
+    let w = p.hook("pre-tool-use", "pre_tool_use_write", json!({"tool_input": {"file_path": p.path("src/ui/c.rs"), "content": "#00ff00"}}));
+    assert_eq!(w.decision(), "deny");
+}
+
+#[test]
+fn failed_clippy_does_not_end_the_rule() {
+    let p = Project::new();
+    p.rule(R1, "Fix clippy warnings first", "[scope]\ntriggers = [\"feature\"]\n[[end]]\ntool = \"Bash\"\ncommand = [\"cargo\", \"clippy\"]\non = \"success\"\n");
+    let out = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({"tool_input": {"command": "cargo clippy"}}));
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(!p.rule_file(R1).contains("status = \"ended\""));
+}
+
+#[test]
+fn end_path_that_existed_then_vanished() {
+    let p = Project::new();
+    p.write("src/legacy/a.rs", "");
+    p.start_turn("leave legacy alone until it is removed");
+    let stdin = "rule = \"Leave legacy alone\"\nwhy = \"w\"\n[scope]\ntriggers = [\"legacy\"]\n[[end]]\npath = \"src/legacy/**\"\nevent = \"deleted\"\n";
+    assert_eq!(p.gate(&["persist"], stdin, &[]).code, 0);
+    let id = saved_ids(&p)[0].clone();
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert!(!p.rule_file(&id).contains("status = \"ended\""));
+    std::fs::remove_dir_all(p.path("src/legacy")).unwrap();
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert!(p.rule_file(&id).contains("status = \"ended\""), "{}", p.rule_file(&id));
+}
+
+#[test]
+fn persist_rejects_ends_that_already_hold() {
+    let p = Project::new();
+    p.write(".github/workflows/ci.yml", "on: push\n");
+    p.start_turn("x");
+    let created = "rule = \"r\"\nwhy = \"w\"\n[[end]]\npath = \".github/workflows/*.yml\"\nevent = \"created\"\n";
+    let out = p.gate(&["persist"], created, &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains("already"), "{}", out.stderr);
+    let deleted = "rule = \"r\"\nwhy = \"w\"\n[[end]]\npath = \"src/nothing/**\"\nevent = \"deleted\"\n";
+    assert_ne!(p.gate(&["persist"], deleted, &[]).code, 0);
+    assert!(saved_ids(&p).is_empty());
+}
+
+// ---- D4: shadow copy ----
+
+#[test]
+fn shadow_restores_rule_removed_by_git_reset() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.git(&["add", &p.rule_path(R1)]);
+    p.git(&["commit", "-qm", "rule"]);
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    assert!(!p.exists(&p.rule_path(R1)));
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "restored");
+    assert!(out.context().contains("restored") || out.stdout.contains("restored"), "loud: {}", out.stdout);
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+}
+
+#[test]
+fn shadow_restores_promotion_reverted_by_git_restore() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.git(&["add", &p.rule_path(R1)]);
+    p.git(&["commit", "-qm", "rule"]);
+    for _ in 0..2 {
+        assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+        p.bash("git push -f origin main").passes();
+    }
+    assert!(p.rule_file(R1).contains("[promotion]"));
+    p.git(&["restore", &p.rule_path(R1)]);
+    assert!(!p.rule_file(R1).contains("[promotion]"));
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny", "still hard");
+    assert!(p.rule_file(R1).contains("[promotion]"), "{}", p.rule_file(R1));
+}
+
+#[test]
+fn prune_through_gate_is_not_restored() {
+    let p = Project::new();
+    p.rule(R1, "Old", &format!("status = \"ended\"\n{FORCE_PUSH}"));
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert_eq!(p.gate(&["prune"], "", &[]).code, 0);
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert!(!p.exists(&p.rule_path(R1)));
+}
+
+#[test]
+fn demote_through_gate_is_not_restored() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert_eq!(p.gate(&["demote", R1], "", &[]).code, 0);
+    p.hook_ok("session-start", "session_start", json!({}));
+    assert!(!p.rule_file(R1).contains("[promotion]"));
+}
+
+#[test]
+fn without_plugin_data_gate_warns_and_doctor_fails() {
+    let p = Project::new();
+    let out = p.hook_env("session-start", "session_start", json!({}), &[("CLAUDE_PLUGIN_DATA", "")]);
+    assert!(out.context().contains("CLAUDE_PLUGIN_DATA"), "{}", out.stdout);
+    let doctor = p.gate(&["doctor"], "", &[("CLAUDE_PLUGIN_DATA", "")]);
+    assert_eq!(doctor.code, 1, "{}", doctor.stdout);
+}
+
+// ---- loud failure per event (triage 1) ----
+
+fn break_config(p: &Project) {
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.write(".claude/gate/config.toml", "schema = 1\nfail_mode = \"sideways\"\n");
+}
+
+#[test]
+fn broken_config_blocks_pre_tool_use_when_rules_exist() {
+    let p = Project::new();
+    break_config(&p);
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let out = p.bash("ls");
+    assert_eq!(out.code, 2);
+    assert!(out.stderr.contains("config.toml"), "{}", out.stderr);
+}
+
+#[test]
+fn broken_config_without_rules_lets_the_call_through_loudly() {
+    let p = Project::new();
+    break_config(&p);
+    let out = p.bash("ls");
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.stdout.contains("gate failed"), "{}", out.stdout);
+}
+
+#[test]
+fn broken_config_keeps_the_prompt_and_tells_the_model() {
+    let p = Project::new();
+    break_config(&p);
+    let out = p.hook("user-prompt-submit", "user_prompt_submit", json!({}));
+    assert_eq!(out.code, 0, "exit 2 would erase the prompt");
+    assert!(out.context().contains("gate failed"), "{}", out.stdout);
+    let start = p.hook("session-start", "session_start", json!({}));
+    assert_eq!(start.code, 0);
+    assert!(start.context().contains("gate failed"), "{}", start.stdout);
+}
+
+#[test]
+fn broken_config_on_stop_never_loops() {
+    let p = Project::new();
+    break_config(&p);
+    let first = p.hook("stop", "stop", json!({}));
+    assert!(first.blocked_stop() && first.reason().contains("gate failed"), "{}", first.stdout);
+    let again = p.hook("stop", "stop", json!({"stop_hook_active": true}));
+    assert!(!again.blocked_stop(), "{}", again.stdout);
+    assert!(again.stdout.contains("gate failed"), "the operator still sees it: {}", again.stdout);
+}
+
+// ---- review of the engine chunk (reviewer-engine B2, B3, S1, S2, L2) ----
+
+#[test]
+fn a_vanished_store_is_restored_before_enforcing() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude/gate")).unwrap();
+    let out = p.bash("git push --force origin main");
+    assert_eq!(out.decision(), "deny", "{}", out.stdout);
+    assert!(out.system_message().contains("restored"), "{}", out.stdout);
+}
+
+#[test]
+fn short_ids_reach_the_right_state() {
+    let p = Project::new();
+    p.start_turn("you broke it again");
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let short = &R1[R1.len() - 8..];
+    assert_eq!(p.gate(&["violation", short], "", &[]).code, 0);
+    assert!(p.read(".claude/gate/state/counters.toml").contains(R1));
+    assert_eq!(p.gate(&["demote", short], "", &[]).code, 0);
+    assert!(!p.read(".claude/gate/state/counters.toml").contains(R1), "the real counter was cleared");
+}
+
+#[test]
+fn bypass_by_short_id_lets_one_call_through() {
+    let p = Project::new();
+    p.rule(R2, "No force pushes", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    assert_eq!(p.gate(&["bypass", &R2[R2.len() - 8..]], "", &[]).code, 0);
+    p.bash("git push -f origin main").passes();
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+}
+
+#[test]
+fn a_symlinked_claude_md_is_written_through() {
+    let p = Project::new();
+    p.write("AGENTS.md", "# Agents\n");
+    std::os::unix::fs::symlink("AGENTS.md", p.path("CLAUDE.md")).unwrap();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"Use pnpm\"\nwhy = \"lockfile\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.read("AGENTS.md").contains("Use pnpm"));
+    assert!(std::fs::symlink_metadata(p.path("CLAUDE.md")).unwrap().file_type().is_symlink(), "the link stays");
+}
+
+#[test]
+fn a_claude_md_link_out_of_the_project_fails_loud() {
+    let p = Project::new();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("x.md"), "").unwrap();
+    std::os::unix::fs::symlink(outside.path().join("x.md"), p.path("CLAUDE.md")).unwrap();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"Use pnpm\"\nwhy = \"lockfile\"\n", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains("outside the project"), "{}", out.stderr);
+    assert_eq!(std::fs::read_to_string(outside.path().join("x.md")).unwrap(), "");
+}
+
+#[test]
+fn ignored_files_count_as_present() {
+    let p = Project::new();
+    p.write(".gitignore", ".env\nbuild/\n");
+    p.write(".env", "PORT=1\n");
+    p.write("build/out.js", "");
+    p.rule(R1, "Keep .env out of git", "[scope]\ntriggers = [\"env\"]\nanchors = [\"build/**\"]\n[[end]]\npath = \".env\"\nevent = \"deleted\"\n");
+    p.hook_ok("session-start", "session_start", json!({}));
+    let file = p.rule_file(R1);
+    assert!(!file.contains("status = \"ended\"") && !file.contains("status = \"stale\""), "{file}");
+}
+
+#[test]
+fn old_failures_of_other_sessions_are_cleared() {
+    let p = Project::new();
+    p.hook_ok("session-start", "session_start", json!({}));
+    let old = json!({"session": "other", "tool": "Bash", "call": "x", "error": "e", "at": "2020-01-01T00:00:00Z"});
+    let fresh = json!({"session": "other2", "tool": "Bash", "call": "y", "error": "e", "at": chrono::Utc::now().to_rfc3339()});
+    p.write(".claude/gate/state/failures.jsonl", &format!("{old}\n{fresh}\n"));
+    p.hook_ok("stop", "stop", json!({}));
+    let left = p.read(".claude/gate/state/failures.jsonl");
+    assert!(!left.contains("\"other\"") && left.contains("other2"), "{left}");
+}
+
+#[test]
+fn incomplete_secret_search_is_loud() {
+    let p = Project::new();
+    std::fs::remove_dir_all(p.path(".git")).unwrap();
+    p.write("a/b/c/d/e/f/g/h/i.txt", "");
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.context().contains("secret-file search was incomplete"), "{}", out.stdout);
+    assert!(out.system_message().contains("incomplete"), "{}", out.stdout);
+    let doctor = p.gate(&["doctor"], "", &[]);
+    assert!(doctor.stdout.contains("WARN"), "{}", doctor.stdout);
+}

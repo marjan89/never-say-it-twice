@@ -114,10 +114,21 @@ pub struct Violation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum End {
-    Path { path: String, event: PathEvent },
-    Tool { tool: String, command: Vec<String>, on: ToolOutcome },
-    GitMerged { git_merged: String },
-    Prose { prose: String },
+    Path {
+        path: String,
+        event: PathEvent,
+    },
+    Tool {
+        tool: String,
+        command: Vec<String>,
+        on: ToolOutcome,
+    },
+    GitMerged {
+        git_merged: String,
+    },
+    Prose {
+        prose: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,7 +175,10 @@ impl std::fmt::Display for SchemaError {
         match self {
             SchemaError::Toml(e) => write!(f, "not a valid rule file: {e}"),
             SchemaError::Version(v) => {
-                write!(f, "schema = {v} is not supported; this gate reads schema = {SCHEMA_VERSION}")
+                write!(
+                    f,
+                    "schema = {v} is not supported; this gate reads schema = {SCHEMA_VERSION}"
+                )
             }
             SchemaError::Empty(field) => write!(f, "`{field}` must not be empty"),
             SchemaError::BadId(e) => write!(f, "bad rule id: {e}"),
@@ -249,35 +263,67 @@ impl Rule {
 
     pub fn level(&self) -> Level {
         if !self.violation.is_empty() {
-            return if self.promotion.is_some() { Level::Hard } else { Level::Soft };
+            return if self.promotion.is_some() {
+                Level::Hard
+            } else {
+                Level::Soft
+            };
         }
-        if self.is_scoped() { Level::Recall } else { Level::General }
+        if self.is_scoped() {
+            Level::Recall
+        } else {
+            Level::General
+        }
     }
 
     /// Does the rule say where it applies? Anchors only say when it goes
     /// stale, so a rule with anchors alone is still general.
     pub fn is_scoped(&self) -> bool {
         let s = &self.scope;
-        !(s.tools.is_empty() && s.paths.is_empty() && s.triggers.is_empty() && s.commands.is_empty())
+        !(s.tools.is_empty()
+            && s.paths.is_empty()
+            && s.triggers.is_empty()
+            && s.commands.is_empty())
     }
 
-    /// The first 8 characters of the id, as shown in CLAUDE.md.
+    /// The last 8 hex digits of the id, as shown in CLAUDE.md. Not the first
+    /// 8: in a uuid v7 those are timestamp bits shared by every rule saved
+    /// within about a minute; the last 8 are random.
     pub fn short_id(&self) -> &str {
-        self.id.get(..8).unwrap_or(&self.id)
+        &self.id[self.id.len().saturating_sub(8)..]
     }
 }
 
 /// Tool names a scope may list. MCP tools (`mcp__server__tool`) are also accepted.
-pub const KNOWN_TOOLS: [&str; 11] =
-    ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebFetch", "WebSearch", "Task"];
+pub const KNOWN_TOOLS: [&str; 16] = [
+    "Bash",
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    "NotebookRead",
+    "Read",
+    "Glob",
+    "Grep",
+    "LS",
+    "WebFetch",
+    "WebSearch",
+    "Task",
+    "Agent",
+    "TodoWrite",
+    "Skill",
+];
 
 /// The id is the file name and `supersedes` deletes by id, so only the one
 /// canonical spelling is accepted: lowercase, hyphenated, no braces or urn.
 fn check_uuid(id: &str) -> Result<(), SchemaError> {
-    let parsed = uuid::Uuid::parse_str(id).map_err(|e| SchemaError::BadId(format!("{id:?} is not a uuid ({e})")))?;
+    let parsed = uuid::Uuid::parse_str(id)
+        .map_err(|e| SchemaError::BadId(format!("{id:?} is not a uuid ({e})")))?;
     let canonical = parsed.hyphenated().to_string();
     if id != canonical {
-        return Err(SchemaError::BadId(format!("{id:?} must be written as {canonical:?}")));
+        return Err(SchemaError::BadId(format!(
+            "{id:?} must be written as {canonical:?}"
+        )));
     }
     Ok(())
 }
@@ -298,7 +344,11 @@ fn check_glob(glob: &str) -> Result<(), SchemaError> {
 }
 
 fn non_empty(value: &str, field: &'static str) -> Result<(), SchemaError> {
-    if value.trim().is_empty() { Err(SchemaError::Empty(field)) } else { Ok(()) }
+    if value.trim().is_empty() {
+        Err(SchemaError::Empty(field))
+    } else {
+        Ok(())
+    }
 }
 
 fn no_empty_entries(values: &[String], field: &'static str) -> Result<(), SchemaError> {
@@ -330,7 +380,8 @@ fn validate_violation(v: &Violation) -> Result<(), SchemaError> {
         }
         if v.content.is_some() {
             return Err(SchemaError::BadViolation(
-                "tool = \"Bash\" matches `command` and args; `content` is for Edit/Write blocks".into(),
+                "tool = \"Bash\" matches `command` and args; `content` is for Edit/Write blocks"
+                    .into(),
             ));
         }
         no_empty_entries(&v.args_any, "violation.args_any entry")?;
@@ -352,7 +403,8 @@ fn validate_violation(v: &Violation) -> Result<(), SchemaError> {
         }
         // An empty regex matches every write, so every edit would be denied.
         non_empty(content, "violation.content")?;
-        let re = regex::Regex::new(content).map_err(|e| SchemaError::BadRegex(format!("{content:?}: {e}")))?;
+        let re = regex::Regex::new(content)
+            .map_err(|e| SchemaError::BadRegex(format!("{content:?}: {e}")))?;
         if re.is_match("") {
             return Err(SchemaError::BadRegex(format!(
                 "{content:?} matches empty text, so it would match every write"
@@ -379,10 +431,14 @@ fn validate_end(end: &End) -> Result<(), SchemaError> {
         }
         End::Tool { tool, command, .. } => {
             if tool != "Bash" {
-                return Err(SchemaError::BadEnd(format!("tool {tool:?}: only Bash commands can end a rule")));
+                return Err(SchemaError::BadEnd(format!(
+                    "tool {tool:?}: only Bash commands can end a rule"
+                )));
             }
             if command.is_empty() || command.iter().any(|w| w.trim().is_empty()) {
-                return Err(SchemaError::BadEnd("a tool end needs a non-empty `command`".into()));
+                return Err(SchemaError::BadEnd(
+                    "a tool end needs a non-empty `command`".into(),
+                ));
             }
             Ok(())
         }

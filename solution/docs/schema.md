@@ -36,7 +36,9 @@ a message to both the agent (stderr / hook JSON) and the operator.
 schema = 1
 fail_mode = "closed"     # closed | open: unparsable call to a binary that has rules
 promote_after = 2        # violations before soft becomes hard
-claude_md = "CLAUDE.md"  # relative to the session's original cwd
+# claude_md = "docs/CLAUDE.md"   # optional, relative to the project root. Unset:
+                                 # ./CLAUDE.md or ./.claude/CLAUDE.md, whichever
+                                 # the project keeps (never both)
 ```
 
 ## rules/<id>.toml
@@ -98,6 +100,14 @@ git_merged = "redesign"      # branch merged into HEAD
 [[end]]
 prose = "until the redesign lands"   # never enforced; shown to the model only
 ```
+
+## Ids
+
+The CLAUDE.md block shows a rule as `- [<last 8 hex of the id>] rule — why (who, date)`.
+Not the first 8: in a uuid v7 those are timestamp bits shared by rules saved
+within about a minute. Every command that takes an id (and `supersedes` on
+persist) accepts the full id or a unique suffix of 8 or more hex digits; an
+ambiguous suffix fails loud and lists the candidates.
 
 ## Level
 

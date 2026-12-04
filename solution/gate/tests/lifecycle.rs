@@ -139,6 +139,8 @@ fn end_path_created_ends_rule() {
 fn end_git_merged_ends_rule() {
     let p = Project::new();
     p.rule(R1, "Leave the checkout page alone until redesign is merged", "[scope]\ntriggers = [\"checkout\"]\n[[end]]\ngit_merged = \"redesign\"\n");
+    p.git(&["add", &p.rule_path(R1)]);
+    p.git(&["commit", "-qm", "rule"]);
     p.git(&["checkout", "-qb", "redesign"]);
     p.write("page.txt", "new\n");
     p.git(&["add", "."]);
