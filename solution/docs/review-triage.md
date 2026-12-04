@@ -128,7 +128,15 @@ Marks: **[V]** verified by me, **[R]** reported verified by the reviewer and not
 - D3 yes: `gate end <id>`; status changes of gated rules are proposals the operator confirms; prose ends listed at SessionStart.
 - D4 yes: shadow copy under `$CLAUDE_PLUGIN_DATA/gate/<project hash>/`, restored when git cleanup removes rules or promotions.
 - D5 hints only ("gating, not workflows"): `scope.commands` recall on Bash PreToolUse, exit 0 + additionalContext, no decision. No ledger, no prerequisite check. Verified 2026-12-04 that PreToolUse additionalContext without a decision reaches the model (2.1.311).
-- D6 accept the gap.
+- ~~D6 accept the gap.~~ Revised by the operator (2026-12-04), after a real `claude -p` run
+  where `python3 -m unittest ... | tail -30` failed with exit 0 and gate learned nothing:
+  honest exit codes through `CLAUDE_ENV_FILE`, no command rewriting (an `updatedInput`
+  rewrite was denied under allow rules on 2.1.311; the env-file line works). SessionStart
+  adds `set -o pipefail 2>/dev/null || true # gate: failing pipeline stages fail the call`
+  once; when it cannot (no `CLAUDE_ENV_FILE`, write error) it says so to the operator and
+  the model. A Bash failure whose first line is `Exit code 141` (a reader closed the pipe
+  early, as `cmd | head` does) is not recorded as a failure. Known costs: the model still
+  sees `Exit code 141` for `cmd | head`, and `grep x f | wc -l` with no match exits 1.
 - D7 SessionStart injects usage, prose ends and status notices, not the scoped index.
 - D8 no network calls.
 - ~~Short .env values (operator, 2026-12-04): a 4-letter dictionary password is not a secret. Literal .env/env values are redacted everywhere only at 8+ chars or high entropy; credential contexts (secret-named keys, -p/--password, URL userinfo, netrc, XML) redact any length.~~ Superseded for .env files by the next ruling.
