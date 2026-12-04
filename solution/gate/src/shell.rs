@@ -279,25 +279,66 @@ fn expand_git_alias(inv: Invocation, aliases: &HashMap<String, Vec<String>>, dep
 
 static EMPTY_ENV: std::sync::LazyLock<Env> = std::sync::LazyLock::new(Env::new);
 
+/// A dynamic word that was one double-quoted string: at `index` in the
+/// command's words, with the option text glued in front of it, if any
+/// (`--message="$(…)"`, `-m"$(…)"`).
+struct QuotedDynamic {
+    index: usize,
+    glued: Option<String>,
+}
+
 /// `git commit -m "$(cat <<EOF … $X … EOF)"`: a double-quoted dynamic word
 /// right after an option that takes a value is that value, one word that is
-/// never an option. It is dropped without making the invocation dynamic.
-/// Unquoted, word splitting could make it several words, flags included,
-/// so it stays dynamic.
-fn drop_quoted_option_values(words: &mut Vec<Word>, quoted_dynamic: &[usize]) {
+/// never an option. It is dropped without making the invocation dynamic;
+/// glued to its option, only the option is kept. Unquoted, word splitting
+/// could make it several words, flags included, so it stays dynamic.
+fn drop_quoted_option_values(words: &mut Vec<Word>, quoted_dynamic: &[QuotedDynamic]) {
     let Some(Some(first)) = words.first() else { return };
     let binary = basename(first).to_string();
     let literal: Vec<String> = words[1..].iter().map_while(Clone::clone).collect();
     let subcommand_at = 1 + crate::matcher::global_options_end(&binary, &literal);
     let values = crate::matcher::options_with_value(&binary, literal.get(subcommand_at - 1).map(String::as_str));
-    let is_value = |i: usize| {
-        i > subcommand_at + 1 && words[i - 1].as_deref().is_some_and(|option| values.contains(&option))
-    };
-    let drop: Vec<usize> = quoted_dynamic.iter().copied().filter(|&i| is_value(i)).collect();
+    let after_subcommand = |i: usize| i > subcommand_at;
+    let mut drop = Vec::new();
+    for quoted in quoted_dynamic {
+        let i = quoted.index;
+        match &quoted.glued {
+            Some(option) if after_subcommand(i) && values.contains(&option.trim_end_matches('=')) => {
+                words[i] = Some(option.clone());
+            }
+            Some(_) => {}
+            None if after_subcommand(i - 1)
+                && words[i - 1].as_deref().is_some_and(|option| values.contains(&option)) =>
+            {
+                drop.push(i);
+            }
+            None => {}
+        }
+    }
     for i in drop.into_iter().rev() {
         words.remove(i);
     }
 }
+
+/// `--message="$(…)"` or `-m"$(…)"`: an option word glued to one
+/// double-quoted string. Returns the option as written (`--message=`, `-m`).
+fn glued_option(node: Node, src: &str) -> Option<String> {
+    if node.kind() != "concatenation" || node.named_child_count() != 2 {
+        return None;
+    }
+    let (option, value) = (node.named_child(0)?, node.named_child(1)?);
+    let option_text = text(option, src);
+    let glued = option.kind() == "word"
+        && value.kind() == "string"
+        && option.end_byte() == value.start_byte()
+        && option_text.starts_with('-')
+        && (option_text.ends_with('=') || (option_text.len() == 2 && !option_text.starts_with("--")));
+    glued.then(|| option_text.to_string())
+}
+
+/// Environment variables that point git at another repository: assigning
+/// one may change what a SUBSTITUTABLE command would read.
+const GIT_LOCATION_VARIABLES: &[&str] = &["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"];
 
 /// Commands that change nothing a SUBSTITUTABLE command reads. A value is
 /// only substituted while every earlier invocation is one of these (or a
@@ -598,7 +639,11 @@ impl<'e> Walker<'e> {
             Some(value) => self.expand_joined(value, src)?,
             None => Some(String::new()),
         };
-        self.vars.insert(text(name, src).to_string(), value);
+        let name = text(name, src);
+        if GIT_LOCATION_VARIABLES.contains(&name) {
+            self.state_changed = true;
+        }
+        self.vars.insert(name.to_string(), value);
         Ok(())
     }
 
@@ -766,9 +811,21 @@ impl<'e> Walker<'e> {
         let raw = if quoted {
             Some(text(*body, src).to_string())
         } else {
-            let mut parts = Vec::new();
-            self.gaps(*body, src, body.start_byte(), body.end_byte(), true, unescape_heredoc, &mut parts)?;
-            join_parts(parts)
+            let body_text = text(*body, src);
+            if body_text.contains('`') || body_text.contains("$(") {
+                // bash runs `…` and $(…) in an unquoted body, but
+                // tree-sitter-bash leaves backticks (and, in <<- bodies,
+                // $(…)) as plain text. An unquoted heredoc expands like a
+                // double-quoted string, so walk the body as one; it is then
+                // not a literal.
+                let script = format!("__gate_heredoc=\"{}\"", heredoc_as_double_quoted(body_text));
+                self.in_subshell(|w| w.script(&script))?;
+                None
+            } else {
+                let mut parts = Vec::new();
+                self.gaps(*body, src, body.start_byte(), body.end_byte(), true, unescape_heredoc, &mut parts)?;
+                join_parts(parts)
+            }
         };
         Ok(raw.map(|body| {
             if strip_tabs {
@@ -822,7 +879,7 @@ impl<'e> Walker<'e> {
         let mut writes_stdout = false;
         let mut words: Vec<Word> = Vec::new();
         // Indices of dynamic words that were one double-quoted word.
-        let mut quoted_dynamic: Vec<usize> = Vec::new();
+        let mut quoted_dynamic: Vec<QuotedDynamic> = Vec::new();
         let mut prefix: Vec<(String, Word)> = Vec::new();
         let mut cursor = node.walk();
         let mut children = Vec::new();
@@ -857,8 +914,12 @@ impl<'e> Walker<'e> {
                 (Some("name"), _) => words.extend(self.expand_children(child, src)?),
                 (Some("argument"), _) => {
                     let fields = self.expand(child, src)?;
-                    if child.kind() == "string" && fields == [None] {
-                        quoted_dynamic.push(words.len());
+                    if fields == [None] {
+                        if child.kind() == "string" {
+                            quoted_dynamic.push(QuotedDynamic { index: words.len(), glued: None });
+                        } else if let Some(option) = glued_option(child, src) {
+                            quoted_dynamic.push(QuotedDynamic { index: words.len(), glued: Some(option) });
+                        }
                     }
                     words.extend(fields);
                 }
@@ -1662,6 +1723,29 @@ fn output_of(binary: &str, args: &[Word], stdin: &Stdin) -> Option<String> {
 
 // ---- quoting ----
 
+/// An unquoted heredoc body written as the inside of a double-quoted string
+/// with the same meaning: a backslash before a dollar sign, backtick,
+/// backslash or newline keeps its escape, a double quote gets one, and a
+/// backslash before anything else stays a literal backslash.
+fn heredoc_as_double_quoted(body: &str) -> String {
+    let mut out = String::with_capacity(body.len() + 8);
+    let mut chars = body.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.peek() {
+                Some('$' | '`' | '\\' | '\n') => {
+                    out.push('\\');
+                    out.push(chars.next().expect("peeked"));
+                }
+                _ => out.push_str("\\\\"),
+            },
+            '"' => out.push_str("\\\""),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// Unquoted text: a backslash quotes the next character; `\<newline>` joins lines.
 fn unescape_word(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -2097,6 +2181,34 @@ mod tests {
         assert_eq!(p("git commit -m $(echo \"x --no-verify\")")[0].args, ["commit", "-m", "x", "--no-verify"], "split as bash does");
         assert!(p("git commit \"$(cat flags)\"")[0].dynamic, "not after a value option");
         assert!(p("git log -m \"$(cat x)\"")[0].dynamic, "-m takes no value in git log");
+    }
+
+    #[test]
+    fn heredoc_bodies_convert_to_double_quoted_text() {
+        assert_eq!(heredoc_as_double_quoted("a \"b\" \\\" \\` \\$ \\x"), "a \\\"b\\\" \\\\\\\" \\` \\$ \\\\x");
+    }
+
+    #[test]
+    fn glued_quoted_option_values_are_not_dynamic() {
+        let got = p("git commit --message=\"$(cat msg)\" -q");
+        assert_eq!(got[0].args, ["commit", "--message=", "-q"]);
+        assert!(!got[0].dynamic);
+        let got = p("git commit -m\"$(cat msg)\"");
+        assert_eq!(got[0].args, ["commit", "-m"]);
+        assert!(!got[0].dynamic);
+        assert!(p("git commit --message=$(cat msg)")[0].dynamic, "unquoted");
+        assert!(p("git commit --fixup=\"$(cat x)\"")[0].dynamic, "not a listed value option");
+    }
+
+    #[test]
+    fn exporting_git_location_blocks_substitution() {
+        for cmd in [
+            "export GIT_DIR=../wt/.git; git push origin $(git branch --show-current)",
+            "GIT_WORK_TREE=../wt; git push origin $(git branch --show-current)",
+        ] {
+            assert!(calls(cmd).is_empty(), "{cmd}");
+        }
+        assert_eq!(calls("GIT_DIR=x git push origin $(git branch --show-current)").len(), 1, "a prefix applies to git push only");
     }
 
     #[test]
