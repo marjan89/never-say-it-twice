@@ -446,11 +446,14 @@ fn stopwords_inside_long_random_values_under_plain_names_stay_plain() {
     assert_untouched(&r, &format!("seed {seed} used"));
 }
 
-// ---- key list = gitleaks keywords + gate's password class + salt/seed/signing/hmac
-//      (operator ruling addition 2026-12-04) ----
+// ---- key list = gitleaks' keywords only (operator correction 2026-12-04,
+//      "keep the gitleaks"); a stated limit ----
 
 #[test]
-fn password_class_and_salt_seed_signing_hmac_keys_make_short_values_secret() {
+fn keys_outside_the_gitleaks_keywords_judge_short_values_as_plain() {
+    // Known limit: DB_PASS, MYSQL_PWD, SESSION_SALT and the like are not on
+    // gitleaks' keyword list, so a short value under them is plain (steps 3
+    // and 4). Written as an assignment in text, the patterns still catch it.
     let pw = format!("{}{}", "hunt", "er2");
     let keys = [
         "DB_PASS", "MYSQL_PWD", "SMTP_PASS", "REDIS_PASS", "ENCRYPTION_PASSPHRASE", "PRIVATE", "SENTRY_DSN", "DB_PW", "CARD_PIN",
@@ -458,13 +461,12 @@ fn password_class_and_salt_seed_signing_hmac_keys_make_short_values_secret() {
     ];
     for key in keys {
         let (_d, r) = dotenv_redactor(&[(".env", &format!("{key}={pw}\n"))]);
-        let out = r.redact(&format!("value {pw} here"));
-        assert_eq!(out.text, "value [REDACTED:dotenv] here", "under {key}");
+        assert_untouched(&r, &format!("value {pw} here"));
     }
-    // Stopwords inside the value do not make it plain under these keys.
-    let inside = format!("{}{}", "drag", "on42");
-    let (_d, r) = dotenv_redactor(&[(".env", &format!("ROOT_PASS={inside}\n"))]);
-    assert_dotenv_hidden(&r, "it is {} ok", &inside);
+    // A long random value under such a key is a secret by step 3.
+    let long = alnum(16, 24);
+    let (_d, r) = dotenv_redactor(&[(".env", &format!("DB_PASS={long}\n"))]);
+    assert_dotenv_hidden(&r, "value {} here", &long);
 }
 
 #[test]
