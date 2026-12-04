@@ -79,8 +79,8 @@ fn dotenv_values_are_redacted_anywhere() {
     assert!(!out.text.contains(&secret), "{:?}", out.text);
     assert!(!out.text.contains("quoted-value-123"), "{:?}", out.text);
     assert!(out.hits.iter().any(|h| h == "dotenv"), "{:?}", out.hits);
-    // Operator ruling 2026-12-04: every .env value, at any length.
-    assert!(out.text.ends_with("debug [REDACTED:dotenv]"), "short .env values are redacted too: {:?}", out.text);
+    // Operator ruling 2026-12-04 (key list): DEBUG=true is plain.
+    assert!(out.text.ends_with("debug true"), "plain .env values are not secrets: {:?}", out.text);
 }
 
 // ---- local-dev secrets gitleaks misses (adversarial review R3-6) ----
@@ -201,14 +201,19 @@ fn redaction_is_idempotent() {
     assert!(twice.hits.is_empty());
 }
 
-// ---- every .env value at any length (operator ruling 2026-12-04) ----
+// ---- .env values: gitleaks decides (operator ruling 2026-12-04, key list) ----
 //
-// "Whole token": a value whose first (last) character is a word character
+// A .env value is a secret when (1) a gitleaks rule matches `KEY=value`, or
+// (2) the key holds a gitleaks generic-api-key keyword (key, token, secret,
+// password, auth, api, ...) and the value is not trivial, or (3) the value is
+// as long and as random as the generic-api-key rule requires. Everything else
+// is plain and never redacted by value. Secrets are redacted at any length.
+//
+// "Whole token": a secret whose first (last) character is a word character
 // (letter, digit, `_`) is not matched where a word character comes right
-// before (after) it, so `3000` is not found in `30001` or `13000`, and the
+// before (after) it, so `test` is not found in `testing`, and the
 // one-letter value `q` not in `quick`. An edge that is not a word character
-// has no condition: `3000` is found in `localhost:3000`, and a value `-`
-// would be found in every hyphen.
+// has no condition.
 
 fn dotenv_redactor(files: &[(&str, &str)]) -> (tempfile::TempDir, Redactor) {
     let dir = tempfile::tempdir().unwrap();
@@ -237,9 +242,9 @@ fn assert_untouched(r: &Redactor, text: &str) {
 }
 
 #[test]
-fn dotenv_values_of_every_length_are_redacted_in_free_text() {
+fn secret_named_dotenv_values_of_every_length_are_redacted_in_free_text() {
     let values = ["q", "zq", "abc", "four", "fiver", "sixsix", "seven77"];
-    let env: String = values.iter().enumerate().map(|(i, v)| format!("V{i}={v}\n")).collect();
+    let env: String = values.iter().enumerate().map(|(i, v)| format!("V{i}_TOKEN={v}\n")).collect();
     let (_d, r) = dotenv_redactor(&[(".env", &env)]);
     for v in values {
         assert_dotenv_hidden(&r, "say {} now", v);
@@ -249,29 +254,25 @@ fn dotenv_values_of_every_length_are_redacted_in_free_text() {
 }
 
 #[test]
-fn dotenv_booleans_numbers_and_words_are_redacted() {
+fn plain_dotenv_values_are_not_redacted_by_value() {
     let env = "DEBUG=true\nPORT=3000\nRATIO=0.5\nNODE_ENV=test\nAPP=shop\nWORKERS=4\n";
     let (_d, r) = dotenv_redactor(&[(".env", env)]);
-    assert_dotenv_hidden(&r, "debug {} here", "true");
-    assert_dotenv_hidden(&r, "listen on localhost:{}", "3000");
-    assert_dotenv_hidden(&r, "ratio {}", "0.5");
-    assert_dotenv_hidden(&r, "cargo {}", "test");
-    assert_dotenv_hidden(&r, "the {} page", "shop");
-    assert_dotenv_hidden(&r, "use {} workers", "4");
+    assert_untouched(&r, "debug true here, listen on localhost:3000, ratio 0.5, cargo test, the shop page, use 4 workers");
 }
 
 #[test]
-fn dotenv_values_match_whole_tokens_only_at_any_length() {
-    let env = "PORT=3000\nNODE_ENV=test\nLETTER=q\nN=4\nAPP=shop\n";
+fn dotenv_secrets_match_whole_tokens_only_at_any_length() {
+    let env = "TEST_TOKEN=test\nLETTER_KEY=q\nN_SECRET=x4\nAPP_SECRET=zork\n";
     let (_d, r) = dotenv_redactor(&[(".env", env)]);
-    for text in ["port 30001 and 13000", "testing contest test_run retest", "quick aqua", "v4 404 x4y", "shopping workshop"] {
+    for text in ["testing contest test_run retest", "quick aqua", "ax4 x4y x40", "zorking workzork"] {
         assert_untouched(&r, text);
     }
+    assert_dotenv_hidden(&r, "port:{}/", "x4");
 }
 
 #[test]
-fn dotenv_values_with_regex_metacharacters_are_literal() {
-    let env = "A=a.b\nB=(x)\nC=a+b*\nD=[z]\nE=^$\nF=x|y\nG=\\d\n";
+fn dotenv_secrets_with_regex_metacharacters_are_literal() {
+    let env = "A_SECRET=a.b\nB_SECRET=(x)\nC_SECRET=a+b*\nD_SECRET=[z]\nE_SECRET=^$\nF_SECRET=x|y\nG_SECRET=\\d\n";
     let (_d, r) = dotenv_redactor(&[(".env", env)]);
     for v in ["a.b", "(x)", "a+b*", "[z]", "^$", "x|y", "\\d"] {
         assert_dotenv_hidden(&r, "see {} end", v);
@@ -283,14 +284,14 @@ fn dotenv_values_with_regex_metacharacters_are_literal() {
 }
 
 #[test]
-fn quoted_exported_and_repeated_dotenv_values() {
+fn quoted_exported_and_repeated_dotenv_secrets() {
     let (_d, r) = dotenv_redactor(&[
-        (".env", "QUOTED=\"two words\"\nSINGLE='ab'\nexport EXPORTED=ex\nSHARED=dup\n"),
-        (".env.local", "SHARED=dup\nOTHER=dup\n"),
-        ("apps/api/.env", "SHARED=dup\n"),
-        (".envrc", "export RC=rc1\n"),
+        (".env", "QUOTED_SECRET=\"zig zag\"\nSINGLE_TOKEN='ab'\nexport EXPORTED_KEY=ex\nSHARED_TOKEN=dup\n"),
+        (".env.local", "SHARED_TOKEN=dup\nOTHER_TOKEN=dup\n"),
+        ("apps/api/.env", "SHARED_TOKEN=dup\n"),
+        (".envrc", "export RC_SECRET=rc1\n"),
     ]);
-    assert_dotenv_hidden(&r, "said {} twice", "two words");
+    assert_dotenv_hidden(&r, "said {} twice", "zig zag");
     assert_dotenv_hidden(&r, "id {} x", "ab");
     assert_dotenv_hidden(&r, "an {} y", "ex");
     assert_dotenv_hidden(&r, "a {} z", "dup");
@@ -303,13 +304,13 @@ fn quoted_exported_and_repeated_dotenv_values() {
 #[test]
 fn empty_dotenv_values_redact_nothing() {
     // Whitespace-only counts as empty: redacting " " would hide every space.
-    let (_d, r) = dotenv_redactor(&[(".env", "EMPTY=\nQUOTED=\"\"\nSINGLE=''\nSPACES=\"  \"\nCOMMENT= # nothing\n")]);
+    let (_d, r) = dotenv_redactor(&[(".env", "EMPTY_TOKEN=\nQUOTED_TOKEN=\"\"\nSINGLE_TOKEN=''\nSPACES_TOKEN=\"  \"\nCOMMENT_TOKEN= # nothing\n")]);
     assert_untouched(&r, "a b  c, \"\" '' # nothing");
 }
 
 #[test]
-fn short_dotenv_values_inside_base64_text() {
-    let (_d, r) = dotenv_redactor(&[(".env", "DB_USER=app\nDB_PASS=ab1\n")]);
+fn short_dotenv_secrets_inside_base64_text() {
+    let (_d, r) = dotenv_redactor(&[(".env", "DB_USER=app\nDB_PASSWORD=ab1\n")]);
     // base64("app:ab1"), outside any Authorization context the patterns know
     let basic = "YXBwOmFiMQ==";
     let out = r.redact(&format!("blob {basic} end"));
@@ -317,9 +318,9 @@ fn short_dotenv_values_inside_base64_text() {
 }
 
 #[test]
-fn many_short_dotenv_values_are_all_found() {
+fn many_short_dotenv_secrets_are_all_found() {
     // 500 values, each in the text once: the combined search misses none.
-    let env: String = (0..500).map(|i| format!("K{i}=v{i}x\n")).collect();
+    let env: String = (0..500).map(|i| format!("K{i}_TOKEN=v{i}x\n")).collect();
     let (_d, r) = dotenv_redactor(&[(".env", &env)]);
     let text: String = (0..500).map(|i| format!("v{i}x ")).collect();
     let out = r.redact(&text);
@@ -327,16 +328,16 @@ fn many_short_dotenv_values_are_all_found() {
 }
 
 #[test]
-fn overlapping_dotenv_values_leave_no_piece() {
-    // "one two" and "two three" overlap in "one two three": both are covered.
-    let (_d, r) = dotenv_redactor(&[(".env", "A=\"one two\"\nB=\"two three\"\n")]);
-    assert_eq!(r.redact("x one two three y").text, "x [REDACTED:dotenv] y");
+fn overlapping_dotenv_secrets_leave_no_piece() {
+    // "one two" and "two six" overlap in "one two six": both are covered.
+    let (_d, r) = dotenv_redactor(&[(".env", "A_SECRET=\"one two\"\nB_SECRET=\"two six\"\n")]);
+    assert_eq!(r.redact("x one two six y").text, "x [REDACTED:dotenv] y");
 }
 
 #[test]
 fn short_secret_named_env_vars_keep_the_old_threshold() {
-    // The 2026-12-04 ruling covers .env files only: a short value of a
-    // secret-named variable of the hook process is still not a free word.
+    // The .env rulings of 2026-12-04 cover .env files only: a short value of
+    // a secret-named variable of the hook process is still not a free word.
     let dir = tempfile::tempdir().unwrap();
     let env = vec![("DB_PASSWORD".to_string(), "test".to_string())];
     let r = Redactor::with_env(dir.path(), env).unwrap();
@@ -344,10 +345,9 @@ fn short_secret_named_env_vars_keep_the_old_threshold() {
 }
 
 #[test]
-fn each_line_of_a_multi_line_dotenv_value_is_redacted_at_any_length() {
-    // reviewer-redact2: lines under 16 bytes survived (the old PEM-only filter).
-    let (_d, r) = dotenv_redactor(&[(".env", "F=\"line1zz\nab\n-----BEGIN X-----\"\n")]);
-    assert_dotenv_hidden(&r, "rule says {} here", "line1zz");
+fn each_line_of_a_multi_line_dotenv_secret_is_judged_and_redacted() {
+    let (_d, r) = dotenv_redactor(&[(".env", "F_SECRET=\"lnq1zz\nab\n-----BEGIN X-----\"\n")]);
+    assert_dotenv_hidden(&r, "rule says {} here", "lnq1zz");
     assert_dotenv_hidden(&r, "why {} there", "ab");
     // A PEM armor line is not a value of its own.
     assert_untouched(&r, "-----BEGIN X-----");

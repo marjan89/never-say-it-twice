@@ -1750,20 +1750,18 @@ mod tests {
     }
 
     #[test]
-    fn short_dotenv_values_are_redacted_as_free_words() {
-        // Operator ruling 2026-12-04: every .env value is redacted wherever it
-        // stands as a token, at any length ("cargo test" loses "test").
+    fn dotenv_values_are_judged_by_the_gitleaks_key_list() {
+        // Operator ruling 2026-12-04 (key list): DB_PASSWORD=test is a secret
+        // at any length ("cargo test" loses "test"); the others are plain:
+        // no keyword in the key and too short or not random enough, or a
+        // gitleaks stopword (github, localhost, cache).
         let dir = tempfile::tempdir().unwrap();
         let env = "DB_PASSWORD=test\nAWS_REGION=us-east-1\nAUTH_PROVIDER=github\nNEXTAUTH_URL=http://localhost:3000\nAPP_NAME=MyShopApp\nTZ=Europe/Berlin\nKEY_PREFIX=cache\n";
         std::fs::write(dir.path().join(".env"), env).unwrap();
         let r = Redactor::with_env(dir.path(), vec![]).unwrap();
         let text = "run cargo test in us-east-1 via github on http://localhost:3000 for MyShopApp in Europe/Berlin, cache prefix";
         let out = r.redact(text);
-        for value in ["test", "us-east-1", "github", "http://localhost:3000", "MyShopApp", "Europe/Berlin", "cache"] {
-            assert!(!out.text.contains(value), "{value:?} survived in {:?}", out.text);
-        }
-        assert!(out.text.starts_with("run cargo [REDACTED:dotenv] in "), "{:?}", out.text);
-        assert!(out.text.ends_with(", [REDACTED:dotenv] prefix"), "{:?}", out.text);
+        assert_eq!(out.text, text.replace("cargo test", "cargo [REDACTED:dotenv]"));
         let out = r.redact("DB_PASSWORD=test");
         assert!(!out.text.contains("test"), "{:?}", out.text);
     }
@@ -1771,7 +1769,7 @@ mod tests {
     #[test]
     fn known_values_match_whole_tokens_only() {
         let dir = tempfile::tempdir().unwrap();
-        let value = format!("{}{}", "postgres", "Adm"); // under 12 chars: word-like
+        let value = format!("{}{}", "pgAdm", "7x"); // under 12 chars: word-like; no gitleaks stopword
         std::fs::write(dir.path().join(".env"), format!("DB_PASSWORD={value}\n")).unwrap();
         let r = Redactor::with_env(dir.path(), vec![]).unwrap();
         let longer = format!("{value}Tool");
@@ -1954,7 +1952,7 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("apps/api")).unwrap();
         std::fs::create_dir_all(dir.path().join("build/x")).unwrap();
         let a = pw() + "root";
-        let b = pw() + "nested";
+        let b = pw() + "nstd"; // "nested" is a gitleaks stopword
         std::fs::write(dir.path().join(".env"), format!("API_TOKEN={a}\n")).unwrap();
         std::fs::write(dir.path().join("apps/api/.env.local"), format!("API_TOKEN={b}\n")).unwrap();
         std::fs::write(dir.path().join("build/x/.env"), format!("API_TOKEN={}build\n", pw())).unwrap();

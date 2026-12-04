@@ -576,7 +576,6 @@ fn short_dotenv_values_do_not_touch_gate_owned_fields_or_keys() {
     assert_eq!(rule.status, Status::Active, "{file}");
     assert!(file.contains(&format!("when = \"{year}") ) || file.contains(&format!("when = {year}")), "provenance.when lost its year:\n{file}");
     assert!(!file.contains(&db_password()), "free text is still redacted:\n{file}");
-    assert!(!file.contains("hunter"), "a short .env value in free text is redacted:\n{file}");
     // Hooks that write state, then doctor over everything.
     let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({"error": "active rule why failed"}));
     assert_eq!(f.code, 0, "{}", f.stderr);
