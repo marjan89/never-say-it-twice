@@ -395,6 +395,44 @@ fn exit_1_of_a_list_holding_a_grep_pipeline_is_a_failure() {
     assert!(asks_about("ls | grep app; make build", "Exit code 1"));
 }
 
+/// Operator decision (exploration probes): real runs asked "What does this
+/// failure teach us?" because `cat CLAUDE.md 2>/dev/null` exits 1 on a
+/// project without one. (1) test, [ and [[ alone never fail; (2) read-only
+/// probes (cat ls head tail wc stat file) whose stderr is discarded, mixed
+/// with tests, in lists or pipelines, are no failure on any exit.
+#[test]
+fn quiet_read_only_probes_and_tests_are_not_failures() {
+    for (command, code) in [
+        ("test -f CLAUDE.md", "Exit code 1"),
+        ("[ -d .claude ]", "Exit code 1"),
+        ("[[ -e notes.db ]]", "Exit code 2"),
+        ("cat CLAUDE.md 2>/dev/null", "Exit code 1"),
+        ("cat CLAUDE.md &>/dev/null", "Exit code 1"),
+        ("ls docs 2>/dev/null && cat docs/a.md 2>/dev/null", "Exit code 2"),
+        ("test -f x && cat x 2>/dev/null", "Exit code 1"),
+        ("cat a 2>/dev/null | head -5 2>/dev/null", "Exit code 1"),
+        ("stat x 2>/dev/null; file y 2>/dev/null; wc -l z 2>/dev/null; tail -3 w 2>/dev/null", "Exit code 1"),
+    ] {
+        assert!(!asks_about(command, code), "{command}");
+    }
+}
+
+#[test]
+fn errors_hidden_by_other_commands_or_shown_reads_are_failures() {
+    for command in [
+        "make test 2>/dev/null",
+        "ls x 2>/dev/null && npm run build 2>/dev/null",
+        "cat missing.txt",
+        "cat x 2>/dev/null | wc -l",
+        "cat $(ls) 2>/dev/null",
+        "ls; cat package.json 2>/dev/null",
+        "make build && cat x 2>/dev/null",
+        "(cat x 2>/dev/null)",
+    ] {
+        assert!(asks_about(command, "Exit code 1"), "{command}");
+    }
+}
+
 #[test]
 fn exit_1_of_a_pipeline_without_grep_is_a_failure() {
     assert!(asks_about("python3 t.py | tail", "Exit code 1"));

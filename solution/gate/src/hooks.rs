@@ -1371,6 +1371,15 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     // gate cannot tell which stage returned the 1, so a real exit 1 of
     // another stage in such a pipeline is not recorded either (accepted).
     let first_line = raw["error"].as_str().and_then(|e| e.lines().next());
+    // Operator decision (exploration probes): tests and read-only probes
+    // with stderr discarded (`cat CLAUDE.md 2>/dev/null`) failing only say
+    // "not there"; any exit code.
+    if tool == "Bash"
+        && let Some(command) = input["command"].as_str()
+        && shell::only_quiet_probes(command)
+    {
+        return Ok(ans);
+    }
     if tool == "Bash" && first_line == Some("Exit code 141") {
         return Ok(ans);
     }
