@@ -53,9 +53,9 @@ pub fn general_rules(rules: &[Rule]) -> Vec<&Rule> {
 
 /// The text with its managed block replaced (or appended, or removed when
 /// there are no general rules). Everything outside the block is kept.
-pub fn render(text: &str, rules: &[&Rule]) -> String {
+pub fn render(text: &str, lines: &[String]) -> String {
     let (before, after) = split(text);
-    if rules.is_empty() {
+    if lines.is_empty() {
         let mut out = before.trim_end_matches('\n').to_string();
         let rest = after.trim_start_matches('\n');
         if !rest.is_empty() {
@@ -69,8 +69,8 @@ pub fn render(text: &str, rules: &[&Rule]) -> String {
     }
     let mut block = String::from(BLOCK_START);
     block.push('\n');
-    for r in rules {
-        block.push_str(&line(r));
+    for l in lines {
+        block.push_str(l);
         block.push('\n');
     }
     block.push_str(BLOCK_END);
@@ -178,11 +178,18 @@ pub fn sync(store: &Store, config: &Config, rules: &[Rule]) -> Result<bool> {
         }
         Err(e) => return Err(e).context(format!("reading {}", path.display())),
     };
-    let new = render(&text, &general);
+    // Each line gate adds is redacted (a hand-edited rule file may hold a
+    // secret); the operator's own lines outside the block are left as they are.
+    let redactor = store.redactor()?;
+    let lines: Vec<String> = general
+        .iter()
+        .map(|r| redactor.redact(&line(r)).text)
+        .collect();
+    let new = render(&text, &lines);
     if new == text {
         return Ok(false);
     }
-    store.write_public(&path, &new)?;
+    store.write_project_file(&path, &new)?;
     Ok(true)
 }
 

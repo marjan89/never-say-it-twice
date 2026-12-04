@@ -555,7 +555,8 @@ fn user_prompt_submit(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
-    let rules = ctx.store.load_rules()?;
+    // A broken config is reported here too, not first at the next tool call.
+    let (_config, rules) = load(&ctx.store)?;
     if let Some(n) = broken_notice(&rules) {
         ans.context.push(n.clone());
         ans.notices.push(n);
@@ -623,7 +624,9 @@ pub fn has_rule_cue(prompt: &str) -> bool {
 /// and rule all become "rul").
 fn stem(word: &str) -> String {
     let mut w = word.to_string();
-    let sibilant_es = ["ses", "xes", "zes", "ches", "shes"].iter().any(|s| w.ends_with(s));
+    let sibilant_es = ["ses", "xes", "zes", "ches", "shes"]
+        .iter()
+        .any(|s| w.ends_with(s));
     for suffix in ["ing", "ed", "es", "s"] {
         if suffix == "es" && !sibilant_es {
             continue;
@@ -712,16 +715,15 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
         let parsed = shell::parse_with_redirects(&command, &env);
         let (invs, redirects) = match parsed {
             Ok(p) => p,
-            Err(e) => return unparsable(ctx, &config, &rules, &command, &format!("{e:?}"), ans),
+            Err(e) => return unparsable(ctx, &config, &rules, &command, &e, ans),
         };
-        let invs = if invs
-            .iter()
-            .any(|i| i.binary.rsplit('/').next() == Some("git"))
-        {
-            shell::expand_git_aliases(invs, &git_aliases(&ctx.store.root))
+        // Always: `git -c alias.p=push p` needs no repo alias to expand.
+        let aliases = if invs.iter().any(|i| i.binary == "git") {
+            git_aliases(&ctx.store.root)
         } else {
-            invs
+            HashMap::new()
         };
+        let invs = shell::expand_git_aliases(invs, &aliases);
 
         // gate's own commands.
         let calls = guard::gate_calls(&invs);
@@ -834,7 +836,7 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
         fingerprint = if hits.is_empty() {
             String::new()
         } else {
-            shell::fingerprint_command(&command).map_err(|e| anyhow!("fingerprint: {e:?}"))?
+            bash_fingerprint(&ctx.store, &command)?
         };
     } else {
         let file = ["file_path", "notebook_path", "path"]
@@ -904,13 +906,14 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
         fingerprint = if hits.is_empty() {
             String::new()
         } else {
-            let redacted = ctx.store.redactor()?.redact(&content).text;
+            // Triage 6: path + content after redaction, salted.
+            let redactor = ctx.store.redactor()?;
             let path = rel
                 .map(|r| r.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            hex::encode(<sha2::Sha256 as sha2::Digest>::digest(
-                format!("{tool}\0{path}\0{redacted}").as_bytes(),
-            ))
+            let path = redactor.redact(&path).text;
+            let content = redactor.redact(&content).text;
+            ctx.store.fingerprint(&[&tool, &path, &content])?
         };
     }
 
@@ -965,20 +968,49 @@ fn new_content(tool: &str, input: &Value) -> String {
     }
 }
 
-/// A Bash command gate could not parse: fail closed (or open) when a binary
-/// that has rules may be in it; ask when it may call gate itself.
+/// The pending-deny fingerprint of a Bash command: the command is redacted
+/// before it is normalized and hashed with the store's salt, so neither a
+/// secret nor a guessable hash of one reaches the store.
+fn bash_fingerprint(store: &Store, command: &str) -> Result<String> {
+    let redacted = store.redactor()?.redact(command).text;
+    match shell::fingerprint_command(&redacted) {
+        Ok(normalized) => store.fingerprint(&["Bash", &normalized]),
+        // The redaction marker can make a command unparsable; the redacted
+        // text itself is then the fingerprint input.
+        Err(_) => store.fingerprint(&["Bash-text", &redacted]),
+    }
+}
+
+/// A Bash command gate could not parse. Fail closed (or open, per config):
+/// on a syntax error when a binary that has rules may be in it; when gate
+/// cannot tell which program runs (an unresolvable command name or the
+/// parser's size limit), whenever any Bash rule exists. Ask when it may call
+/// gate itself.
 fn unparsable(
     ctx: &Ctx,
     config: &Config,
     rules: &Rules,
     command: &str,
-    error: &str,
+    parse_error: &shell::ParseError,
     mut ans: Answer,
 ) -> Result<Answer> {
+    let error = format!("{parse_error:?}");
     let binaries: Vec<String> = shell::binaries_best_effort(command)
         .into_iter()
         .map(|b| b.rsplit('/').next().unwrap_or(&b).to_string())
         .collect();
+    let bash_rules: Vec<String> = active(rules)
+        .filter(|r| gated(r) && r.violation.iter().any(|v| v.tool == "Bash"))
+        .map(rule_ref)
+        .collect();
+    if !matches!(parse_error, shell::ParseError::Syntax(_)) && !bash_rules.is_empty() {
+        let msg = format!(
+            "gate could not tell which program this runs ({error}), and this project has Bash rules: {}. \
+             Write the command name out literally so gate can check it.",
+            bash_rules.join("; ")
+        );
+        uncertain(config, &mut ans, msg);
+    }
     if binaries.iter().any(|b| b == "gate") {
         ans.decide(Decision::Ask, format!("gate could not parse this command ({error}) and it may run gate itself; the operator decides."));
     }
@@ -1225,8 +1257,7 @@ fn stop(ctx: &mut Ctx) -> Result<Answer> {
     if let Some(n) = broken_notice(&rules) {
         ans.notices.push(n);
     }
-    ans.notices
-        .extend(check_ends(ctx, &rules)?);
+    ans.notices.extend(check_ends(ctx, &rules)?);
     let rules = ctx.store.load_rules()?;
     claude_md::sync(&ctx.store, &config, &rules.rules)?;
 

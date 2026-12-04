@@ -1,7 +1,9 @@
 //! The store: `.claude/gate/` under the project root. See solution/docs/schema.md.
 //!
-//! Every write goes through one path: redaction, then a locked atomic write
-//! (temp file in the target directory + rename). Rule files are mirrored to a
+//! Every write goes through one path: redaction of each field before it is
+//! serialized (redacting serialized text could break its escaping), then a
+//! locked atomic write (temp file in the target directory + rename).
+//! Rule files are mirrored to a
 //! shadow copy outside the project (operator decision D4), so a `git checkout`
 //! or `rm` cannot quietly drop a rule or a promotion.
 
@@ -202,16 +204,51 @@ impl Store {
             fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
         }
         self.lock()?;
+        // gate's own fixed texts: nothing in them comes from outside.
         let config = self.dir.join("config.toml");
         if !config.exists() {
-            self.write_private(&config, DEFAULT_CONFIG)?;
+            self.write_file(&config, DEFAULT_CONFIG, Some(0o600))?;
         }
         let state_ignore = self.state_dir().join(".gitignore");
         if fs::read_to_string(&state_ignore).ok().as_deref() != Some("*\n") {
-            self.write_private(&state_ignore, "*\n")?;
+            self.write_file(&state_ignore, "*\n", Some(0o600))?;
         }
         self.gitignore_state()?;
+        self.salt()?;
         self.apply_modes()
+    }
+
+    /// A random per-store salt mixed into every fingerprint, so a pending
+    /// fingerprint cannot be matched against guessed commands. Created on
+    /// first use in state/salt (600); gone with the state, which only resets
+    /// pending denies.
+    pub fn salt(&self) -> Result<String> {
+        let path = self.state_dir().join("salt");
+        if let Ok(salt) = fs::read_to_string(&path)
+            && salt.trim().len() == 64
+        {
+            return Ok(salt.trim().to_string());
+        }
+        let mut bytes = [0u8; 32];
+        std::io::Read::read_exact(&mut File::open("/dev/urandom")?, &mut bytes)
+            .context("reading /dev/urandom for the fingerprint salt")?;
+        let salt = hex::encode(bytes);
+        // Not redacted: random hex can look like a key, and the salt is no secret
+        // of the project's.
+        self.write_file(&path, &format!("{salt}\n"), Some(0o600))?;
+        Ok(salt)
+    }
+
+    /// sha256 of the salt and `parts`, hex: the only form in which call
+    /// content reaches the store. `parts` must already be redacted.
+    pub fn fingerprint(&self, parts: &[&str]) -> Result<String> {
+        let mut hasher = Sha256::new();
+        hasher.update(self.salt()?.as_bytes());
+        for part in parts {
+            hasher.update([0u8]);
+            hasher.update(part.as_bytes());
+        }
+        Ok(hex::encode(hasher.finalize()))
     }
 
     fn gitignore_state(&self) -> Result<()> {
@@ -226,7 +263,7 @@ impl Store {
         }
         new.push_str(GITIGNORE_LINE);
         new.push('\n');
-        self.write_public(&path, &new)
+        self.write_project_file(&path, &new)
     }
 
     /// Take the advisory lock on `.lock` for the rest of this process.
@@ -356,13 +393,15 @@ impl Store {
         Ok(out)
     }
 
-    /// Redact, check that the redacted rule still validates with the same id,
-    /// write it and its shadow copy. Returns the ids of redaction rules that hit.
-    pub fn save_rule(&self, rule: &Rule) -> Result<Vec<String>> {
+    /// The rule as TOML with every field redacted, checked to still validate
+    /// with the same id. Returns the text and the redaction rules that hit.
+    pub fn redacted_rule(&self, rule: &Rule) -> Result<(String, Vec<String>)> {
         rule.validate()
             .map_err(|e| anyhow!("rule {}: {e}", rule.id))?;
-        let redacted = self.redactor()?.redact(&rule.to_toml());
-        let checked = Rule::from_toml(&redacted.text).map_err(|e| {
+        let mut value = toml::Value::try_from(rule).context("serializing the rule")?;
+        let hits = self.redact_value(&mut value)?;
+        let text = toml::to_string(&value).context("serializing the rule")?;
+        let checked = Rule::from_toml(&text).map_err(|e| {
             anyhow!(
                 "rule {}: redaction left an invalid rule ({e}); nothing was written",
                 rule.id
@@ -374,15 +413,33 @@ impl Store {
                 rule.id
             );
         }
-        self.write_file(&self.rule_path(&rule.id), &redacted.text, Some(0o600))?;
+        Ok((text, hits))
+    }
+
+    /// Redact, write the rule and its shadow copy. Returns the redaction
+    /// rules that hit.
+    pub fn save_rule(&self, rule: &Rule) -> Result<Vec<String>> {
+        let (text, hits) = self.redacted_rule(rule)?;
+        self.write_file(&self.rule_path(&rule.id), &text, Some(0o600))?;
         if let Some(shadow) = &self.shadow {
             self.write_file(
                 &shadow.join(format!("{}.toml", rule.id)),
-                &redacted.text,
+                &text,
                 Some(0o600),
             )?;
         }
-        Ok(redacted.hits)
+        Ok(hits)
+    }
+
+    /// Replace secrets in every string and table key of `value`, field by
+    /// field: redacting serialized text could break its escaping.
+    pub fn redact_value(&self, value: &mut toml::Value) -> Result<Vec<String>> {
+        let redactor = self.redactor()?;
+        let mut hits = vec![];
+        redact_toml(redactor, value, &mut hits);
+        hits.sort();
+        hits.dedup();
+        Ok(hits)
     }
 
     /// Delete a rule file and its shadow copy (a gate-made removal sticks).
@@ -452,27 +509,56 @@ impl Store {
             }
         }
         for rule in self.load_rules()?.rules {
-            let tree_text = fs::read_to_string(self.rule_path(&rule.id))?;
             let copy = shadow.join(format!("{}.toml", rule.id));
-            if fs::read_to_string(&copy).ok().as_deref() != Some(tree_text.as_str()) {
-                self.write_file(&copy, &tree_text, Some(0o600))?;
+            let saved = fs::read_to_string(&copy)
+                .ok()
+                .and_then(|t| Rule::from_toml(&t).ok());
+            if saved.as_ref() != Some(&rule) {
+                // A hand edit may hold a secret: the shadow gets the redacted form.
+                let (text, _) = self.redacted_rule(&rule)?;
+                self.write_file(&copy, &text, Some(0o600))?;
             }
         }
         Ok(notices)
     }
 
-    /// Write a store file (600), redacted.
-    pub fn write_private(&self, path: &Path, text: &str) -> Result<Vec<String>> {
-        let redacted = self.redactor()?.redact(text);
-        self.write_file(path, &redacted.text, Some(0o600))?;
-        Ok(redacted.hits)
+    /// Write a value as TOML (600), each field redacted before serializing.
+    pub fn write_toml<T: Serialize>(&self, path: &Path, value: &T) -> Result<Vec<String>> {
+        let mut value = toml::Value::try_from(value).context("serializing state")?;
+        let hits = self.redact_value(&mut value)?;
+        let text = toml::to_string(&value).context("serializing state")?;
+        self.write_file(path, &text, Some(0o600))?;
+        Ok(hits)
     }
 
-    /// Write a project file such as CLAUDE.md or .gitignore, redacted,
-    /// keeping its mode (644 when new).
-    pub fn write_public(&self, path: &Path, text: &str) -> Result<()> {
-        let redacted = self.redactor()?.redact(text);
-        self.write_file(path, &redacted.text, None)
+    /// Write values as JSON lines (600), each field redacted before serializing.
+    pub fn write_json_lines<T: Serialize>(&self, path: &Path, items: &[T]) -> Result<()> {
+        let redactor = self.redactor()?;
+        let mut text = String::new();
+        for item in items {
+            let mut value = serde_json::to_value(item).context("serializing state")?;
+            redact_json(redactor, &mut value);
+            text.push_str(&serde_json::to_string(&value)?);
+            text.push('\n');
+        }
+        self.write_file(path, &text, Some(0o600))
+    }
+
+    /// Write plain lines (600), each line redacted.
+    pub fn write_lines(&self, path: &Path, lines: &[String]) -> Result<()> {
+        let redactor = self.redactor()?;
+        let text: String = lines
+            .iter()
+            .map(|l| format!("{}\n", redactor.redact(l).text))
+            .collect();
+        self.write_file(path, &text, Some(0o600))
+    }
+
+    /// Write a project file such as CLAUDE.md or .gitignore, keeping its mode
+    /// (644 when new). The caller has redacted what gate adds; the rest of the
+    /// file is the operator's own text and is not changed.
+    pub fn write_project_file(&self, path: &Path, text: &str) -> Result<()> {
+        self.write_file(path, text, None)
     }
 
     /// Atomic write: a temp file in the target directory, then rename.
@@ -554,6 +640,38 @@ impl Store {
         path.strip_prefix(&self.root)
             .unwrap_or(path)
             .to_string_lossy()
+    }
+}
+
+fn redact_toml(redactor: &Redactor, value: &mut toml::Value, hits: &mut Vec<String>) {
+    match value {
+        toml::Value::String(s) => {
+            let r = redactor.redact(s);
+            hits.extend(r.hits);
+            *s = r.text;
+        }
+        toml::Value::Array(items) => items
+            .iter_mut()
+            .for_each(|v| redact_toml(redactor, v, hits)),
+        toml::Value::Table(table) => {
+            let old = std::mem::take(table);
+            for (key, mut v) in old {
+                let key = redactor.redact(&key);
+                hits.extend(key.hits);
+                redact_toml(redactor, &mut v, hits);
+                table.insert(key.text, v);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn redact_json(redactor: &Redactor, value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::String(s) => *s = redactor.redact(s).text,
+        serde_json::Value::Array(items) => items.iter_mut().for_each(|v| redact_json(redactor, v)),
+        serde_json::Value::Object(map) => map.values_mut().for_each(|v| redact_json(redactor, v)),
+        _ => {}
     }
 }
 

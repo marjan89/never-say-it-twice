@@ -144,8 +144,7 @@ impl<'a> State<'a> {
     }
 
     fn write_toml<T: Serialize>(&self, rel: &str, value: &T) -> Result<()> {
-        let text = toml::to_string(value).context("serializing state")?;
-        self.store.write_private(&self.path(rel), &text)?;
+        self.store.write_toml(&self.path(rel), value)?;
         Ok(())
     }
 
@@ -237,10 +236,7 @@ impl<'a> State<'a> {
         }
         let mut all = self.recalled(session)?;
         all.extend(ids.iter().cloned());
-        let text: String = all.iter().map(|id| format!("{id}\n")).collect();
-        self.store
-            .write_private(&self.recalled_path(session)?, &text)?;
-        Ok(())
+        self.store.write_lines(&self.recalled_path(session)?, &all)
     }
 
     pub fn clear_recalled(&self, session: &str) -> Result<()> {
@@ -268,9 +264,7 @@ impl<'a> State<'a> {
     }
 
     pub fn write_session(&self, session: &str, value: &Session) -> Result<()> {
-        let text = toml::to_string(value).context("serializing session")?;
-        self.store
-            .write_private(&self.session_path(session)?, &text)?;
+        self.store.write_toml(&self.session_path(session)?, value)?;
         Ok(())
     }
 
@@ -293,14 +287,8 @@ impl<'a> State<'a> {
     }
 
     fn write_failures(&self, all: &[Failure]) -> Result<()> {
-        let mut text = String::new();
-        for f in all {
-            text.push_str(&serde_json::to_string(f)?);
-            text.push('\n');
-        }
         self.store
-            .write_private(&self.path("failures.jsonl"), &text)?;
-        Ok(())
+            .write_json_lines(&self.path("failures.jsonl"), all)
     }
 
     pub fn add_failure(&self, failure: Failure) -> Result<()> {

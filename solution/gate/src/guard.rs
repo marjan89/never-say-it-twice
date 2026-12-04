@@ -231,10 +231,18 @@ pub fn store_violations(
     let store = real(store);
     let mut found = vec![];
     let mut cwds = vec![];
-    with_cwd(invs, cwd, |i, inv, cwd| {
+    with_cwd(invs, cwd, |_, inv, cwd| {
         cwds.push(cwd.to_path_buf());
         if basename(&inv.binary) == "gate" {
             return;
+        }
+        // A glob or substitution left out of the args: inside the store,
+        // anything not read-only may touch it.
+        if inv.dynamic && !reads_only(inv) && real(cwd).starts_with(&store) {
+            found.push(format!(
+                "`{}` with arguments gate cannot read runs inside gate's store",
+                inv.binary
+            ));
         }
         for arg in &inv.args {
             for word in path_words(arg) {
@@ -254,7 +262,6 @@ pub fn store_violations(
                 }
             }
         }
-        let _ = i;
     });
     for r in redirects {
         let Some(target) = &r.target else { continue };
