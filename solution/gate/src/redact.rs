@@ -1930,6 +1930,27 @@ mod tests {
     }
 
     #[test]
+    fn an_inherited_git_dir_does_not_hide_the_projects_env() {
+        let (project, other) = crate::gitexec::tests::project_and_other_repo();
+        std::fs::write(project.path().join(".env"), format!("API_TOKEN={}\n", pw() + "gitdir")).unwrap();
+        crate::gitexec::tests::rerun_with_env(
+            "redact::tests::child_finds_the_projects_env",
+            &[("GIT_DIR", &other.path().join(".git")), ("GIT_WORK_TREE", other.path()), ("GATE_TEST_PROJECT", project.path())],
+        );
+    }
+
+    #[test]
+    #[ignore = "run by an_inherited_git_dir_does_not_hide_the_projects_env with GIT_DIR set"]
+    fn child_finds_the_projects_env() {
+        assert!(std::env::var_os("GIT_DIR").is_some(), "run me through the parent test");
+        let project = std::env::var("GATE_TEST_PROJECT").unwrap();
+        let r = Redactor::with_env(Path::new(&project), vec![]).unwrap();
+        assert!(r.warnings().is_empty(), "{:?}", r.warnings());
+        let out = r.redact(&format!("value {}", pw() + "gitdir"));
+        assert!(!out.text.contains("gitdir"), "{:?}", out.text);
+    }
+
+    #[test]
     fn go_braces_become_literal() {
         assert_eq!(go_to_rust(r"^\$(?:\d+|{\d+})$"), r"^\$(?:\d+|\{\d+\})$");
         assert_eq!(go_to_rust(r"a{2,3}b{4}c{5,}"), r"a{2,3}b{4}c{5,}");

@@ -10,6 +10,14 @@
 //! - gives git no stdin, so it can never wait for input,
 //! - kills git after `timeout` and returns an error.
 //!
+//! It also drops inherited variables that would point git at another
+//! repository (`REPO_LOCATION_VARS`).
+//!
+//! Not covered: `-c` cannot disable a repo's `filter.<name>.clean` drivers,
+//! which `git status` and `git add` may run on changed files. gate uses
+//! `ls-files`, `merge-base` and `config`, which do not run filters; prefer
+//! those over `status` when adding a call.
+//!
 //! Any exit status is returned as `Ok`: callers read it (`merge-base
 //! --is-ancestor` answers "no" with exit 1). `check` turns a failure into an
 //! error with git's stderr.
@@ -32,9 +40,29 @@ pub const HARDENING: &[&str] = &[
     "protocol.allow=never",
 ];
 
+/// Variables that point git at some other repository. The hook may inherit
+/// them (a bare-repo dotfiles setup, or a git hook up the process tree); git
+/// would then list that repository, exit 0, and gate would never see the
+/// project's own files.
+pub const REPO_LOCATION_VARS: &[&str] = &[
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+    "GIT_CEILING_DIRECTORIES",
+    "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+];
+
 /// The hardened command, not yet started: `git <HARDENING> -C <dir> <args>`.
 pub fn command(dir: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new("git");
+    for var in REPO_LOCATION_VARS {
+        cmd.env_remove(var);
+    }
     cmd.arg("--no-pager")
         .args(HARDENING)
         .arg("-C")
@@ -42,6 +70,8 @@ pub fn command(dir: &Path, args: &[&str]) -> Command {
         .args(args)
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
+        // A partial clone must not try to fetch a missing object (protocol.allow=never would refuse anyway).
+        .env("GIT_NO_LAZY_FETCH", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -102,7 +132,7 @@ fn wait_with_timeout(mut child: Child, timeout: Duration, what: &str) -> anyhow:
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
@@ -123,6 +153,61 @@ mod tests {
             .collect();
         assert!(envs.contains(&("GIT_OPTIONAL_LOCKS".into(), "0".into())));
         assert!(envs.contains(&("GIT_TERMINAL_PROMPT".into(), "0".into())));
+    }
+
+    #[test]
+    fn repo_location_vars_are_removed() {
+        let cmd = command(Path::new("/x"), &["status"]);
+        let removed: Vec<String> = cmd.get_envs().filter(|(_, v)| v.is_none()).map(|(k, _)| k.to_string_lossy().into_owned()).collect();
+        for var in REPO_LOCATION_VARS {
+            assert!(removed.iter().any(|r| r == var), "{var} not removed");
+        }
+    }
+
+    /// Runs this test binary again with `env` set, executing only `test`
+    /// (an ignored test), so no test changes this process's environment.
+    pub fn rerun_with_env(test: &str, env: &[(&str, &Path)]) {
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", test, "--ignored", "--test-threads=1"]);
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let out = cmd.output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && text.contains("1 passed"), "{test} failed in the child:\n{text}{}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    /// Two repos: the project, and an `other` one that GIT_DIR points to.
+    pub fn project_and_other_repo() -> (tempfile::TempDir, tempfile::TempDir) {
+        let project = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        for dir in [&project, &other] {
+            assert!(Command::new("git").arg("-C").arg(dir.path()).args(["init", "-q"]).status().unwrap().success());
+        }
+        std::fs::write(project.path().join("project-file.txt"), "x").unwrap();
+        std::fs::write(other.path().join("other-file.txt"), "x").unwrap();
+        (project, other)
+    }
+
+    #[test]
+    fn an_inherited_git_dir_does_not_redirect_git() {
+        let (project, other) = project_and_other_repo();
+        rerun_with_env(
+            "gitexec::tests::child_lists_the_project",
+            &[("GIT_DIR", &other.path().join(".git")), ("GIT_WORK_TREE", other.path()), ("GATE_TEST_PROJECT", project.path())],
+        );
+    }
+
+    #[test]
+    #[ignore = "run by an_inherited_git_dir_does_not_redirect_git with GIT_DIR set"]
+    fn child_lists_the_project() {
+        assert!(std::env::var_os("GIT_DIR").is_some(), "run me through the parent test");
+        let project = std::env::var("GATE_TEST_PROJECT").unwrap();
+        let plain = Command::new("git").arg("-C").arg(&project).args(["ls-files", "-o"]).output().unwrap();
+        assert!(String::from_utf8_lossy(&plain.stdout).contains("other-file.txt"), "test setup: plain git should follow GIT_DIR");
+        let out = run(Path::new(&project), &["ls-files", "-o"], T).unwrap();
+        let listed = String::from_utf8_lossy(&out.stdout);
+        assert!(listed.contains("project-file.txt") && !listed.contains("other-file.txt"), "{listed}");
     }
 
     #[test]
