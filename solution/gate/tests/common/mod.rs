@@ -126,6 +126,10 @@ impl Out {
             .unwrap_or("")
             .to_string()
     }
+    /// The top-level systemMessage: what the operator is shown.
+    pub fn system_message(&self) -> String {
+        self.json()["systemMessage"].as_str().unwrap_or("").to_string()
+    }
     /// Stop hook: did gate block the stop?
     pub fn blocked_stop(&self) -> bool {
         self.json()["decision"].as_str() == Some("block")
@@ -275,9 +279,19 @@ impl Project {
     }
 
     /// One simple command: the launcher, an agent subcommand, plain words and
-    /// at most one `< file`. Any list, pipe, output redirect or substitution
-    /// could hide a second command, so `allow` is never correct for it.
+    /// at most one `< file` or one heredoc with a QUOTED delimiter (`<<'EOF'`,
+    /// whose body bash passes on literally, the form gate's own messages
+    /// give). Any list, pipe, output redirect, substitution or unquoted
+    /// heredoc could hide a second command, so `allow` is never correct for it.
     fn is_own_agent_command(&self, command: &str) -> bool {
+        let mut command = command;
+        if let Some((first, body)) = command.split_once('\n') {
+            let quoted = ["<<'EOF'", "<<\"EOF\""].iter().any(|op| first.trim_end().ends_with(op));
+            if !quoted || body.trim_end().lines().last() != Some("EOF") {
+                return false;
+            }
+            command = first.trim_end().trim_end_matches("<<'EOF'").trim_end_matches("<<\"EOF\"");
+        }
         if command.contains([';', '&', '|', '>', '`', '$', '\n', '(', ')']) {
             return false;
         }
