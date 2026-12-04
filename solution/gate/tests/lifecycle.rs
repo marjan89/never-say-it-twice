@@ -379,6 +379,14 @@ fn exit_1_of_a_pipeline_with_grep_is_not_a_failure() {
     }
 }
 
+/// reviewer-live: in `make build && ls | grep app` the exit 1 may come from
+/// make; only a command that is one pipeline (or a lone grep) is exempt.
+#[test]
+fn exit_1_of_a_list_holding_a_grep_pipeline_is_a_failure() {
+    assert!(asks_about("make build && ls | grep app", "Exit code 1"));
+    assert!(asks_about("ls | grep app; make build", "Exit code 1"));
+}
+
 #[test]
 fn exit_1_of_a_pipeline_without_grep_is_a_failure() {
     assert!(asks_about("python3 t.py | tail", "Exit code 1"));

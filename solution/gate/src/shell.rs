@@ -65,32 +65,30 @@ pub const MAX_STEPS: usize = 100_000;
 /// Wall-clock bound on top of MAX_STEPS.
 pub const DEADLINE: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// The stages of every pipeline (two or more stages) in the command, each
-/// stage as the invocations it runs (resolved as `parse` does).
-pub fn pipeline_stages(command: &str, env: &Env) -> Result<Vec<Vec<Invocation>>, ParseError> {
+/// When the whole command is ONE pipeline (two or more stages, nothing
+/// before or after it: no `&&`, `;`, ...), its stages, each as the
+/// invocations it runs (resolved as `parse` does). Otherwise None.
+pub fn single_pipeline_stages(command: &str, env: &Env) -> Result<Option<Vec<Vec<Invocation>>>, ParseError> {
     let tree = parse_tree(command)?;
-    let mut out = vec![];
-    let mut stack = vec![tree.root_node()];
-    let mut seen = 0usize;
-    while let Some(node) = stack.pop() {
-        seen += 1;
-        if seen > MAX_STEPS {
-            return Err(ParseError::Limit("too many syntax nodes".into()));
-        }
-        if node.kind() == "pipeline" {
-            let mut cursor = node.walk();
-            let stages: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
-            if stages.len() >= 2 {
-                for stage in stages {
-                    let text = &command[stage.byte_range()];
-                    out.push(parse(text, env)?);
-                }
-            }
-        }
-        let mut cursor = node.walk();
-        stack.extend(node.named_children(&mut cursor).collect::<Vec<_>>());
+    let root = tree.root_node();
+    let mut cursor = root.walk();
+    let top: Vec<Node> = root.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+    let [only] = top.as_slice() else {
+        return Ok(None);
+    };
+    if only.kind() != "pipeline" {
+        return Ok(None);
     }
-    Ok(out)
+    let mut cursor = only.walk();
+    let stages: Vec<Node> = only.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+    if stages.len() < 2 {
+        return Ok(None);
+    }
+    stages
+        .into_iter()
+        .map(|stage| parse(&command[stage.byte_range()], env))
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
 }
 
 pub fn parse(command: &str, env: &Env) -> Result<Vec<Invocation>, ParseError> {

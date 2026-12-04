@@ -322,7 +322,7 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
     if ctx.store.identity_unknown() {
-        let n = "gate: could not tell which repo this is (`git rev-list --max-parents=0 --all` failed or timed out); \
+        let n = "gate: could not tell which repo this is (`git rev-list --max-parents=0 --all --reflog` failed or timed out); \
                  the shadow copy of the rules is trusted as this project's. `gate doctor` shows why."
             .to_string();
         ans.context.push(n.clone());
@@ -1357,8 +1357,9 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     let tool = raw["tool_name"].as_str().unwrap_or("").to_string();
     let input = &raw["tool_input"];
     // Under pipefail (see PIPEFAIL_LINE) two exits are normal, not failures:
-    // 141, a reader such as head closed the pipe early; and 1 from a pipeline
-    // with a grep-family stage, which is grep finding no match. With pipefail
+    // 141, a reader such as head closed the pipe early; and 1 from a command
+    // that is one pipeline with a grep-family stage (or a lone grep), which
+    // is grep finding no match. With pipefail
     // gate cannot tell which stage returned the 1, so a real exit 1 of
     // another stage in such a pipeline is not recorded either (accepted).
     let first_line = raw["error"].as_str().and_then(|e| e.lines().next());
@@ -1423,9 +1424,12 @@ fn has_grep_stage(command: &str) -> bool {
     {
         return true;
     }
-    shell::pipeline_stages(command, &env)
-        .map(|stages| stages.iter().flatten().any(is_grep))
-        .unwrap_or(false)
+    // Only a command that is one pipeline: in `make build && ls | grep x`
+    // the exit 1 may be make's.
+    matches!(
+        shell::single_pipeline_stages(command, &env),
+        Ok(Some(stages)) if stages.iter().flatten().any(is_grep)
+    )
 }
 
 fn trim(s: &str, max: usize) -> String {
