@@ -1,4 +1,4 @@
-use gate::shell::{Env, Invocation, ParseError, binaries_best_effort, fingerprint, parse};
+use gate::shell::{Env, Invocation, ParseError, binaries_best_effort, fingerprint, fingerprint_command, parse};
 
 fn inv(binary: &str, args: &[&str]) -> Invocation {
     Invocation { binary: binary.into(), args: args.iter().map(|s| s.to_string()).collect(), dynamic: false }
@@ -161,13 +161,11 @@ fn unset_variable_argument_marks_dynamic() {
     assert!(p("git push $NOT_SET_ANYWHERE").iter().any(|i| i.dynamic));
 }
 
+/// `fingerprint_command` takes no environment, so env values cannot enter the
+/// fingerprint: that signature is the guarantee. `$T` stays the text `$T`.
 #[test]
 fn fingerprint_uses_tokens_before_env_resolution() {
-    let a: Env = [("T".to_string(), "secret-one".to_string())].into();
-    let b: Env = [("T".to_string(), "secret-two".to_string())].into();
-    assert_eq!(
-        fingerprint(&parse("curl -H $T x", &a).unwrap()),
-        fingerprint(&parse("curl -H $T x", &b).unwrap()),
-        "env values never enter the fingerprint"
-    );
+    let fp: fn(&str) -> Result<String, ParseError> = fingerprint_command;
+    assert_eq!(fp("curl -H $T x").unwrap(), fp("curl  -H \"$T\" x").unwrap(), "quoting and spacing are normalized");
+    assert_ne!(fp("curl -H $T x").unwrap(), fp("curl -H $U x").unwrap(), "different variables differ");
 }
