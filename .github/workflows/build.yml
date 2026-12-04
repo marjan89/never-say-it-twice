@@ -72,6 +72,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: cargo build
+        env:
+          # cc-rs would look for <arch>-linux-musl-gcc; musl-tools installs musl-gcc.
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
         run: cargo build --locked --release --target ${{ matrix.target }}
       - name: smoke test
         # Cross-built darwin-x64 runs under Rosetta on the arm64 runner.
@@ -94,7 +98,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          # The exact commit the binaries were built from, not the branch tip.
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -120,4 +125,6 @@ jobs:
             exit 0
           fi
           git commit -m "gate: binaries for ${GITHUB_SHA::12}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # Fails non-fast-forward if the branch moved since this build: loud,
+          # and the run for the newer commit commits its own binaries.
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"

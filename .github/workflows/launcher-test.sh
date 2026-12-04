@@ -5,7 +5,7 @@
 # Usage: sh .github/workflows/launcher-test.sh   (from the repo root)
 set -u
 
-repo=$(cd "$(dirname "$0")/../.." && pwd -P)
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd -P)
 work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 cp "$repo/solution/bin/gate" "$work/gate"
@@ -80,15 +80,38 @@ check "panic exit on session-start is loud, non-blocking" 1 "exited with status 
 fake 'echo "not valid" >&2; exit 1'
 check "a command's own error passes through" 1 "not valid" persist
 
+# A binary that cannot start: blocks only in a project that has rules.
+project="$work/project"
+mkdir -p "$project/.claude/gate/rules"
+export CLAUDE_PROJECT_DIR="$project"
+
 rm -rf "$platform_dir"
-check "missing binary on pre-tool-use blocks" 2 "no gate binary for this platform" hook pre-tool-use
-check "missing binary on user-prompt-submit is non-blocking" 1 "no gate binary" hook user-prompt-submit
-check "missing binary on a command" 2 "no gate binary" doctor
+check "no rules: missing binary on pre-tool-use does not block" 0 "" hook pre-tool-use
+total=$((total + 1))
+if [ "$LAST_OUT" = "{\"systemMessage\":\"gate: FAILED: no binary for $os-$arch; rules are not enforced in this project (none exist yet). See the README.\"}" ]; then
+    echo "ok   no rules: the operator gets a systemMessage"
+else
+    failures=$((failures + 1))
+    echo "FAIL systemMessage was: $LAST_OUT"
+fi
+check "no rules: missing binary on user-prompt-submit does not block" 0 "" hook user-prompt-submit
+check "missing binary on a command" 2 "no binary for" doctor
+
+printf 'id = "x"\n' >"$project/.claude/gate/rules/x.toml"
+check "rules: missing binary on pre-tool-use blocks" 2 "gate hook pre-tool-use: no binary for $os-$arch" hook pre-tool-use
+check "rules: missing binary on user-prompt-submit is non-blocking" 1 "no binary for" hook user-prompt-submit
 
 mkdir -p "$platform_dir"
 printf '#!/bin/sh\nexit 0\n' >"$platform_dir/gate"
 chmod -x "$platform_dir/gate"
-check "non-executable binary blocks" 2 "is not executable" hook pre-tool-use
+check "rules: non-executable binary blocks" 2 "is not executable" hook pre-tool-use
+
+# Not a valid executable (the shell's own complaint goes to stderr, hence ".").
+printf '\177ELF garbage' >"$platform_dir/gate"
+chmod +x "$platform_dir/gate"
+check "rules: a binary that fails to exec blocks" 2 "could not be started" hook pre-tool-use
+rm "$project/.claude/gate/rules/x.toml"
+check "no rules: a binary that fails to exec does not block" 0 "." hook pre-tool-use
 
 echo "launcher: $((total - failures)) of $total checks pass"
 [ "$failures" = 0 ]
