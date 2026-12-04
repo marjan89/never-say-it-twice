@@ -1780,13 +1780,20 @@ fn substitution_scripts(body: &str) -> Result<Vec<String>, ParseError> {
 }
 
 /// The index of the `)` closing the `(` at `open`, skipping quoted text,
-/// escapes and nested parentheses.
+/// escapes, comments and nested parentheses.
 fn closing_paren(chars: &[char], open: usize) -> Option<usize> {
     let mut depth = 0;
     let mut i = open;
     while i < chars.len() {
         match chars[i] {
             '\\' => i += 1,
+            // `#` starting a word comments out the rest of the line.
+            '#' if i > open && (chars[i - 1].is_whitespace() || ";&|(".contains(chars[i - 1])) => {
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                }
+                continue;
+            }
             '\'' => i += chars[i + 1..].iter().position(|&c| c == '\'')? + 1,
             '"' => {
                 i += 1;
@@ -2262,6 +2269,42 @@ mod tests {
         }
         assert!(!has_force_push("cat <<EOF\nprice: \\$(git push -f)\nEOF"), "escaped");
         assert!(matches!(parse("cat <<EOF\n$(git push -f\nEOF", &Env::new()), Err(ParseError::Syntax(_))));
+    }
+
+    /// B3 regressions: each failed on 4bf81f7 (checked).
+    #[test]
+    fn heredoc_double_quotes_inside_a_substitution_are_shell_quotes() {
+        let push_f = Invocation { binary: "git".into(), args: vec!["push".into(), "-f".into()], dynamic: false };
+        assert!(p("cat <<EOF\n$(git push \"-f\")\nEOF").contains(&push_f));
+    }
+
+    #[test]
+    fn heredoc_quotes_inside_backticks_are_shell_quotes() {
+        let push_f = Invocation { binary: "git".into(), args: vec!["push".into(), "-f".into()], dynamic: false };
+        assert!(p("cat <<EOF\n`git push \"-f\"`\nEOF").contains(&push_f));
+        assert!(p("cat <<EOF\n`git push '-f'`\nEOF").contains(&push_f));
+    }
+
+    #[test]
+    fn heredoc_pipeline_with_quotes_inside_a_substitution_parses() {
+        let got = parse("cat <<EOF\n$(echo \"a\" | sh -c \"git push -f\")\nEOF", &Env::new());
+        let got = got.expect("a valid command must parse");
+        assert!(got.contains(&Invocation { binary: "git".into(), args: vec!["push".into(), "-f".into()], dynamic: false }), "{got:?}");
+    }
+
+    #[test]
+    fn heredoc_substitution_does_not_end_inside_a_comment() {
+        assert!(has_force_push("cat <<EOF\n$(echo hi # a ) comment\ngit push -f)\nEOF"));
+        assert!(has_force_push("cat <<EOF\n$(echo a#b; git push -f)\nEOF"), "# inside a word is not a comment");
+    }
+
+    #[test]
+    fn heredoc_quoted_prose_outside_substitutions_is_text() {
+        let got = p("cat <<EOF\nrun \"git push -f\" and 'rm -rf x' later\nEOF");
+        assert_eq!(got, [Invocation { binary: "cat".into(), args: vec![], dynamic: false }]);
+        let got = p("cat <<EOF\nsay \"hi\" $(git status) \"git push -f\"\nEOF");
+        assert!(!got.iter().any(|i| i.args.first().is_some_and(|a| a == "push")), "{got:?}");
+        assert!(got.iter().any(|i| i.args == ["status"]), "{got:?}");
     }
 
     #[test]
