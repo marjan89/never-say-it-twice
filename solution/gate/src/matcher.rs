@@ -40,11 +40,8 @@ pub fn bash_uncertain(v: &Violation, inv: &Invocation) -> bool {
     // does the prefix match, could the dynamic word complete it, or does a
     // literal rule it out?
     let mut ruled_out = false;
-    let values = options_with_value(binary, wanted.first().map(String::as_str));
     for got in alignments(binary, inv) {
         match prefix_fit(&wanted, &got) {
-            // `git commit -m "$(…$X…)"`: the dynamic word is the message.
-            Fit::Matches if has_empty_value(&got[wanted.len()..], values) => ruled_out = true,
             Fit::Matches | Fit::Could => return true,
             Fit::Missing => {}
             Fit::No => ruled_out = true,
@@ -56,23 +53,16 @@ pub fn bash_uncertain(v: &Violation, inv: &Invocation) -> bool {
 }
 
 /// Subcommand options whose value is the next word (`git commit -h`,
-/// `git push -h`). A dynamic word there is a value, not an option.
-fn options_with_value(binary: &str, subcommand: Option<&str>) -> &'static [&'static str] {
+/// `git push -h`). `shell` uses it: a double-quoted dynamic word right
+/// after one of these is that option's value (one word, never an option),
+/// so it does not make the invocation dynamic. Unquoted, word splitting
+/// could turn it into several words, flags included.
+pub(crate) fn options_with_value(binary: &str, subcommand: Option<&str>) -> &'static [&'static str] {
     match (binary, subcommand) {
         ("git", Some("commit")) => &["-m", "-F", "-C", "--message", "--file", "--author", "--date"],
         ("git", Some("push")) => &["-o", "--push-option", "--repo", "--receive-pack"],
         _ => &[],
     }
-}
-
-/// Does a value-taking option stand without its value (last word, or
-/// followed by another option)? Then the dropped dynamic word is that value.
-/// Residual risk: several dynamic words, one filling the value and another
-/// holding a flag; parse marks only that some word was dynamic.
-fn has_empty_value(rest: &[String], values: &[&str]) -> bool {
-    rest.iter().enumerate().any(|(i, arg)| {
-        values.contains(&arg.as_str()) && rest.get(i + 1).is_none_or(|next| next.starts_with('-') && next.len() > 1)
-    })
 }
 
 enum Fit {
@@ -624,13 +614,13 @@ mod tests {
     struct Branch(String);
 
     impl crate::shell::Substituter for Branch {
-        fn run(&self, _argv: &[&str]) -> Option<String> {
+        fn run(&self, _dir: &Path, _argv: &[&str]) -> Option<String> {
             Some(format!("{}\n", self.0))
         }
     }
 
     fn with_branch(branch: &str, cmd: &str) -> Invocation {
-        crate::shell::parse_with(cmd, &crate::shell::Env::new(), &Branch(branch.to_string())).unwrap().0.remove(0)
+        crate::shell::parse_with(cmd, &crate::shell::Env::new(), Path::new("."), &Branch(branch.to_string())).unwrap().0.remove(0)
     }
 
     #[test]
@@ -650,12 +640,16 @@ mod tests {
         let force = bash_rule("git push", &["-f", "--force"], &[]);
         let parse = |cmd: &str| crate::shell::parse(cmd, &crate::shell::Env::new()).unwrap().remove(0);
         let commit = parse("git commit -m \"$(cat <<EOF\nFix $THING\nEOF\n)\"");
-        assert!(commit.dynamic);
+        assert!(!commit.dynamic, "a quoted -m value is one word");
         assert!(!bash_violates(&no_verify, &commit) && !bash_uncertain(&no_verify, &commit));
-        let pushed = parse("git push origin main -o \"$(cat opt)\"");
+        let pushed = parse("git push -o \"$(cat opt)\" origin");
         assert!(!bash_uncertain(&force, &pushed));
         let flags = parse("git push $(cat flags) origin");
         assert!(bash_uncertain(&force, &flags), "an unknown word that is no option value");
+        let unquoted = parse("git commit -m $(cat msg)");
+        assert!(bash_uncertain(&no_verify, &unquoted), "unquoted: word splitting may inject a flag");
+        let split = parse("git commit -m $(echo \"x --no-verify\")");
+        assert!(bash_violates(&no_verify, &split), "a literal output is split as bash does");
     }
 
     #[test]
