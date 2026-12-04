@@ -515,44 +515,47 @@ fn check_ends(ctx: &Ctx, rules: &Rules) -> Result<Vec<String>> {
     let root = &ctx.store.root;
     let mut notices = vec![];
     for rule in active(rules) {
+        // End conditions first: a met end wins over staleness. persist fills
+        // anchors from the scope paths, so "leave src/legacy alone until it
+        // is removed" anchors on the folder its own end condition watches.
         let mut change: Option<(Status, String)> = None;
-        for anchor in &rule.scope.anchors {
-            if !store::path_exists(root, anchor)? {
-                change = Some((
-                    Status::Stale,
-                    format!("anchor `{anchor}` matches no file any more"),
-                ));
+        for end in &rule.end {
+            let hit = match end {
+                End::Path { path, event } => {
+                    let exists = store::path_exists(root, path)?;
+                    match event {
+                        PathEvent::Deleted if !exists => {
+                            Some(format!("`{path}` no longer exists"))
+                        }
+                        PathEvent::Created if exists => Some(format!("`{path}` now exists")),
+                        _ => None,
+                    }
+                }
+                End::GitMerged { git_merged } => match git_merged_into_head(root, git_merged) {
+                    Ok(merged) => merged.then(|| format!("branch `{git_merged}` is merged")),
+                    Err(e) => {
+                        // The documented fallback: the rule is not ended, loudly.
+                        notices.push(format!(
+                            "gate: could not check whether `{git_merged}` is merged ({e:#}); rule {} stays active.",
+                            rule_ref(rule)
+                        ));
+                        None
+                    }
+                },
+                End::Tool { .. } | End::Prose { .. } => None,
+            };
+            if let Some(reason) = hit {
+                change = Some((Status::Ended, reason));
                 break;
             }
         }
         if change.is_none() {
-            for end in &rule.end {
-                let hit = match end {
-                    End::Path { path, event } => {
-                        let exists = store::path_exists(root, path)?;
-                        match event {
-                            PathEvent::Deleted if !exists => {
-                                Some(format!("`{path}` no longer exists"))
-                            }
-                            PathEvent::Created if exists => Some(format!("`{path}` now exists")),
-                            _ => None,
-                        }
-                    }
-                    End::GitMerged { git_merged } => match git_merged_into_head(root, git_merged) {
-                        Ok(merged) => merged.then(|| format!("branch `{git_merged}` is merged")),
-                        Err(e) => {
-                            // The documented fallback: the rule is not ended, loudly.
-                            notices.push(format!(
-                                "gate: could not check whether `{git_merged}` is merged ({e:#}); rule {} stays active.",
-                                rule_ref(rule)
-                            ));
-                            None
-                        }
-                    },
-                    End::Tool { .. } | End::Prose { .. } => None,
-                };
-                if let Some(reason) = hit {
-                    change = Some((Status::Ended, reason));
+            for anchor in &rule.scope.anchors {
+                if !store::path_exists(root, anchor)? {
+                    change = Some((
+                        Status::Stale,
+                        format!("anchor `{anchor}` matches no file any more"),
+                    ));
                     break;
                 }
             }

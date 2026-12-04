@@ -123,6 +123,32 @@ fn end_path_deleted_ends_rule() {
     assert!(p.rule_file(R1).contains("status = \"ended\""), "{}", p.rule_file(R1));
 }
 
+/// Job 2's core case: "leave src/legacy alone until it is removed". persist
+/// fills anchors from the scope path, so the anchor and the end condition
+/// name the same folder; when it goes, the met end condition wins over
+/// staleness.
+#[test]
+fn a_met_end_wins_over_a_missing_anchor() {
+    let p = Project::new();
+    p.write("src/legacy/old.rs", "");
+    p.start_turn("leave src/legacy alone until it is removed");
+    let stdin = "rule = \"Do not edit src/legacy\"\nwhy = \"being removed\"\n[scope]\npaths = [\"src/legacy/**\"]\n\
+                 [[end]]\npath = \"src/legacy/**\"\nevent = \"deleted\"\n";
+    let out = p.gate(&["persist"], stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let id = std::fs::read_dir(p.path(".claude/gate/rules")).unwrap().next().unwrap().unwrap().path();
+    let id = id.file_stem().unwrap().to_str().unwrap().to_string();
+    let saved = gate::schema::Rule::from_toml(&p.rule_file(&id)).unwrap();
+    assert_eq!(saved.scope.anchors, vec!["src/legacy/**".to_string()], "test setup: persist filled the anchor");
+    std::fs::remove_dir_all(p.path("src/legacy")).unwrap();
+    let out = p.hook_ok("session-start", "session_start", json!({}));
+    let file = p.rule_file(&id);
+    assert!(file.contains("status = \"ended\""), "{file}");
+    assert!(file.contains("no longer exists"), "{file}");
+    assert!(!file.contains("stale"), "{file}");
+    assert!(out.context().contains("ended"), "{}", out.context());
+}
+
 #[test]
 fn end_path_created_ends_rule() {
     let p = Project::new();
