@@ -10,9 +10,18 @@ use std::path::{Component, Path};
 /// `command` is a prefix of binary + args; `args_any`/`args_all` are exact
 /// tokens, with bundled short flags expanded (`-uf` holds `-f`).
 pub fn bash_violates(v: &Violation, inv: &Invocation) -> bool {
-    let Some(rest) = after_prefix(&v.command, inv) else { return false };
-    let holds = |pattern: &String| rest.iter().any(|arg| token_matches(pattern, arg));
-    (v.args_any.is_empty() || v.args_any.iter().any(holds)) && v.args_all.iter().all(holds)
+    let Some((binary, wanted)) = split_prefix(&v.command) else { return false };
+    if !same_binary(binary, &inv.binary) {
+        return false;
+    }
+    let values = short_options_with_value(binary, wanted.first().map(String::as_str));
+    alignments(binary, inv).iter().any(|got| {
+        got.starts_with(&wanted) && {
+            let rest = &got[wanted.len()..];
+            let holds = |pattern: &String| holds(pattern, rest, values);
+            (v.args_any.is_empty() || v.args_any.iter().any(holds)) && v.args_all.iter().all(holds)
+        }
+    })
 }
 
 /// The command prefix matches but no literal argument decides, and the
@@ -20,34 +29,56 @@ pub fn bash_violates(v: &Violation, inv: &Invocation) -> bool {
 /// A dynamic word may also stand where the prefix wants a subcommand
 /// (`git $(echo push) -f`): that is uncertain too.
 pub fn bash_uncertain(v: &Violation, inv: &Invocation) -> bool {
-    if !inv.dynamic || v.command.is_empty() || bash_violates(v, inv) {
+    if !inv.dynamic || bash_violates(v, inv) {
         return false;
     }
-    if after_prefix(&v.command, inv).is_some() {
-        return true;
-    }
-    let binary = basename(&v.command[0]);
-    if binary != inv.binary {
+    let Some((binary, wanted)) = split_prefix(&v.command) else { return false };
+    if !same_binary(binary, &inv.binary) {
         return false;
     }
-    let wanted = canonical(binary, &v.command[1..]);
-    let got = canonical(binary, &inv.args);
-    for (k, want) in wanted.iter().enumerate() {
-        match got.get(k) {
-            None => return true,
-            Some(token) if token.starts_with('-') => return true,
-            Some(token) if token != want => return false,
-            Some(_) => {}
+    // For each way the dropped dynamic word may sit among the arguments:
+    // does the prefix match, could the dynamic word complete it, or does a
+    // literal rule it out?
+    let mut ruled_out = false;
+    for got in alignments(binary, inv) {
+        match prefix_fit(&wanted, &got) {
+            Fit::Matches | Fit::Could => return true,
+            Fit::Missing => {}
+            Fit::No => ruled_out = true,
         }
     }
-    true
+    // Every reading ran out of words before the prefix was complete: the
+    // dynamic word may be the missing subcommand (`git $X`).
+    !ruled_out
+}
+
+enum Fit {
+    Matches,
+    /// An option sits where the prefix wants a word: the dynamic word may be it.
+    Could,
+    /// The arguments end before the prefix does.
+    Missing,
+    No,
+}
+
+fn prefix_fit(wanted: &[String], got: &[String]) -> Fit {
+    for (k, want) in wanted.iter().enumerate() {
+        match got.get(k) {
+            None => return Fit::Missing,
+            Some(token) if token == want => {}
+            Some(token) if token.starts_with('-') => return Fit::Could,
+            Some(_) => return Fit::No,
+        }
+    }
+    Fit::Matches
 }
 
 /// Does the invocation start with `prefix` (binary + subcommands)? Global
 /// options of the binary are skipped and built-in subcommand aliases are
 /// resolved, exactly as `bash_violates` does.
 pub fn command_matches(prefix: &[String], inv: &Invocation) -> bool {
-    after_prefix(prefix, inv).is_some()
+    let Some((binary, wanted)) = split_prefix(prefix) else { return false };
+    same_binary(binary, &inv.binary) && alignments(binary, inv).iter().any(|got| got.starts_with(&wanted))
 }
 
 /// Does new file content break the violation block's `content` regex?
@@ -71,10 +102,28 @@ pub fn in_scope(rule: &Rule, tool: &str, path: Option<&Path>) -> bool {
         return true;
     }
     let Some(path) = path else { return false };
-    let path: std::path::PathBuf = path.components().filter(|c| !matches!(c, Component::CurDir)).collect();
+    // `src/ui/../core/db.rs` is `src/core/db.rs`; a path that climbs out of
+    // the project is out of scope.
+    let mut normal = std::path::PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !normal.pop() {
+                    return false;
+                }
+            }
+            other => normal.push(other),
+        }
+    }
+    let path = normal;
     let mut globs = GlobSetBuilder::new();
     for pattern in &scope.paths {
-        match GlobBuilder::new(pattern.trim_start_matches("./")).literal_separator(true).build() {
+        let glob = GlobBuilder::new(pattern.trim_start_matches("./"))
+            .literal_separator(true)
+            .case_insensitive(cfg!(target_os = "macos")) // APFS ignores case
+            .build();
+        match glob {
             Ok(glob) => {
                 globs.add(glob);
             }
@@ -137,16 +186,40 @@ fn inflections(word: &str) -> Vec<String> {
 
 // ---- command prefix ----
 
-/// When `inv` starts with `prefix`, the arguments after it.
-fn after_prefix(prefix: &[String], inv: &Invocation) -> Option<Vec<String>> {
+/// The rule's binary and its canonical subcommand words.
+fn split_prefix(prefix: &[String]) -> Option<(&str, Vec<String>)> {
     let (binary, wanted) = prefix.split_first()?;
     let binary = basename(binary);
-    if binary != inv.binary {
-        return None;
+    Some((binary, canonical(binary, wanted)))
+}
+
+/// macOS file systems ignore case, so `GIT push` runs git there.
+fn same_binary(rule: &str, invoked: &str) -> bool {
+    if cfg!(target_os = "macos") { rule.eq_ignore_ascii_case(invoked) } else { rule == invoked }
+}
+
+/// Never equal to a real argument: stands for a dropped dynamic word.
+const DYNAMIC_WORD: &str = "\u{0}dynamic";
+
+/// The canonical arguments of `inv`, read every way the dynamic words
+/// `parse` dropped could have sat. `git -C $(pwd) status` arrives as
+/// `[-C, status]`; read as written, `status` would be the value of `-C`.
+/// So for each global option that takes a value, also read it with the
+/// dynamic word as that value.
+fn alignments(binary: &str, inv: &Invocation) -> Vec<Vec<String>> {
+    let mut readings = vec![canonical(binary, &inv.args)];
+    if inv.dynamic {
+        let with_value = global_options_with_value(binary);
+        let end = global_options_end(binary, &inv.args);
+        for (i, arg) in inv.args[..end].iter().enumerate() {
+            if with_value.contains(&arg.as_str()) {
+                let mut args = inv.args.clone();
+                args.insert(i + 1, DYNAMIC_WORD.to_string());
+                readings.push(canonical(binary, &args));
+            }
+        }
     }
-    let wanted = canonical(binary, wanted);
-    let got = canonical(binary, &inv.args);
-    got.starts_with(&wanted).then(|| got[wanted.len()..].to_vec())
+    readings
 }
 
 fn basename(path: &str) -> &str {
@@ -178,14 +251,10 @@ fn canonical(binary: &str, args: &[String]) -> Vec<String> {
 /// Index of the first argument after the binary's global options
 /// (`git -C dir -c k=v --no-pager push` -> the index of `push`).
 pub fn global_options_end(binary: &str, args: &[String]) -> usize {
-    let with_value: &[&str] = match binary {
-        "git" => GIT_OPTIONS_WITH_VALUE,
-        "npm" => NPM_OPTIONS_WITH_VALUE,
-        "pnpm" => PNPM_OPTIONS_WITH_VALUE,
-        "yarn" => YARN_OPTIONS_WITH_VALUE,
-        "cargo" => CARGO_OPTIONS_WITH_VALUE,
-        _ => return 0,
-    };
+    if !matches!(binary, "git" | "npm" | "pnpm" | "yarn" | "cargo") {
+        return 0;
+    }
+    let with_value = global_options_with_value(binary);
     let mut i = 0;
     while let Some(arg) = args.get(i) {
         if binary == "cargo" && i == 0 && arg.starts_with('+') {
@@ -197,6 +266,17 @@ pub fn global_options_end(binary: &str, args: &[String]) -> usize {
         }
     }
     i.min(args.len())
+}
+
+fn global_options_with_value(binary: &str) -> &'static [&'static str] {
+    match binary {
+        "git" => GIT_OPTIONS_WITH_VALUE,
+        "npm" => NPM_OPTIONS_WITH_VALUE,
+        "pnpm" => PNPM_OPTIONS_WITH_VALUE,
+        "yarn" => YARN_OPTIONS_WITH_VALUE,
+        "cargo" => CARGO_OPTIONS_WITH_VALUE,
+        _ => &[],
+    }
 }
 
 // Global options that take the next word as their value. Options written
@@ -285,14 +365,36 @@ const CARGO_ALIASES: &[(&str, &[&str])] =
 
 // ---- argument tokens ----
 
+/// Short options whose value may be glued on (`-mfix`, `-uno`): a bundle
+/// stops at them. From `git commit -h` and `git push -h`.
+fn short_options_with_value(binary: &str, subcommand: Option<&str>) -> &'static str {
+    match (binary, subcommand) {
+        ("git", Some("commit")) => "mFCctuS",
+        ("git", Some("push")) => "o",
+        _ => "",
+    }
+}
+
+/// Does any argument hold the rule's token? Options are only looked for
+/// before a lone `--`; after it every word is an operand.
+fn holds(pattern: &str, args: &[String], values: &str) -> bool {
+    let options_end = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    let searched = if pattern.starts_with('-') { &args[..options_end] } else { args };
+    searched.iter().any(|arg| token_matches(pattern, arg, values))
+}
+
 /// Does one argument hold the rule's token?
 /// - a glob (`+*`) matches the whole argument;
-/// - `-f` is held by a bundle of short flags (`-uf`);
+/// - `-f` is held by a bundle of short flags (`-uf`), up to the first
+///   letter that takes a glued value (`values`) or a non-letter (`-i.bak`
+///   holds `-i`; `-mfix` does not hold `-f` for git commit);
 /// - `--force` is matched by `--force=…` and by an abbreviation of at
 ///   least three letters that ends inside a word (`--forc`), as git and
 ///   getopt accept. An abbreviation ending at a `-` (`--force` for
-///   `--force-with-lease`) is a complete option of its own, not a prefix.
-fn token_matches(pattern: &str, arg: &str) -> bool {
+///   `--force-with-lease`) is a complete option of its own, not a prefix;
+/// - other words compare as paths: `migrations/` and `./migrations` are
+///   `migrations`.
+fn token_matches(pattern: &str, arg: &str, values: &str) -> bool {
     if arg == pattern {
         return true;
     }
@@ -300,11 +402,18 @@ fn token_matches(pattern: &str, arg: &str) -> bool {
         return GlobBuilder::new(pattern).literal_separator(false).build().is_ok_and(|g| g.compile_matcher().is_match(arg));
     }
     if let Some(flag) = short_flag(pattern) {
-        return arg.len() > 2
-            && arg.starts_with('-')
-            && !arg.starts_with("--")
-            && arg[1..].chars().all(|c| c.is_ascii_alphanumeric())
-            && arg[1..].contains(flag);
+        if arg.len() < 3 || !arg.starts_with('-') || arg.starts_with("--") {
+            return false;
+        }
+        for c in arg[1..].chars() {
+            if c == flag {
+                return true;
+            }
+            if !c.is_ascii_alphanumeric() || values.contains(c) {
+                return false;
+            }
+        }
+        return false;
     }
     if pattern.starts_with("--") && pattern.len() > 2 && arg.starts_with("--") && !pattern.contains('=') {
         let name = arg.split('=').next().unwrap_or(arg);
@@ -313,7 +422,16 @@ fn token_matches(pattern: &str, arg: &str) -> bool {
         }
         return name.len() >= 5 && pattern.starts_with(name) && pattern.as_bytes()[name.len()] != b'-';
     }
+    if !pattern.starts_with('-') && !arg.starts_with('-') {
+        return as_path(pattern) == as_path(arg);
+    }
     false
+}
+
+fn as_path(word: &str) -> &str {
+    let word = word.strip_prefix("./").unwrap_or(word);
+    let trimmed = word.trim_end_matches('/');
+    if trimmed.is_empty() { word } else { trimmed }
 }
 
 fn short_flag(pattern: &str) -> Option<char> {
@@ -363,12 +481,12 @@ mod tests {
 
     #[test]
     fn long_flag_abbreviations() {
-        assert!(token_matches("--force", "--forc"));
-        assert!(token_matches("--force", "--for"));
-        assert!(!token_matches("--force", "--fo"));
-        assert!(!token_matches("--force-with-lease", "--force"), "a whole option is not an abbreviation");
-        assert!(token_matches("--exec", "--exec=foo"));
-        assert!(!token_matches("--force", "--forced"));
+        assert!(token_matches("--force", "--forc", ""));
+        assert!(token_matches("--force", "--for", ""));
+        assert!(!token_matches("--force", "--fo", ""));
+        assert!(!token_matches("--force-with-lease", "--force", ""), "a whole option is not an abbreviation");
+        assert!(token_matches("--exec", "--exec=foo", ""));
+        assert!(!token_matches("--force", "--forced", ""));
     }
 
     #[test]
@@ -387,6 +505,86 @@ mod tests {
         let mut other = inv("gitk");
         other.dynamic = true;
         assert!(!bash_uncertain(&v, &other));
+    }
+
+    fn bash_rule(command: &str, args_any: &[&str], args_all: &[&str]) -> Violation {
+        Violation {
+            tool: "Bash".into(),
+            command: prefix(command),
+            args_any: args_any.iter().map(|s| s.to_string()).collect(),
+            args_all: args_all.iter().map(|s| s.to_string()).collect(),
+            content: None,
+            hint: "h".into(),
+        }
+    }
+
+    fn dynamic(cmd: &str) -> Invocation {
+        Invocation { dynamic: true, ..inv(cmd) }
+    }
+
+    #[test]
+    fn dynamic_value_of_a_global_option_does_not_shift_the_subcommand() {
+        let push = bash_rule("git push", &["-f", "--force"], &[]);
+        let commit = bash_rule("git commit", &["-n", "--no-verify"], &[]);
+        // git -C $(pwd) status  /  git -C "$(git rev-parse --show-toplevel)" log --oneline
+        for cmd in ["git -C status", "git -C log --oneline"] {
+            assert!(!bash_uncertain(&push, &dynamic(cmd)), "{cmd}");
+            assert!(!bash_uncertain(&commit, &dynamic(cmd)), "{cmd}");
+            assert!(!bash_violates(&push, &dynamic(cmd)), "{cmd}");
+        }
+        // git -C $(pwd) push -f  /  git -C $(pwd) push $(x)
+        assert!(bash_violates(&push, &dynamic("git -C push -f")));
+        assert!(bash_uncertain(&push, &dynamic("git -C push origin")));
+        assert!(command_matches(&prefix("git push"), &dynamic("git -C push")));
+    }
+
+    #[test]
+    fn glued_values_end_a_bundle() {
+        let no_verify = bash_rule("git commit", &["-n"], &[]);
+        assert!(!bash_violates(&no_verify, &inv("git commit -uno -m x")), "-uno is -u with value no");
+        assert!(!bash_violates(&no_verify, &inv("git commit -mnote")));
+        assert!(bash_violates(&no_verify, &inv("git commit -anm x")));
+        let in_place = bash_rule("sed", &["-i"], &[]);
+        assert!(bash_violates(&in_place, &inv("sed -i.bak s/a/b/ f")));
+        assert!(bash_violates(&in_place, &inv("sed -Ei s/a/b/ f")));
+    }
+
+    #[test]
+    fn options_after_double_dash_are_operands() {
+        let push = bash_rule("git push", &["-f"], &[]);
+        assert!(!bash_violates(&push, &inv("git push origin -- -f")));
+        assert!(bash_violates(&push, &inv("git push -f origin -- x")));
+    }
+
+    #[test]
+    fn path_tokens_compare_as_paths() {
+        let rm = bash_rule("rm", &[], &["-r", "migrations"]);
+        for cmd in ["rm -rf migrations/", "rm -rf ./migrations", "rm -r ./migrations/"] {
+            assert!(bash_violates(&rm, &inv(cmd)), "{cmd}");
+        }
+        assert!(!bash_violates(&rm, &inv("rm -rf migrations-old")));
+    }
+
+    #[test]
+    fn scope_paths_are_normalized() {
+        let rule = Rule::from_toml(
+            "schema = 1\nid = \"0193a2f4-0000-7000-8000-000000000001\"\nrule = \"r\"\nwhy = \"w\"\n\
+             [scope]\npaths = [\"src/ui/**\"]\n\
+             [provenance]\nwho = \"T\"\nwhen = 2026-12-04T16:47:53Z\nsource = \"operator\"\n",
+        )
+        .unwrap();
+        let scoped = |p: &str| in_scope(&rule, "Edit", Some(Path::new(p)));
+        assert!(scoped("./src/ui/a.rs"));
+        assert!(scoped("src/core/../ui/a.rs"));
+        assert!(!scoped("src/ui/../core/db.rs"));
+        assert!(!scoped("../src/ui/a.rs"), "outside the project");
+        assert_eq!(scoped("SRC/UI/a.rs"), cfg!(target_os = "macos"));
+    }
+
+    #[test]
+    fn binary_case_follows_the_file_system() {
+        let push = bash_rule("git push", &["-f"], &[]);
+        assert_eq!(bash_violates(&push, &inv("GIT push -f")), cfg!(target_os = "macos"));
     }
 
     #[test]
