@@ -502,7 +502,7 @@ impl Allowlist {
         let stopword_hit = has_stopwords
             && if whole_stopwords {
                 let secret = f.secret.to_lowercase();
-                self.stopwords.iter().any(|w| *w == secret)
+                self.stopwords.contains(&secret)
             } else {
                 self.stopword_inside(f.secret)
             };
