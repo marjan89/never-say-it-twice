@@ -1,5 +1,5 @@
 {
-  "description": "gate: keeps the project's rules as TOML and enforces them from hooks",
+  "description": "gate: keeps the project's rules as TOML and enforces them from hooks. Fails closed: PreToolUse sets onFailure 'block' (verified on Claude Code 2.1.311: a missing hook command blocked the tool call), and bin/gate turns a crashed or missing binary into exit 2 on tool hooks, exit 1 with a loud message on session-start/user-prompt-submit/stop (2 would erase the prompt or loop Stop).",
   "hooks": {
     "SessionStart": [
       {
