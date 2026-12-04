@@ -1493,7 +1493,8 @@ fn stop(ctx: &mut Ctx) -> Result<Answer> {
              why = \"...\" (add [scope] or [[violation]] when it applies only to some files or commands), then `EOF`. \
              {FORBID} \
              Before saving, read the whole CLAUDE.md and the rules gate has shown you: if the new rule replaces or \
-             contradicts one, list that rule's id in supersedes = [\"...\"]. If the operator corrected a breach of an \
+             contradicts one, list that rule's id in supersedes = [\"...\"]. If it contradicts a hand-written line in \
+             CLAUDE.md, change that line so CLAUDE.md does not say both. If the operator corrected a breach of an \
              existing rule, report it as a gate violation instead: `{l} violation <id> --session {session}`. \
              If there is nothing to keep, run `{l} persist --none --session {session}`."
         ));

@@ -272,6 +272,20 @@ fn stop_says_a_forbidding_rule_needs_a_violation_block() {
     assert!(stop.reason().contains("A rule that forbids a command or text needs a [[violation]] block"), "{}", stop.reason());
 }
 
+/// Job 5 (approved by main): gate does not edit hand-written CLAUDE.md
+/// lines (D2), so Stop asks the model to change one the new rule contradicts.
+#[test]
+fn stop_asks_to_change_a_contradicted_hand_written_line() {
+    let p = Project::new();
+    p.start_turn("from now on tests run with make test, not python3 -m unittest");
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(
+        stop.reason().contains("If it contradicts a hand-written line in CLAUDE.md, change that line so CLAUDE.md does not say both."),
+        "{}",
+        stop.reason()
+    );
+}
+
 /// The model put `source` at the top level after reading `(source = "operator")`.
 #[test]
 fn the_claude_md_import_offer_puts_source_under_provenance() {
