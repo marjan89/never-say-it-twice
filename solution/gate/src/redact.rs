@@ -1860,16 +1860,18 @@ mod tests {
     #[test]
     fn dotenv_values_are_judged_by_the_gitleaks_key_list() {
         // Operator ruling 2026-12-04 (key list): DB_PASSWORD=test is a secret
-        // at any length ("cargo test" loses "test"); the others are plain:
-        // no keyword in the key and too short or not random enough, or a
-        // gitleaks stopword (github, localhost, cache).
+        // at any length ("cargo test" loses "test"), and so is the NEXTAUTH_URL
+        // value (an `auth` key; its stopwords "local" and "host" are only
+        // inside it). The others are plain: no keyword in the key and too
+        // short or not random enough, or a stopword as the whole value
+        // (github, cache).
         let dir = tempfile::tempdir().unwrap();
         let env = "DB_PASSWORD=test\nAWS_REGION=us-east-1\nAUTH_PROVIDER=github\nNEXTAUTH_URL=http://localhost:3000\nAPP_NAME=MyShopApp\nTZ=Europe/Berlin\nKEY_PREFIX=cache\n";
         std::fs::write(dir.path().join(".env"), env).unwrap();
         let r = Redactor::with_env(dir.path(), vec![]).unwrap();
         let text = "run cargo test in us-east-1 via github on http://localhost:3000 for MyShopApp in Europe/Berlin, cache prefix";
         let out = r.redact(text);
-        assert_eq!(out.text, text.replace("cargo test", "cargo [REDACTED:dotenv]"));
+        assert_eq!(out.text, text.replace("cargo test", "cargo [REDACTED:dotenv]").replace("http://localhost:3000", "[REDACTED:dotenv]"));
         let out = r.redact("DB_PASSWORD=test");
         assert!(!out.text.contains("test"), "{:?}", out.text);
     }
