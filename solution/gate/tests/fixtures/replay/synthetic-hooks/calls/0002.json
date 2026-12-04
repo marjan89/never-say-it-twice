@@ -1,0 +1,29 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
+  "time": 1796412983,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "c0ef0bb34018dae41e6460fb2cea093e5abab29707d080ba6fef384780112849",
+  "data_pre": null,
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
+      "copied_at_call": 2
+    }
+  },
+  "store": "b25bb1fd44b627104477a773ca97e57c70f9f664ab276c6f1b10f7d82944d0c3",
+  "data_post": null
+}

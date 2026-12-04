@@ -1,0 +1,29 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PreToolUse\",\n  \"tool_name\": \"Write\",\n  \"tool_input\": {\n    \"file_path\": \"{{PROJECT}}/notes.txt\",\n    \"content\": \"hello\"\n  },\n  \"tool_use_id\": \"toolu_014eMSxATtkgTgqYirk2Xfb1\"\n}\n",
+  "time": 1796412991,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "0fcdab685a9402171ca1826355c258664da69d6b42bcd4129b1c7cbba8f9825e",
+  "data_pre": "db3d1b27cb55a6e32718d980db0df7bec898a9ece4031960404b7bac58a7581f",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
+      "copied_at_call": 8
+    }
+  },
+  "store": "56e61db0d53ad7a8ba986a74f24c618145bd1da6d5bc0835af57b208954fdd02",
+  "data_post": "db3d1b27cb55a6e32718d980db0df7bec898a9ece4031960404b7bac58a7581f"
+}

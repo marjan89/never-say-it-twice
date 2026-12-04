@@ -1,0 +1,2 @@
+{"message":{"content":"never force-push to main, a force-push lost commits last week","role":"user"},"promptId":"4c4bddc5-8f4c-4513-9bb5-56370d917d06","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"4886ce8c-d48f-4e5c-b6b2-19d15132afa9"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"4c4bddc5-8f4c-4513-9bb5-56370d917d06","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"de09e102-9365-4151-92d8-01cf5beed59a"}

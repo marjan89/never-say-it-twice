@@ -1,0 +1,29 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PreToolUse\",\n  \"tool_name\": \"Bash\",\n  \"tool_input\": {\n    \"command\": \"git push --force origin main\",\n    \"description\": \"List a directory that should not exist\"\n  },\n  \"tool_use_id\": \"toolu_01Mo3jupR5k49i1nnnR79c3S\"\n}\n",
+  "time": 1796412986,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: this retry broke rule [01a2428e-cbe2-728a-89c6-7a33244a1425] Never force-push to main and was counted (1 of 2); at 2 the rule becomes hard.\",\"hookEventName\":\"PreToolUse\"}}\n",
+  "stderr": "",
+  "pre": "46fcb4c10396b1d3057de05aaa68c27342215b1c0eb603446a93de03756ed08f",
+  "data_pre": "db3d1b27cb55a6e32718d980db0df7bec898a9ece4031960404b7bac58a7581f",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
+      "copied_at_call": 5
+    }
+  },
+  "store": "442cfb127e08e25a3e91b53c3344e02213c61b7fc178bcd9290cc223c9231586",
+  "data_post": "db3d1b27cb55a6e32718d980db0df7bec898a9ece4031960404b7bac58a7581f"
+}

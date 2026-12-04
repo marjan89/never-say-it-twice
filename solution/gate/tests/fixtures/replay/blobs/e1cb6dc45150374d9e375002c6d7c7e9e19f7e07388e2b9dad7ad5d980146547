@@ -1,0 +1,4 @@
+# gate configuration. See solution/docs/schema.md in the gate plugin.
+schema = 1
+fail_mode = "closed"     # closed | open: a call gate cannot parse, to a binary that has rules
+promote_after = 2        # violations before a soft rule becomes hard
