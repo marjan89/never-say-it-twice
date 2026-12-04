@@ -12,20 +12,20 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
-  "time": 1796418590,
+  "time": 1796423952,
   "exit": 0,
   "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n  [scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n  [[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n  [[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\n  A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n  A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
   "stderr": "",
-  "pre": "ee549a25a2a9bc3c9a9ccf7215dd45652e17068196c5b093c226d08f4a0aa6bf",
-  "data_pre": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "pre": "2d9d2ab24197ce9018c3112539f5ebe1e287eaa4fbcb69687751712fc9d3d6bb",
+  "data_pre": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "60efbf53e66bdc0e8c8e602b1449c6d0f174c8c51aefc313532638f6abc5de77",
+      "blob": "07082d1a8ff21ea48276fbbfc5f63aeda613a38cb325895da30063bb58a0f768",
       "copied_at_call": 19
     }
   },
-  "store": "02d9422f24085ecdde1705a8dc13866e1cd28ad0d100b4bbd9feced682ac3c17",
-  "data_post": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "store": "a902ca94560b7e24dd79d192be2590baccaa96432db56a000e33638ad183367a",
+  "data_post": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

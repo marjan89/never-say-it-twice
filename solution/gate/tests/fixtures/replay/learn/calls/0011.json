@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"NOTES_ENV=test python3 -m unittest discover -s tests -t . -v 2>&1\",\"description\":\"Run unit tests in test environment\"},\"tool_response\":{\"stdout\":\"test_starts_empty (tests.test_db.DbTest.test_starts_empty) ... ok\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01TxTkBpbCnd5wxcFpfGtugm\",\"duration_ms\":173}\n",
-  "time": 1796418572,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"011efb85-4134-4992-9d57-9707d6fca5e0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"NOTES_ENV=test python3 -m unittest discover -v 2>&1\",\"description\":\"Run unit tests with test environment set\"},\"tool_response\":{\"stdout\":\"test_starts_empty (tests.test_db.DbTest.test_starts_empty) ... ok\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nOK\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01KGZ3fZ8N7qs33jjLKPdies\",\"duration_ms\":76}\n",
+  "time": 1796423937,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "9cc0f9342b565c068ee6c96bbdbfd75f64bb198df9e820810236001e60338930",
+  "pre": "f5bf1caa074f673efe90c7014eff418b662ecc39c175121bacc5a0f0b0e43980",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "f55f126953c82b808cd50f195ea63d3cf3fb11207d7f6994d95392d3a8616e2b",
+      "blob": "c5eccf1d9ca3647228c7c73ec301de4026d2d8067021a0dbd75f159059c7c092",
       "copied_at_call": 11
     }
   },
-  "store": "094663e70670cd40b0fa0a48219d2d1976923af50294fe736b287cd21cf00382",
+  "store": "7575586baf4450e88e945f6080ce7d446b90aaa101b82483591f92b73a082f46",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

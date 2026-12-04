@@ -1,5 +1,0 @@
-d 700 - gate
-d 700 - gate/{{PROJECT_HASH}}
-f 600 c0dc19251cddb305035c23e3b20c0b27a04fb0dedda92efd1a79700a03577f9b gate/{{PROJECT_HASH}}/repo
-d 700 - gate/{{PROJECT_HASH}}/rules
-f 600 bb835a86a1484a419b2c61e4641fe26438c1732fdf06bb64b0e68aa41d000067 gate/{{PROJECT_HASH}}/rules/01a242e4-4518-75d5-a942-502bd43763cb.toml
