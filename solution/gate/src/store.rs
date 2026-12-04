@@ -1,0 +1,658 @@
+//! The store: `.claude/gate/` under the project root. See solution/docs/schema.md.
+//!
+//! Every write goes through one path: redaction, then a locked atomic write
+//! (temp file in the target directory + rename). Rule files are mirrored to a
+//! shadow copy outside the project (operator decision D4), so a `git checkout`
+//! or `rm` cannot quietly drop a rule or a promotion.
+
+use crate::redact::Redactor;
+use crate::schema::Rule;
+use anyhow::{Context, Result, anyhow, bail};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::cell::OnceCell;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+pub const STORE_DIR: &str = ".claude/gate";
+/// The line gate adds to the project's .gitignore.
+pub const GITIGNORE_LINE: &str = ".claude/gate/state/";
+const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
+
+pub const DEFAULT_CONFIG: &str = r#"# gate configuration. See solution/docs/schema.md in the gate plugin.
+schema = 1
+fail_mode = "closed"     # closed | open: a call gate cannot parse, to a binary that has rules
+promote_after = 2        # violations before a soft rule becomes hard
+"#;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FailMode {
+    #[default]
+    Closed,
+    Open,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub schema: u32,
+    #[serde(default)]
+    pub fail_mode: FailMode,
+    #[serde(default = "default_promote_after")]
+    pub promote_after: u32,
+    /// Where the managed block goes, relative to the project root. Unset:
+    /// `./CLAUDE.md` or `./.claude/CLAUDE.md`, whichever the project keeps.
+    #[serde(default)]
+    pub claude_md: Option<String>,
+}
+
+fn default_promote_after() -> u32 {
+    2
+}
+
+impl Default for Config {
+    fn default() -> Config {
+        Config {
+            schema: 1,
+            fail_mode: FailMode::Closed,
+            promote_after: 2,
+            claude_md: None,
+        }
+    }
+}
+
+/// A rule file that could not be loaded: never skipped silently.
+#[derive(Debug, Clone)]
+pub struct Broken {
+    pub file: PathBuf,
+    pub error: String,
+}
+
+#[derive(Debug, Default)]
+pub struct Rules {
+    pub rules: Vec<Rule>,
+    pub broken: Vec<Broken>,
+}
+
+impl Rules {
+    pub fn get(&self, id: &str) -> Option<&Rule> {
+        self.rules.iter().find(|r| r.id == id)
+    }
+
+    /// One line per broken file, for loud messages.
+    pub fn broken_report(&self) -> String {
+        self.broken
+            .iter()
+            .map(|b| format!("{}: {}", b.file.display(), b.error))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+/// What a dry run would have written or deleted.
+#[derive(Debug, Clone)]
+pub enum Planned {
+    Write { path: PathBuf, text: String },
+    Delete { path: PathBuf },
+}
+
+pub struct Store {
+    pub root: PathBuf,
+    pub dir: PathBuf,
+    pub dry_run: bool,
+    redactor: OnceCell<Redactor>,
+    shadow: Option<PathBuf>,
+    lock: Option<File>,
+    planned: std::cell::RefCell<Vec<Planned>>,
+}
+
+/// The project root: CLAUDE_PROJECT_DIR, else the git toplevel of `cwd`.
+/// Never the raw cwd: a hook started in a subdirectory must find the same store.
+pub fn project_root(cwd: Option<&Path>) -> Result<PathBuf> {
+    if let Some(dir) = std::env::var_os("CLAUDE_PROJECT_DIR").filter(|d| !d.is_empty()) {
+        let dir = PathBuf::from(dir);
+        if !dir.is_dir() {
+            bail!("CLAUDE_PROJECT_DIR={} is not a directory", dir.display());
+        }
+        return Ok(dir);
+    }
+    let cwd = match cwd {
+        Some(c) => c.to_path_buf(),
+        None => std::env::current_dir().context("current directory")?,
+    };
+    let out = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(&cwd)
+        .output()
+        .with_context(|| format!("running git in {}", cwd.display()))?;
+    if !out.status.success() {
+        bail!(
+            "cannot find the project: CLAUDE_PROJECT_DIR is not set and {} is not inside a git repository",
+            cwd.display()
+        );
+    }
+    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+}
+
+impl Store {
+    pub fn open(root: &Path) -> Store {
+        let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+        let shadow = std::env::var_os("CLAUDE_PLUGIN_DATA")
+            .filter(|d| !d.is_empty())
+            .map(|data| {
+                let digest = hex::encode(Sha256::digest(root.to_string_lossy().as_bytes()));
+                PathBuf::from(data).join("gate").join(digest).join("rules")
+            });
+        Store {
+            dir: root.join(STORE_DIR),
+            root,
+            dry_run: false,
+            redactor: OnceCell::new(),
+            shadow,
+            lock: None,
+            planned: Default::default(),
+        }
+    }
+
+    pub fn exists(&self) -> bool {
+        self.dir.is_dir()
+    }
+
+    pub fn rules_dir(&self) -> PathBuf {
+        self.dir.join("rules")
+    }
+
+    pub fn state_dir(&self) -> PathBuf {
+        self.dir.join("state")
+    }
+
+    pub fn rule_path(&self, id: &str) -> PathBuf {
+        self.rules_dir().join(format!("{id}.toml"))
+    }
+
+    pub fn has_shadow(&self) -> bool {
+        self.shadow.is_some()
+    }
+
+    pub fn redactor(&self) -> Result<&Redactor> {
+        if let Some(r) = self.redactor.get() {
+            return Ok(r);
+        }
+        let r = Redactor::new(&self.root).context("loading the secret redactor")?;
+        Ok(self.redactor.get_or_init(|| r))
+    }
+
+    /// Writes and deletions a dry run skipped, in order.
+    pub fn planned(&self) -> Vec<Planned> {
+        self.planned.borrow().clone()
+    }
+
+    /// Create what is missing, re-apply modes, gitignore the state. Idempotent.
+    pub fn init(&mut self) -> Result<()> {
+        if self.dry_run {
+            return Ok(());
+        }
+        refuse_symlink(&self.dir)?;
+        for dir in [self.dir.clone(), self.rules_dir(), self.state_dir()] {
+            fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+        }
+        self.lock()?;
+        let config = self.dir.join("config.toml");
+        if !config.exists() {
+            self.write_private(&config, DEFAULT_CONFIG)?;
+        }
+        let state_ignore = self.state_dir().join(".gitignore");
+        if fs::read_to_string(&state_ignore).ok().as_deref() != Some("*\n") {
+            self.write_private(&state_ignore, "*\n")?;
+        }
+        self.gitignore_state()?;
+        self.apply_modes()
+    }
+
+    fn gitignore_state(&self) -> Result<()> {
+        let path = self.root.join(".gitignore");
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        if text.lines().any(|l| l.trim() == GITIGNORE_LINE) {
+            return Ok(());
+        }
+        let mut new = text;
+        if !new.is_empty() && !new.ends_with('\n') {
+            new.push('\n');
+        }
+        new.push_str(GITIGNORE_LINE);
+        new.push('\n');
+        self.write_public(&path, &new)
+    }
+
+    /// Take the advisory lock on `.lock` for the rest of this process.
+    /// Waits up to 10 s, then fails loud rather than writing unlocked.
+    pub fn lock(&mut self) -> Result<()> {
+        if self.lock.is_some() || self.dry_run {
+            return Ok(());
+        }
+        let path = self.dir.join(".lock");
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .mode(0o600)
+            .open(&path)
+            .with_context(|| format!("opening {}", path.display()))?;
+        let start = Instant::now();
+        loop {
+            match fs4::FileExt::try_lock(&file) {
+                Ok(()) => break,
+                Err(fs4::TryLockError::WouldBlock) if start.elapsed() < LOCK_TIMEOUT => {
+                    std::thread::sleep(Duration::from_millis(20))
+                }
+                Err(fs4::TryLockError::WouldBlock) => bail!(
+                    "another gate process has held {} for {}s; nothing was written",
+                    path.display(),
+                    LOCK_TIMEOUT.as_secs()
+                ),
+                Err(fs4::TryLockError::Error(e)) => {
+                    return Err(e).context(format!("locking {}", path.display()));
+                }
+            }
+        }
+        self.lock = Some(file);
+        Ok(())
+    }
+
+    /// 700 on every directory and 600 on every file of the store (git does not
+    /// keep modes). A symlink inside the store is refused: chmod would follow it.
+    pub fn apply_modes(&self) -> Result<()> {
+        if !self.exists() || self.dry_run {
+            return Ok(());
+        }
+        set_modes(&self.dir)?;
+        if let Some(shadow) = &self.shadow
+            && let Some(project) = shadow.parent()
+            && project.exists()
+        {
+            set_modes(project)?;
+        }
+        Ok(())
+    }
+
+    pub fn config(&self) -> Result<Config> {
+        let path = self.dir.join("config.toml");
+        let text = match fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Config::default()),
+            Err(e) => return Err(e).context(format!("reading {}", path.display())),
+        };
+        let config: Config =
+            toml::from_str(&text).with_context(|| format!("{} is not valid", path.display()))?;
+        if config.schema != crate::schema::SCHEMA_VERSION {
+            bail!(
+                "{}: schema = {} is not supported",
+                path.display(),
+                config.schema
+            );
+        }
+        if config.promote_after == 0 {
+            bail!("{}: promote_after must be 1 or more", path.display());
+        }
+        Ok(config)
+    }
+
+    /// Every `rules/*.toml`. A file that does not parse, does not validate, or
+    /// whose id differs from its file name is reported in `broken`.
+    pub fn load_rules(&self) -> Result<Rules> {
+        let mut out = Rules::default();
+        let dir = self.rules_dir();
+        let entries = match fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+            Err(e) => return Err(e).context(format!("reading {}", dir.display())),
+        };
+        let mut paths: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        paths.sort();
+        for path in paths {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if name.starts_with('.') {
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("toml") {
+                out.broken.push(Broken {
+                    file: path,
+                    error: "not a .toml rule file".into(),
+                });
+                continue;
+            }
+            let text = match fs::read_to_string(&path) {
+                Ok(t) => t,
+                Err(e) => {
+                    out.broken.push(Broken {
+                        file: path,
+                        error: e.to_string(),
+                    });
+                    continue;
+                }
+            };
+            match Rule::from_toml(&text) {
+                Ok(rule) if path.file_stem().and_then(|s| s.to_str()) == Some(rule.id.as_str()) => {
+                    out.rules.push(rule)
+                }
+                Ok(rule) => out.broken.push(Broken {
+                    file: path,
+                    error: format!("id {:?} does not match the file name", rule.id),
+                }),
+                Err(e) => out.broken.push(Broken {
+                    file: path,
+                    error: e.to_string(),
+                }),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Redact, check that the redacted rule still validates with the same id,
+    /// write it and its shadow copy. Returns the ids of redaction rules that hit.
+    pub fn save_rule(&self, rule: &Rule) -> Result<Vec<String>> {
+        rule.validate()
+            .map_err(|e| anyhow!("rule {}: {e}", rule.id))?;
+        let redacted = self.redactor()?.redact(&rule.to_toml());
+        let checked = Rule::from_toml(&redacted.text).map_err(|e| {
+            anyhow!(
+                "rule {}: redaction left an invalid rule ({e}); nothing was written",
+                rule.id
+            )
+        })?;
+        if checked.id != rule.id {
+            bail!(
+                "rule {}: redaction changed the rule id; nothing was written",
+                rule.id
+            );
+        }
+        self.write_file(&self.rule_path(&rule.id), &redacted.text, Some(0o600))?;
+        if let Some(shadow) = &self.shadow {
+            self.write_file(
+                &shadow.join(format!("{}.toml", rule.id)),
+                &redacted.text,
+                Some(0o600),
+            )?;
+        }
+        Ok(redacted.hits)
+    }
+
+    /// Delete a rule file and its shadow copy (a gate-made removal sticks).
+    pub fn delete_rule(&self, id: &str) -> Result<()> {
+        if let Some(shadow) = &self.shadow {
+            self.remove_file(&shadow.join(format!("{id}.toml")))?;
+        }
+        self.remove_file(&self.rule_path(id))
+    }
+
+    /// D4: restore rules and promotions that disappeared outside gate, and
+    /// bring the shadow up to date with every other change. Returns notices.
+    pub fn sync_shadow(&self) -> Result<Vec<String>> {
+        let Some(shadow) = &self.shadow else {
+            return Ok(vec![]);
+        };
+        if self.dry_run {
+            return Ok(vec![]);
+        }
+        let mut notices = vec![];
+        let shadow_files = match fs::read_dir(shadow) {
+            Ok(e) => e
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .collect::<Vec<_>>(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
+            Err(e) => return Err(e).context(format!("reading {}", shadow.display())),
+        };
+        for path in shadow_files {
+            if path.extension().and_then(|e| e.to_str()) != Some("toml") {
+                continue;
+            }
+            let text =
+                fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+            let saved = match Rule::from_toml(&text) {
+                Ok(r) => r,
+                Err(e) => {
+                    notices.push(format!(
+                        "gate: shadow copy {} is unreadable ({e})",
+                        path.display()
+                    ));
+                    continue;
+                }
+            };
+            let tree = self.rule_path(&saved.id);
+            if !tree.exists() {
+                self.write_file(&tree, &text, Some(0o600))?;
+                notices.push(format!(
+                    "gate: restored rule [{}] \"{}\": it was removed outside gate. Only `gate prune` removes rules.",
+                    saved.id, saved.rule
+                ));
+                continue;
+            }
+            let Ok(current) = fs::read_to_string(&tree) else {
+                continue;
+            };
+            let Ok(mut current_rule) = Rule::from_toml(&current) else {
+                continue;
+            };
+            if saved.promotion.is_some() && current_rule.promotion.is_none() {
+                current_rule.promotion = saved.promotion.clone();
+                self.save_rule(&current_rule)?;
+                notices.push(format!(
+                    "gate: restored the hard promotion of rule [{}] \"{}\": it was removed outside gate. \
+                     Only `gate demote` removes a promotion.",
+                    saved.id, saved.rule
+                ));
+            }
+        }
+        for rule in self.load_rules()?.rules {
+            let tree_text = fs::read_to_string(self.rule_path(&rule.id))?;
+            let copy = shadow.join(format!("{}.toml", rule.id));
+            if fs::read_to_string(&copy).ok().as_deref() != Some(tree_text.as_str()) {
+                self.write_file(&copy, &tree_text, Some(0o600))?;
+            }
+        }
+        Ok(notices)
+    }
+
+    /// Write a store file (600), redacted.
+    pub fn write_private(&self, path: &Path, text: &str) -> Result<Vec<String>> {
+        let redacted = self.redactor()?.redact(text);
+        self.write_file(path, &redacted.text, Some(0o600))?;
+        Ok(redacted.hits)
+    }
+
+    /// Write a project file such as CLAUDE.md or .gitignore, redacted,
+    /// keeping its mode (644 when new).
+    pub fn write_public(&self, path: &Path, text: &str) -> Result<()> {
+        let redacted = self.redactor()?.redact(text);
+        self.write_file(path, &redacted.text, None)
+    }
+
+    /// Atomic write: a temp file in the target directory, then rename.
+    /// `text` must already be redacted.
+    fn write_file(&self, path: &Path, text: &str, mode: Option<u32>) -> Result<()> {
+        if self.dry_run {
+            self.planned.borrow_mut().push(Planned::Write {
+                path: path.to_path_buf(),
+                text: text.to_string(),
+            });
+            return Ok(());
+        }
+        let dir = path
+            .parent()
+            .ok_or_else(|| anyhow!("{} has no parent directory", path.display()))?;
+        let private = dir.starts_with(&self.dir)
+            || self
+                .shadow
+                .as_ref()
+                .is_some_and(|s| dir.starts_with(s.parent().unwrap_or(s)));
+        let mut builder = fs::DirBuilder::new();
+        builder.recursive(true);
+        if private {
+            builder.mode(0o700);
+        }
+        builder
+            .create(dir)
+            .with_context(|| format!("creating {}", dir.display()))?;
+        refuse_symlink(path)?;
+        let mode = match mode {
+            Some(m) => m,
+            None => fs::metadata(path)
+                .map(|m| m.permissions().mode() & 0o777)
+                .unwrap_or(0o644),
+        };
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let tmp = dir.join(format!(".{name}.gate-tmp-{}", std::process::id()));
+        let result = (|| -> Result<()> {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(mode)
+                .open(&tmp)
+                .with_context(|| format!("creating {}", tmp.display()))?;
+            file.write_all(text.as_bytes())?;
+            file.sync_all()?;
+            fs::set_permissions(&tmp, fs::Permissions::from_mode(mode))?;
+            fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))?;
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        result
+    }
+
+    pub fn remove_file(&self, path: &Path) -> Result<()> {
+        if self.dry_run {
+            if path.exists() {
+                self.planned.borrow_mut().push(Planned::Delete {
+                    path: path.to_path_buf(),
+                });
+            }
+            return Ok(());
+        }
+        match fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e).context(format!("deleting {}", path.display())),
+        }
+    }
+
+    /// Path relative to the project root, for messages.
+    pub fn rel<'a>(&self, path: &'a Path) -> std::borrow::Cow<'a, str> {
+        path.strip_prefix(&self.root)
+            .unwrap_or(path)
+            .to_string_lossy()
+    }
+}
+
+fn refuse_symlink(path: &Path) -> Result<()> {
+    if let Ok(meta) = fs::symlink_metadata(path)
+        && meta.file_type().is_symlink()
+    {
+        bail!(
+            "{} is a symlink; gate does not write through symlinks in its store",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+fn set_modes(dir: &Path) -> Result<()> {
+    let meta = fs::symlink_metadata(dir).with_context(|| format!("reading {}", dir.display()))?;
+    if meta.file_type().is_symlink() {
+        bail!("{} is a symlink; gate refuses to follow it", dir.display());
+    }
+    if meta.is_dir() {
+        if meta.permissions().mode() & 0o777 != 0o700 {
+            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+        }
+        for entry in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
+            set_modes(&entry?.path())?;
+        }
+    } else if meta.permissions().mode() & 0o777 != 0o600 {
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
+/// Files and directories of the project, relative to the root, for anchors
+/// and end conditions. Tracked + untracked-not-ignored files that exist on
+/// disk, plus every directory that holds one.
+pub fn project_files(root: &Path) -> Result<Vec<String>> {
+    let out = Command::new("git")
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
+        .current_dir(root)
+        .output()
+        .context("running git ls-files")?;
+    let mut files: Vec<String> = if out.status.success() {
+        out.stdout
+            .split(|b| *b == 0)
+            .filter(|s| !s.is_empty())
+            .map(|s| String::from_utf8_lossy(s).into_owned())
+            .filter(|f| root.join(f).exists())
+            .collect()
+    } else {
+        let mut found = vec![];
+        walk(root, root, &mut found, 0)?;
+        found
+    };
+    let mut dirs = std::collections::BTreeSet::new();
+    for f in &files {
+        let mut p = Path::new(f).parent();
+        while let Some(d) = p.filter(|d| !d.as_os_str().is_empty()) {
+            dirs.insert(d.to_string_lossy().into_owned());
+            p = d.parent();
+        }
+    }
+    files.extend(dirs);
+    Ok(files)
+}
+
+fn walk(root: &Path, dir: &Path, out: &mut Vec<String>, depth: usize) -> Result<()> {
+    if depth > 32 {
+        return Ok(());
+    }
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if matches!(name.to_str(), Some(".git" | "node_modules" | "target")) {
+            continue;
+        }
+        let path = entry.path();
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            walk(root, &path, out, depth + 1)?;
+        } else if let Ok(rel) = path.strip_prefix(root) {
+            out.push(rel.to_string_lossy().into_owned());
+        }
+    }
+    Ok(())
+}
+
+/// Does a project-relative glob match any of `files`?
+pub fn glob_matches_any(glob: &str, files: &[String]) -> Result<bool> {
+    let matcher = globset::GlobBuilder::new(glob)
+        .literal_separator(true)
+        .build()
+        .with_context(|| format!("glob {glob:?}"))?
+        .compile_matcher();
+    Ok(files.iter().any(|f| matcher.is_match(f)))
+}

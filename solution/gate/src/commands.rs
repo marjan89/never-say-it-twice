@@ -1,0 +1,566 @@
+//! gate's commands. Agent: persist, violation, end, doctor. Operator (asked
+//! for in PreToolUse): demote, stale, prune, bypass.
+
+use crate::claude_md;
+use crate::hooks::launcher;
+use crate::redact::Redactor;
+use crate::schema::{End, Level, PathEvent, PromotedLevel, Promotion, Rule, Status};
+use crate::state::{self, State};
+use crate::store::{self, Planned, Store};
+use crate::transcript;
+use anyhow::{Context, Result, anyhow, bail};
+use std::fmt::Write as _;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::process::Command;
+
+/// What a command prints, redacted by the caller before it is shown.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    pub stdout: String,
+    pub stderr: String,
+    pub code: u8,
+}
+
+impl Outcome {
+    fn out(&mut self, line: impl AsRef<str>) {
+        self.stdout.push_str(line.as_ref());
+        self.stdout.push('\n');
+    }
+    fn err(&mut self, line: impl AsRef<str>) {
+        self.stderr.push_str(line.as_ref());
+        self.stderr.push('\n');
+    }
+}
+
+/// Open the store for a command: project root, lock, modes, shadow.
+fn open(dry_run: bool, out: &mut Outcome) -> Result<Store> {
+    let root = store::project_root(None)?;
+    let mut store = Store::open(&root);
+    store.dry_run = dry_run;
+    store.init()?;
+    for notice in store.sync_shadow()? {
+        out.err(notice);
+    }
+    Ok(store)
+}
+
+fn require_session(session: Option<&str>, store: &Store) -> Result<(String, state::Session)> {
+    let session = session.filter(|s| !s.is_empty()).ok_or_else(|| {
+        anyhow!(
+            "no session given: run this with `--session <id>`, exactly as gate's Stop or SessionStart message \
+             shows it (gate never guesses the session)"
+        )
+    })?;
+    state::check_session_id(session)?;
+    let found = State::new(store).session(session)?.ok_or_else(|| {
+        anyhow!(
+            "session {session} has no turn recorded in this project; use the session id from gate's own \
+             message in this conversation"
+        )
+    })?;
+    Ok((session.to_string(), found))
+}
+
+fn rule_or_fail<'a>(rules: &'a store::Rules, id: &str) -> Result<&'a Rule> {
+    rules
+        .get(id)
+        .ok_or_else(|| anyhow!("no active rule file with id {id} in .claude/gate/rules/"))
+}
+
+fn report_planned(store: &Store, out: &mut Outcome) {
+    for p in store.planned() {
+        match p {
+            Planned::Write { path, text } => {
+                out.out(format!("--- would write {}", store.rel(&path)));
+                out.out(text.trim_end());
+            }
+            Planned::Delete { path } => out.out(format!("--- would delete {}", store.rel(&path))),
+        }
+    }
+}
+
+fn sync_claude_md(store: &Store) -> Result<()> {
+    let config = store.config()?;
+    let rules = store.load_rules()?;
+    claude_md::sync(store, &config, &rules.rules)?;
+    Ok(())
+}
+
+/// The operator's name: `git config user.name`, else `$USER`.
+fn operator_name(root: &Path) -> Option<String> {
+    let git = Command::new("git")
+        .args(["config", "user.name"])
+        .current_dir(root)
+        .output()
+        .ok();
+    git.filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|n| !n.is_empty())
+        .or_else(|| std::env::var("USER").ok().filter(|u| !u.trim().is_empty()))
+}
+
+// ---------------------------------------------------------------- persist
+
+/// Fields gate sets itself; ignored when the agent sends them (triage 14).
+const GATE_FIELDS: [&str; 6] = [
+    "schema",
+    "id",
+    "status",
+    "status_reason",
+    "status_at",
+    "promotion",
+];
+
+pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let store = open(dry_run, &mut out)?;
+    let (session, mut turn) = require_session(session, &store)?;
+    let state = State::new(&store);
+    if none {
+        turn.persisted = true;
+        state.write_session(&session, &turn)?;
+        out.out("gate: noted, nothing to save this turn.");
+        report_planned(&store, &mut out);
+        return Ok(out);
+    }
+
+    let mut table: toml::Table =
+        toml::from_str(stdin).context("the rule on stdin is not valid TOML")?;
+    let ignored: Vec<&str> = GATE_FIELDS
+        .iter()
+        .copied()
+        .filter(|k| table.remove(*k).is_some())
+        .collect();
+    if !ignored.is_empty() {
+        out.err(format!(
+            "gate: ignored {} from stdin; gate sets these itself.",
+            ignored.join(", ")
+        ));
+    }
+    let mut given = match table.remove("provenance") {
+        Some(toml::Value::Table(t)) => t,
+        Some(_) => bail!("provenance must be a table"),
+        None => toml::Table::new(),
+    };
+    let who = match given.remove("who") {
+        Some(toml::Value::String(w)) if !w.trim().is_empty() => w,
+        Some(_) => bail!("provenance.who must be a non-empty string"),
+        None => operator_name(&store.root).ok_or_else(|| {
+            anyhow!("who: no git user.name and no $USER; name who decided with [provenance] who = \"...\"")
+        })?,
+    };
+    let source = match given.remove("source") {
+        Some(toml::Value::String(s)) => s,
+        Some(_) => bail!("provenance.source must be a string"),
+        None => "stop".into(),
+    };
+    if !given.is_empty() {
+        let keys: Vec<&String> = given.keys().collect();
+        out.err(format!(
+            "gate: ignored provenance {keys:?} from stdin; gate fills them from the session."
+        ));
+    }
+    let message = if turn.prompt_id.is_empty() || turn.transcript_path.is_empty() {
+        None
+    } else {
+        transcript::origin_message(Path::new(&turn.transcript_path), &turn.prompt_id)
+            .unwrap_or_else(|e| {
+                out.err(format!("gate: {e:#}"));
+                None
+            })
+    };
+    if message.is_none() {
+        out.err("gate: the operator's message of this turn was not found in the transcript; provenance.message stays empty.");
+    }
+
+    let id = uuid::Uuid::now_v7().to_string();
+    table.insert(
+        "schema".into(),
+        toml::Value::Integer(crate::schema::SCHEMA_VERSION.into()),
+    );
+    table.insert("id".into(), toml::Value::String(id.clone()));
+    let mut provenance = toml::Table::new();
+    provenance.insert("who".into(), toml::Value::String(who));
+    provenance.insert("when".into(), toml::Value::Datetime(state::now()));
+    provenance.insert("session".into(), toml::Value::String(session.clone()));
+    provenance.insert(
+        "message".into(),
+        toml::Value::String(message.unwrap_or_default()),
+    );
+    provenance.insert("source".into(), toml::Value::String(source));
+    table.insert("provenance".into(), toml::Value::Table(provenance));
+    let mut rule = Rule::from_toml(&toml::to_string(&table)?).map_err(|e| anyhow!("{e}"))?;
+
+    // End conditions and anchors are checked against the project as it is now (triage 22).
+    let files = store::project_files(&store.root)?;
+    for end in &rule.end {
+        if let End::Path { path, event } = end {
+            let exists = store::glob_matches_any(path, &files)?;
+            match event {
+                PathEvent::Created if exists => {
+                    bail!(
+                        "end path {path:?} with event = \"created\" already matches a file, so the rule would end at once"
+                    )
+                }
+                PathEvent::Deleted if !exists => {
+                    bail!(
+                        "end path {path:?} with event = \"deleted\" matches no file, so the rule would end at once"
+                    )
+                }
+                _ => {}
+            }
+        }
+        if let End::GitMerged { git_merged } = end
+            && crate::hooks::git_merged_into_head(&store.root, git_merged)
+        {
+            bail!(
+                "end git_merged = {git_merged:?} is already merged into HEAD, so the rule would end at once"
+            );
+        }
+    }
+    for anchor in &rule.scope.anchors {
+        if !store::glob_matches_any(anchor, &files)? {
+            bail!("anchor {anchor:?} matches no file; an anchor must exist when the rule is saved");
+        }
+    }
+    for path in rule.scope.paths.clone() {
+        if !rule.scope.anchors.contains(&path) && store::glob_matches_any(&path, &files)? {
+            rule.scope.anchors.push(path);
+        }
+    }
+
+    let rules = store.load_rules()?;
+    let mut replaced = vec![];
+    for old in &rule.supersedes {
+        let old_rule = rule_or_fail(&rules, old)?;
+        if matches!(old_rule.level(), Level::Soft | Level::Hard) {
+            let reason = format!("superseded by rule {id}");
+            state.propose(old, "superseded", &reason)?;
+            out.out(format!(
+                "gate: rule {old} is gated, so it stays enforced until the operator confirms the change: \
+                 `{} end {old} --reason \"{reason}\"` (running it asks the operator).",
+                launcher().display()
+            ));
+        } else {
+            replaced.push(old.clone());
+        }
+    }
+
+    let hits = store.save_rule(&rule)?;
+    if !hits.is_empty() {
+        out.err(format!(
+            "gate: redacted {} secret(s) ({}) before writing; the rule file holds [REDACTED:...] instead.",
+            hits.len(),
+            hits.join(", ")
+        ));
+    }
+    for old in &replaced {
+        store.delete_rule(old)?;
+        state.forget_rule(old)?;
+    }
+    turn.persisted = true;
+    state.write_session(&session, &turn)?;
+    sync_claude_md(&store)?;
+    if dry_run {
+        report_planned(&store, &mut out);
+    } else {
+        let level = format!("{:?}", rule.level()).to_lowercase();
+        out.out(format!(
+            "gate: saved rule {id} ({level}) in {}",
+            store.rel(&store.rule_path(&id))
+        ));
+        for old in &replaced {
+            out.out(format!("gate: rule {old} was replaced and deleted."));
+        }
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------- violation
+
+pub fn violation(id: &str, session: Option<&str>, dry_run: bool) -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let store = open(dry_run, &mut out)?;
+    let config = store.config()?;
+    let rules = store.load_rules()?;
+    let rule = rule_or_fail(&rules, id)?;
+    let (session, mut turn) = require_session(session, &store)?;
+    let state = State::new(&store);
+    match rule.level() {
+        Level::General | Level::Recall => out.out(format!(
+            "gate: rule {id} has no violation pattern, so gate cannot catch this breach by itself. If the breach \
+             shows a pattern (a Bash command and its flags, or text written into files), save the rule again with \
+             a [[violation]] block (tool, command + args_any, or content, and hint) and supersedes = [\"{id}\"]."
+        )),
+        Level::Soft | Level::Hard => {
+            let count = state.count_violation(id)?;
+            if rule.promotion.is_none() && count >= config.promote_after {
+                let mut promoted = rule.clone();
+                promoted.promotion = Some(Promotion { level: PromotedLevel::Hard, at: state::now(), violations: count });
+                store.save_rule(&promoted)?;
+                out.out(format!("gate: violation {count} of rule {id}; the rule is now hard and every breach will be denied."));
+            } else {
+                out.out(format!("gate: violation {count} of rule {id} recorded (hard at {}).", config.promote_after));
+            }
+        }
+    }
+    turn.persisted = true;
+    state.write_session(&session, &turn)?;
+    report_planned(&store, &mut out);
+    Ok(out)
+}
+
+// ---------------------------------------------------------------- operator commands
+
+pub fn demote(id: &str, dry_run: bool) -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let store = open(dry_run, &mut out)?;
+    let rules = store.load_rules()?;
+    let mut rule = rule_or_fail(&rules, id)?.clone();
+    let state = State::new(&store);
+    if rule.promotion.take().is_some() {
+        store.save_rule(&rule)?;
+    }
+    state.clear_counter(id)?;
+    state.clear_pending(id, None)?;
+    out.out(format!(
+        "gate: rule {id} is soft again; its violation count is reset."
+    ));
+    report_planned(&store, &mut out);
+    Ok(out)
+}
+
+pub fn stale(id: &str, dry_run: bool) -> Result<Outcome> {
+    set_status(id, Status::Stale, "marked stale by the operator", dry_run)
+}
+
+/// `gate end <id>`: the agent ends a rule; for a gated rule PreToolUse has
+/// already asked the operator (D3).
+pub fn end(id: &str, reason: Option<&str>, dry_run: bool) -> Result<Outcome> {
+    set_status(
+        id,
+        Status::Ended,
+        reason
+            .filter(|r| !r.trim().is_empty())
+            .unwrap_or("ended with gate end"),
+        dry_run,
+    )
+}
+
+fn set_status(id: &str, status: Status, reason: &str, dry_run: bool) -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let store = open(dry_run, &mut out)?;
+    let rules = store.load_rules()?;
+    let mut rule = rule_or_fail(&rules, id)?.clone();
+    rule.status = status;
+    rule.status_reason = reason.to_string();
+    rule.status_at = Some(state::now());
+    store.save_rule(&rule)?;
+    State::new(&store).clear_proposals(id)?;
+    sync_claude_md(&store)?;
+    out.out(format!(
+        "gate: rule {id} is now {}: {reason}",
+        format!("{status:?}").to_lowercase()
+    ));
+    report_planned(&store, &mut out);
+    Ok(out)
+}
+
+pub fn prune(dry_run: bool) -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let store = open(dry_run, &mut out)?;
+    let rules = store.load_rules()?;
+    let state = State::new(&store);
+    let gone: Vec<&Rule> = rules
+        .rules
+        .iter()
+        .filter(|r| r.status != Status::Active)
+        .collect();
+    for rule in &gone {
+        store.delete_rule(&rule.id)?;
+        state.forget_rule(&rule.id)?;
+    }
+    let verb = if dry_run { "would prune" } else { "pruned" };
+    out.out(format!("gate: {verb} {} ended or stale rules", gone.len()));
+    for rule in &gone {
+        out.out(format!("- [{}] {}", rule.id, rule.rule));
+    }
+    if !dry_run {
+        sync_claude_md(&store)?;
+    }
+    report_planned(&store, &mut out);
+    Ok(out)
+}
+
+pub fn bypass(id: &str, session: Option<&str>, dry_run: bool) -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let store = open(dry_run, &mut out)?;
+    let rules = store.load_rules()?;
+    let rule = rule_or_fail(&rules, id)?;
+    if !matches!(rule.level(), Level::Soft | Level::Hard) {
+        bail!("rule {id} has no violation pattern; there is nothing to bypass");
+    }
+    if let Some(s) = session {
+        state::check_session_id(s)?;
+    }
+    State::new(&store).add_bypass(id, session.unwrap_or(""))?;
+    let whom = session
+        .map(|s| format!("session {s}"))
+        .unwrap_or_else(|| "the next session that needs it".into());
+    out.out(format!(
+        "gate: the next call that breaks rule {id} goes through once ({whom})."
+    ));
+    report_planned(&store, &mut out);
+    Ok(out)
+}
+
+// ---------------------------------------------------------------- doctor
+
+/// Checks that gate works in this project. Read-only: it reports loose modes
+/// rather than fixing them. Exit 1 when any check fails.
+pub fn doctor() -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let mut failed = 0;
+    let mut check = |out: &mut Outcome, ok: bool, line: String| {
+        if !ok {
+            failed += 1;
+        }
+        out.out(format!("{} {line}", if ok { "ok  " } else { "FAIL" }));
+    };
+    let root = store::project_root(None)?;
+    let store = Store::open(&root);
+    check(&mut out, true, format!("project root {}", root.display()));
+
+    match Redactor::new(&root) {
+        Ok(r) => check(
+            &mut out,
+            true,
+            format!("gitleaks: {} secret rules compiled", r.rule_count()),
+        ),
+        Err(e) => check(
+            &mut out,
+            false,
+            format!("gitleaks: the redactor did not load: {e:#}"),
+        ),
+    }
+    let data = std::env::var_os("CLAUDE_PLUGIN_DATA").filter(|d| !d.is_empty());
+    check(
+        &mut out,
+        data.is_some(),
+        "CLAUDE_PLUGIN_DATA is set (shadow copy of rules and promotions)".to_string(),
+    );
+
+    if !store.exists() {
+        check(
+            &mut out,
+            true,
+            "no store yet: .claude/gate/ is created on the next SessionStart".into(),
+        );
+    } else {
+        match store.config() {
+            Ok(c) => check(
+                &mut out,
+                true,
+                format!(
+                    "config.toml: fail_mode {:?}, promote_after {}",
+                    c.fail_mode, c.promote_after
+                ),
+            ),
+            Err(e) => check(&mut out, false, format!("config.toml: {e:#}")),
+        }
+        let rules = store.load_rules()?;
+        check(&mut out, true, format!("{} rules load", rules.rules.len()));
+        for b in &rules.broken {
+            check(
+                &mut out,
+                false,
+                format!("{}: {}", store.rel(&b.file), b.error),
+            );
+        }
+        let mut loose = vec![];
+        modes(&store.dir, &mut loose)?;
+        check(
+            &mut out,
+            loose.is_empty(),
+            format!("modes 700/600 under .claude/gate{}", list(&loose, &store)),
+        );
+        if let Ok(redactor) = Redactor::new(&root) {
+            let mut found = vec![];
+            secrets(&store, &store.dir, &redactor, &rules, &mut found)?;
+            for f in &found {
+                check(&mut out, false, f.clone());
+            }
+            if found.is_empty() {
+                check(&mut out, true, "no secret found in the store".into());
+            }
+        }
+    }
+    out.code = if failed > 0 { 1 } else { 0 };
+    Ok(out)
+}
+
+fn list(paths: &[String], _store: &Store) -> String {
+    if paths.is_empty() {
+        String::new()
+    } else {
+        format!(": loose on {}", paths.join(", "))
+    }
+}
+
+fn modes(path: &Path, loose: &mut Vec<String>) -> Result<()> {
+    let meta = std::fs::symlink_metadata(path)?;
+    let mode = meta.permissions().mode() & 0o777;
+    if meta.file_type().is_symlink() {
+        loose.push(format!("{} (symlink)", path.display()));
+    } else if meta.is_dir() {
+        if mode != 0o700 {
+            loose.push(format!("{} ({mode:o})", path.display()));
+        }
+        for e in std::fs::read_dir(path)? {
+            modes(&e?.path(), loose)?;
+        }
+    } else if mode != 0o600 {
+        loose.push(format!("{} ({mode:o})", path.display()));
+    }
+    Ok(())
+}
+
+/// Files in the store that hold a secret, by rule id where there is one.
+/// The secret itself is never printed.
+fn secrets(
+    store: &Store,
+    dir: &Path,
+    redactor: &Redactor,
+    rules: &store::Rules,
+    found: &mut Vec<String>,
+) -> Result<()> {
+    for e in std::fs::read_dir(dir)? {
+        let path = e?.path();
+        if path.is_dir() {
+            secrets(store, &path, redactor, rules, found)?;
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let hits = redactor.redact(&text).hits;
+        if hits.is_empty() {
+            continue;
+        }
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        let what = match rules.get(stem) {
+            Some(r) => format!("rule {}", r.id),
+            None => store.rel(&path).into_owned(),
+        };
+        let mut line = String::new();
+        let _ = write!(
+            line,
+            "{what}: a secret was found ({}); remove it from {}",
+            hits.join(", "),
+            store.rel(&path)
+        );
+        found.push(line);
+    }
+    Ok(())
+}

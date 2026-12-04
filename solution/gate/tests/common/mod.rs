@@ -56,9 +56,18 @@ impl Out {
             .unwrap_or_else(|e| panic!("gate printed non-JSON ({e}): {}", self.stdout));
         if let Some(specific) = j.get("hookSpecificOutput") {
             let named = specific["hookEventName"].as_str();
-            assert!(named.is_some(), "hookSpecificOutput without hookEventName: {}", self.stdout);
+            assert!(
+                named.is_some(),
+                "hookSpecificOutput without hookEventName: {}",
+                self.stdout
+            );
             if let Some(event) = &self.event {
-                assert_eq!(named, Some(event.as_str()), "answer names the wrong event: {}", self.stdout);
+                assert_eq!(
+                    named,
+                    Some(event.as_str()),
+                    "answer names the wrong event: {}",
+                    self.stdout
+                );
             }
         }
         match self.event.as_deref() {
@@ -86,12 +95,21 @@ impl Out {
             .as_str()
             .unwrap_or("none")
             .to_string();
-        assert!(d != "allow" || self.allow_ok, "gate answered allow, which skips the permission prompt: {}", self.stdout);
+        assert!(
+            d != "allow" || self.allow_ok,
+            "gate answered allow, which skips the permission prompt: {}",
+            self.stdout
+        );
         d
     }
     /// gate let the call through without a decision (context may still be given).
     pub fn passes(&self) {
-        assert_eq!(self.decision(), "none", "expected no decision: {}", self.stdout);
+        assert_eq!(
+            self.decision(),
+            "none",
+            "expected no decision: {}",
+            self.stdout
+        );
     }
     pub fn reason(&self) -> String {
         let j = self.json();
@@ -121,7 +139,11 @@ impl Project {
     pub fn new() -> Project {
         let dir = tempfile::tempdir().unwrap();
         let home = tempfile::tempdir().unwrap();
-        let p = Project { dir, home, session: SESSION.to_string() };
+        let p = Project {
+            dir,
+            home,
+            session: SESSION.to_string(),
+        };
         p.git(&["init", "-q", "-b", "main"]);
         p.git(&["config", "user.name", "Test Operator"]);
         p.git(&["config", "user.email", "operator@example.invalid"]);
@@ -195,7 +217,11 @@ impl Project {
         let mut cmd = Command::new("git");
         self.isolate(&mut cmd);
         let ok = cmd.args(args).current_dir(self.root()).output().unwrap();
-        assert!(ok.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&ok.stderr));
+        assert!(
+            ok.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
     }
 
     pub fn rule_path(&self, id: &str) -> String {
@@ -213,20 +239,25 @@ impl Project {
 
     fn fill(&self, s: &str) -> String {
         s.replace("{{PROJECT}}", self.root().to_str().unwrap())
-            .replace("{{TRANSCRIPT}}", self.path("transcript.jsonl").to_str().unwrap())
+            .replace(
+                "{{TRANSCRIPT}}",
+                self.path("transcript.jsonl").to_str().unwrap(),
+            )
             .replace("{{SESSION}}", &self.session)
             .replace("{{PROMPT_ID}}", PROMPT_ID)
     }
 
     /// Run `gate hook <event>` with a fixture payload, `patch` merged on top.
     pub fn hook(&self, event: &str, fixture: &str, patch: Value) -> Out {
-        let raw = fs::read_to_string(fixtures().join("hooks").join(format!("{fixture}.json"))).unwrap();
+        let raw =
+            fs::read_to_string(fixtures().join("hooks").join(format!("{fixture}.json"))).unwrap();
         let mut payload: Value = serde_json::from_str(&self.fill(&raw)).unwrap();
         merge(&mut payload, patch);
         let mut out = self.run(&["hook", event], &payload.to_string(), &[]);
         out.event = payload["hook_event_name"].as_str().map(String::from);
         if payload["tool_name"] == "Bash" {
-            out.allow_ok = self.is_own_agent_command(payload["tool_input"]["command"].as_str().unwrap_or(""));
+            out.allow_ok =
+                self.is_own_agent_command(payload["tool_input"]["command"].as_str().unwrap_or(""));
         }
         out
     }
@@ -235,12 +266,14 @@ impl Project {
     /// at most one `< file`. Any list, pipe, output redirect or substitution
     /// could hide a second command, so `allow` is never correct for it.
     fn is_own_agent_command(&self, command: &str) -> bool {
-        if command.contains(|c| matches!(c, ';' | '&' | '|' | '>' | '`' | '$' | '\n' | '(' | ')')) {
+        if command.contains([';', '&', '|', '>', '`', '$', '\n', '(', ')']) {
             return false;
         }
         let launcher = self.launcher();
         let mut words = command.split_whitespace();
-        if words.next() != launcher.to_str() || !words.next().is_some_and(|w| AGENT_COMMANDS.contains(&w)) {
+        if words.next() != launcher.to_str()
+            || !words.next().is_some_and(|w| AGENT_COMMANDS.contains(&w))
+        {
             return false;
         }
         command.matches('<').count() <= 1
@@ -255,7 +288,11 @@ impl Project {
     }
 
     pub fn bash(&self, command: &str) -> Out {
-        self.hook("pre-tool-use", "pre_tool_use_bash", serde_json::json!({"tool_input": {"command": command}}))
+        self.hook(
+            "pre-tool-use",
+            "pre_tool_use_bash",
+            serde_json::json!({"tool_input": {"command": command}}),
+        )
     }
 
     pub fn edit(&self, rel: &str, new_string: &str) -> Out {
@@ -314,7 +351,11 @@ impl Project {
     pub fn start_turn(&self, prompt: &str) {
         let s = self.hook("session-start", "session_start", serde_json::json!({}));
         assert_eq!(s.code, 0, "session-start failed: {}", s.stderr);
-        let u = self.hook("user-prompt-submit", "user_prompt_submit", serde_json::json!({"prompt": prompt}));
+        let u = self.hook(
+            "user-prompt-submit",
+            "user_prompt_submit",
+            serde_json::json!({"prompt": prompt}),
+        );
         assert_eq!(u.code, 0, "user-prompt-submit failed: {}", u.stderr);
     }
 }
