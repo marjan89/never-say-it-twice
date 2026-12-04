@@ -754,3 +754,37 @@ fn short_dotenv_values_do_not_touch_gate_owned_fields_or_keys() {
         }
     }
 }
+
+
+/// Operator ruling 2026-12-04 (key list): a rule matcher holding a .env
+/// secret would be stored redacted and never match again, so persist
+/// refuses loudly, names the .env key, and writes nothing. Plain .env
+/// values in a matcher are fine.
+#[test]
+fn persist_refuses_a_matcher_holding_a_dotenv_secret() {
+    let p = Project::new();
+    let token = format!("{}{}", "Qm7xT2vL9p", "R4wZk8Yd");
+    let short = format!("{}{}", "hunt", "er2");
+    p.write(".env", &format!("API_TOKEN={token}\nDB_PASSWORD={short}\nPORT=3000\n"));
+    p.start_turn("x");
+    let cases = [
+        ("API_TOKEN", format!("[[violation]]\ntool = \"Bash\"\ncommand = [\"curl\"]\nargs_any = [\"{token}\"]\nhint = \"h\"\n")),
+        ("DB_PASSWORD", format!("[[violation]]\ntool = \"Bash\"\ncommand = [\"mysql\"]\nargs_any = [\"-p{short}\", \"{short}\"]\nhint = \"h\"\n")),
+        ("DB_PASSWORD", format!("[scope]\ntriggers = [\"{short}\"]\n")),
+        ("API_TOKEN", format!("[scope]\ncommands = [[\"deploy\", \"{token}\"]]\n")),
+        ("API_TOKEN", format!("[scope]\npaths = [\"secrets/{token}/**\"]\n")),
+    ];
+    for (key, body) in cases {
+        let out = p.gate(&["persist"], &format!("rule = \"r\"\nwhy = \"w\"\n{body}"), &[]);
+        assert_ne!(out.code, 0, "persist must refuse:\n{body}\nstdout {}\nstderr {}", out.stdout, out.stderr);
+        let said = format!("{}{}", out.stdout, out.stderr);
+        assert!(said.contains(key), "the refusal names {key}: {said}");
+        assert!(!said.contains(&token) && !said.contains(&short), "the refusal does not repeat the secret: {said}");
+        assert!(saved_ids(&p).is_empty(), "nothing written for:\n{body}");
+    }
+    // A plain .env value in a matcher is not a secret: persist accepts it.
+    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n[[violation]]\ntool = \"Bash\"\ncommand = [\"npm\"]\nargs_any = [\"3000\"]\nhint = \"h\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let file = p.rule_file(&saved_ids(&p)[0]);
+    assert!(file.contains("\"3000\""), "{file}");
+}

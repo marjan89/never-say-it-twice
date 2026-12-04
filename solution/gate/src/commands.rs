@@ -104,6 +104,47 @@ fn operator_name(root: &Path, out: &mut Outcome) -> Option<String> {
 
 // ---------------------------------------------------------------- persist
 
+/// Operator ruling 2026-12-04 (key list): a rule matcher (scope paths,
+/// triggers, commands, anchors; violation command, args, content; end path
+/// and command) that holds a .env secret would be stored redacted and never
+/// match again. persist refuses, naming the .env keys, never the value.
+fn refuse_secret_matchers(store: &Store, rule: &Rule) -> Result<()> {
+    let redactor = store.redactor()?;
+    let mut matchers: Vec<&str> = vec![];
+    let s = &rule.scope;
+    matchers.extend(s.paths.iter().chain(&s.triggers).chain(&s.anchors).map(String::as_str));
+    matchers.extend(s.commands.iter().flatten().map(String::as_str));
+    for v in &rule.violation {
+        matchers.extend(v.command.iter().chain(&v.args_any).chain(&v.args_all).map(String::as_str));
+        matchers.extend(v.content.as_deref());
+    }
+    for end in &rule.end {
+        match end {
+            End::Path { path, .. } => matchers.push(path),
+            End::Tool { command, .. } => matchers.extend(command.iter().map(String::as_str)),
+            End::GitMerged { git_merged } => matchers.push(git_merged),
+            End::Prose { .. } => {}
+        }
+    }
+    let mut keys: Vec<String> = vec![];
+    for m in matchers {
+        for key in redactor.dotenv_keys_in(m) {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    if !keys.is_empty() {
+        bail!(
+            "the rule's patterns hold the value of {} from the project's .env files, a secret; gate would store it \
+             redacted and the pattern would never match. Nothing was saved. Write the rule without the secret \
+             (match the command or flag, not the value).",
+            keys.join(", ")
+        );
+    }
+    Ok(())
+}
+
 /// Fields gate sets itself; ignored when the agent sends them (triage 14).
 const GATE_FIELDS: [&str; 6] = [
     "schema",
@@ -203,6 +244,7 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
         }
     }
     let mut rule = Rule::from_toml(&toml::to_string(&table)?).map_err(|e| anyhow!("{e}"))?;
+    refuse_secret_matchers(&store, &rule)?;
 
     // End conditions and anchors are checked against the project as it is now (triage 22).
     for end in &rule.end {
