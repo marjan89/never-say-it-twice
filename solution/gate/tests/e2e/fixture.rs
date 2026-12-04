@@ -99,6 +99,12 @@ pub struct Call {
     /// makes its own paths as long where it can.
     #[serde(default)]
     pub lengths: BTreeMap<String, usize>,
+    /// CLAUDE_ENV_FILE before and after the call (blobs), when it existed:
+    /// gate's SessionStart appends to it.
+    #[serde(default)]
+    pub env_file_pre: Option<String>,
+    #[serde(default)]
+    pub env_file_post: Option<String>,
 }
 
 /// A transcript as of the latest call (at or before this one) that copied
@@ -709,7 +715,18 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
             },
             data_post: snapshot(&d.join("data-post.tar"), true, &mut check)?,
             lengths: lengths.clone(),
+            env_file_pre: None,
+            env_file_post: None,
         };
+        let mut call = call;
+        for (name, slot) in [("env-file-pre", &mut call.env_file_pre), ("env-file-post", &mut call.env_file_post)] {
+            let path = d.join(name);
+            if path.exists() {
+                let text = clean(&read_text(&path)?);
+                check(&format!("{}", path.display()), text.as_bytes());
+                *slot = Some(blobs.put(text.as_bytes())?);
+            }
+        }
         let json = serde_json::to_string_pretty(&call).unwrap();
         check(&format!("{} (argv, env, stdin, stdout, stderr)", d.display()), json.as_bytes());
         calls.push(json);
@@ -753,24 +770,56 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
     ))
 }
 
-/// The e2e setup's record of its check, made before Claude ran: line 1 of
-/// `<rec>/../turns.log` is `{"ancestor_check":"clean","project":"<path>",...}`
-/// (the setup refuses to record at all when a parent holds a CLAUDE.md).
-/// No such line, another project, or anything but "clean": refused.
+/// The e2e setup's record of the run, `<rec>/../turns.log`: for every
+/// turn k (NN = k zero-padded, the same string in both lines)
+///   {"ancestor_check":"clean","project":"<project>","turn":"NN"}
+///   {"turn":"NN","mode":...,"exit":<int>,...}
+/// and last {"done":true,"turns":N,"all_exit_zero":true}. A missing or
+/// unclean check, another project, turns that do not pair up 1:1 or in
+/// order, no done line, a count that differs, or a turn that failed: the
+/// recording is refused. The setup writes "clean" only after it walked the
+/// parents, and stops (no done line) when a check before a turn finds one.
 pub fn ancestor_check(rec: &Path, project: &[String]) -> Result<(), String> {
     let log = rec.join("../turns.log");
     let text = fs::read_to_string(&log).map_err(|e| {
-        format!("{}: {e}; without the e2e setup's ancestor check the recording is refused", log.display())
+        format!("{}: {e}; without the e2e setup's run log (ancestor checks, done line) the recording is refused", log.display())
     })?;
-    let first = text.lines().next().unwrap_or("");
-    let line: serde_json::Value = serde_json::from_str(first).unwrap_or_default();
-    let named = line["project"].as_str().unwrap_or("");
-    if line["ancestor_check"] != "clean" || !project.iter().any(|p| p == named) {
-        return Err(format!(
-            "{}: line 1 is not the ancestor check of this project ({{\"ancestor_check\":\"clean\",\"project\":<the project>}}); \
-             the recording is refused",
-            log.display()
-        ));
+    let refuse = |why: String| format!("{}: {why}; the recording is refused", log.display());
+    let lines: Vec<serde_json::Value> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .enumerate()
+        .map(|(i, l)| serde_json::from_str(l).map_err(|e| refuse(format!("line {} is not JSON ({e})", i + 1))))
+        .collect::<Result<_, _>>()?;
+    let Some((done, body)) = lines.split_last() else {
+        return Err(refuse("it is empty".into()));
+    };
+    if done["done"] != true {
+        return Err(refuse("the last line is not the done line {\"done\":true,...}: the run did not finish".into()));
+    }
+    if done["all_exit_zero"] != true {
+        return Err(refuse("the done line says not every claude call exited 0 (all_exit_zero is not true)".into()));
+    }
+    if body.is_empty() || body.len() % 2 != 0 {
+        return Err(refuse(format!("{} lines before the done line; each turn needs an ancestor check line and a turn line", body.len())));
+    }
+    for (k, pair) in body.chunks(2).enumerate() {
+        let (check, turn) = (&pair[0], &pair[1]);
+        let nn = format!("{k:02}");
+        let line = 2 * k + 1;
+        if check["ancestor_check"] != "clean" {
+            return Err(refuse(format!("line {line} is not a clean ancestor check before turn {nn}")));
+        }
+        let named = check["project"].as_str().unwrap_or("");
+        if !project.iter().any(|p| p == named) {
+            return Err(refuse(format!("the ancestor check on line {line} is for another project")));
+        }
+        if check["turn"] != nn.as_str() || turn["turn"] != nn.as_str() || turn.get("ancestor_check").is_some() {
+            return Err(refuse(format!("lines {line} and {} are not the check and the line of turn {nn}", line + 1)));
+        }
+    }
+    if done["turns"].as_u64() != Some((body.len() / 2) as u64) {
+        return Err(refuse(format!("the done line counts {} turns, the log holds {}", done["turns"], body.len() / 2)));
     }
     Ok(())
 }
@@ -802,11 +851,29 @@ pub fn parent_claude_md(project: &Path) -> Result<Vec<String>, String> {
 /// `text` that are not inside the project. Claude Code loads the CLAUDE.md
 /// of every parent folder and the operator's own; a recording that read one
 /// carries someone else's instructions in its transcript.
+/// Two forms: a whole JSON string that is such a path (spaces allowed, as
+/// Claude Code records a loaded file), and a path written without spaces
+/// in running text, absolute or from `~/`.
 pub fn foreign_claude_md(text: &str, project: &[String]) -> Vec<String> {
-    let re = regex::Regex::new(r"(?:/[A-Za-z0-9._@+-]+)+/CLAUDE(?:\.local)?\.md").unwrap();
-    let mut out: Vec<String> = re
-        .find_iter(text)
-        .map(|m| m.as_str().to_string())
+    let quoted = regex::Regex::new(r#""((?:/|~/)[^"\\]*/CLAUDE(?:\.local)?\.md)""#).unwrap();
+    let bare = regex::Regex::new(r"~?(?:/[A-Za-z0-9._@+-]+)*/CLAUDE(?:\.local)?\.md").unwrap();
+    // A string holding more than one path (text with " /" or a second
+    // CLAUDE) is left to the running-text form.
+    let mut found: Vec<String> = quoted
+        .captures_iter(text)
+        .map(|c| c[1].to_string())
+        .filter(|p| p.matches("CLAUDE").count() == 1 && !p.contains(" /") && !p.contains(" ~/"))
+        .collect();
+    for m in bare.find_iter(text) {
+        // a path starts the word: `docs/CLAUDE.md` is relative, not `/CLAUDE.md`
+        let before = text[..m.start()].chars().next_back();
+        if before.is_some_and(|c| c.is_ascii_alphanumeric() || "._-@+".contains(c)) {
+            continue;
+        }
+        found.push(m.as_str().to_string());
+    }
+    let mut out: Vec<String> = found
+        .into_iter()
         .filter(|p| !project.iter().any(|root| p.starts_with(&format!("{root}/"))))
         .collect();
     out.sort();
@@ -857,6 +924,7 @@ pub fn used_blobs(fixtures: &Path) -> Result<BTreeSet<String>, String> {
                 }
             }
             used.extend(call.transcripts.values().map(|t| t.blob.clone()));
+            used.extend(call.env_file_pre.iter().chain(&call.env_file_post).cloned());
         }
     }
     Ok(used)

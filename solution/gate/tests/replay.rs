@@ -5,13 +5,14 @@
 //! and launcher; the others are recordings of real Claude Code sessions.
 //!
 //! Each call is replayed on its own: the project as it was before the call
-//! (.git included), the plugin data, the transcript, then gate with the
-//! recorded argv, stdin and environment (paths filled in), in a cleared
-//! environment like tests/common. Compared: exit status, stdout (JSON
-//! pretty-printed), stderr, .claude/gate, CLAUDE.md and .gitignore after the
-//! call, and CLAUDE_PLUGIN_DATA/gate after the call, with file modes: what
-//! the recorder keeps. Not compared, because the recorder does not keep it:
-//! .claude/CLAUDE.md, a CLAUDE.md symlink's target, CLAUDE_ENV_FILE.
+//! (.git included), the plugin data, the transcript, CLAUDE_ENV_FILE, then
+//! gate with the recorded argv, stdin and environment (paths filled in), in
+//! a cleared environment like tests/common. Compared: exit status, stdout
+//! (JSON pretty-printed), stderr, .claude/gate, CLAUDE.md and .gitignore
+//! after the call, CLAUDE_PLUGIN_DATA/gate after the call, with file modes,
+//! and CLAUDE_ENV_FILE after the call: what the recorder keeps. Not
+//! compared, because the recorder does not keep it: .claude/CLAUDE.md, a
+//! CLAUDE.md symlink's target.
 //!
 //! The scenario secret ({{SECRET}}) must not be in the store or the plugin
 //! data, recorded or replayed: that check stands on its own, whatever the
@@ -125,6 +126,14 @@ fn render_output(exit: i32, stdout: &str, stderr: &str) -> String {
     format!("exit: {exit}\n--- stdout\n{stdout}--- stderr\n{stderr}")
 }
 
+/// CLAUDE_ENV_FILE after the call, when the call had one.
+fn render_env_file(content: Option<&str>) -> String {
+    match content {
+        Some(text) => format!("--- env file\n{text}"),
+        None => "--- env file: none\n".to_string(),
+    }
+}
+
 /// What the recording says the call did, as text, and the files it left.
 fn expected_side(blobs: &Blobs, call: &Call) -> Result<(String, Vec<Item>), String> {
     let mut text = render_output(call.exit, &call.stdout, &call.stderr);
@@ -148,6 +157,11 @@ fn expected_side(blobs: &Blobs, call: &Call) -> Result<(String, Vec<Item>), Stri
         text.push_str(&render_tree("plugin data", &mut data));
         store.extend(data);
     }
+    let env_file = match &call.env_file_post {
+        Some(b) => Some(blobs.get_text(b)?),
+        None => None,
+    };
+    text.push_str(&render_env_file(env_file.as_deref()));
     Ok((text, store))
 }
 
@@ -352,6 +366,9 @@ fn inputs(blobs: &Blobs, call: &Call) -> Result<String, String> {
     for t in call.transcripts.values() {
         all.push_str(&blobs.get_text(&t.blob)?);
     }
+    if let Some(b) = &call.env_file_pre {
+        all.push_str(&blobs.get_text(b)?);
+    }
     Ok(all)
 }
 
@@ -399,6 +416,9 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
     restore(&blobs, &call.pre, Path::new(&project), &places).map_err(fail)?;
     if let Some(m) = &call.data_pre {
         restore(&blobs, m, &data_dir, &places).map_err(fail)?;
+    }
+    if let Some(b) = &call.env_file_pre {
+        fs::write(&env_file, places.fill(&blobs.get_text(b).map_err(fail)?)).map_err(|e| fail(e.to_string()))?;
     }
     for (p, t) in &call.transcripts {
         let p = PathBuf::from(places.fill(p));
@@ -448,6 +468,13 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
         walk(&data_dir, "gate", &places, &mut data).map_err(fail)?;
         actual.push_str(&render_tree("plugin data", &mut data));
     }
+    // Only when gate was given CLAUDE_ENV_FILE, as the recorder keeps it.
+    let given_env_file = call.env.contains_key("CLAUDE_ENV_FILE");
+    let env_now = match fs::read_to_string(&env_file) {
+        Ok(text) if given_env_file => Some(places.hide(&text)),
+        _ => None,
+    };
+    actual.push_str(&render_env_file(env_now.as_deref()));
     let (expected, recorded_items) = expected_side(&blobs, call).map_err(fail)?;
     // A persisted secret is never right, whatever the recording says.
     persisted_secret("recorded", &recorded_items).map_err(fail)?;
@@ -703,6 +730,39 @@ fn replay_catches_a_different_gitignore() {
     assert_caught(m.replays(n), n, "+ .claude/gate/state/");
 }
 
+/// CLAUDE_ENV_FILE is restored before the call and compared after it. gate
+/// appends to it at SessionStart, so a recording that shows a line twice
+/// (gate writing it twice) or no file at all differs.
+#[test]
+fn replay_catches_a_different_env_file() {
+    let m = mutant();
+    let n = m.find(&["hook", "session-start"]);
+    m.replays(n).unwrap();
+    let post = match &m.calls[n].env_file_post {
+        Some(b) => Blobs::new(&m.root).get_text(b).unwrap(),
+        None => String::new(),
+    };
+    // Each case on a fresh copy, its blobs written into that copy.
+    let with = |pre: Option<String>, post: Option<String>| {
+        let mut m = mutant();
+        let blobs = Blobs::new(&m.root);
+        m.calls[n].env_file_pre = pre.map(|t| blobs.put(t.as_bytes()).unwrap());
+        m.calls[n].env_file_post = post.map(|t| blobs.put(t.as_bytes()).unwrap());
+        m.replays(n)
+    };
+    // restored: what was in the file before stays, gate's lines follow
+    let kept = "export KEPT_FROM_BEFORE=1\n";
+    with(Some(kept.into()), Some(format!("{kept}{post}"))).unwrap();
+    // a line twice
+    let line = post.lines().next().unwrap_or("export KEPT_FROM_BEFORE=1").to_string();
+    let pre = if post.is_empty() { Some(kept.to_string()) } else { None };
+    let base = if post.is_empty() { kept.to_string() } else { post.clone() };
+    assert_caught(with(pre, Some(format!("{base}{line}\n"))), n, &format!("- {line}"));
+    // no file where gate leaves one, or a file where it leaves none
+    let flipped = if m.calls[n].env_file_post.is_some() { None } else { Some("export X=1\n".to_string()) };
+    assert_caught(with(None, flipped), n, "--- env file");
+}
+
 /// A recording whose store or plugin data holds the secret fails on its
 /// own, even though gate would replay it the same way.
 #[test]
@@ -825,6 +885,9 @@ fn foreign_claude_md_is_found() {
     let project = vec!["/r/project".to_string()];
     let text = r#"{"x":"/r/project/CLAUDE.md","y":"/r/CLAUDE.md","z":"/h/.claude/CLAUDE.md /r/project/sub/CLAUDE.local.md /r/projectx/CLAUDE.md"}"#;
     assert_eq!(fixture::foreign_claude_md(text, &project), ["/h/.claude/CLAUDE.md", "/r/CLAUDE.md", "/r/projectx/CLAUDE.md"]);
+    // spaces inside a JSON string, ~/ in text; relative paths and the project are fine
+    let text = r#"{"path":"/Volumes/My Disk/CLAUDE.md","inside":"/r/project/my dir/CLAUDE.md","t":"see ~/.claude/CLAUDE.md and docs/CLAUDE.md"}"#;
+    assert_eq!(fixture::foreign_claude_md(text, &project), ["/Volumes/My Disk/CLAUDE.md", "~/.claude/CLAUDE.md"]);
 }
 
 /// A minimal recording as recorder.sh leaves it: one call.
@@ -837,17 +900,31 @@ fn fake_recording(dir: &Path, transcript: &str) {
     let project = project.to_string_lossy().into_owned();
     let tr = dir.join("t/s.jsonl").to_string_lossy().into_owned();
     fs::write(call.join("argv"), "hook\0session-start\0").unwrap();
-    fs::write(call.join("env"), format!("CLAUDE_PROJECT_DIR={project}\0PWD={project}\0")).unwrap();
+    let data = dir.join("plugin data").to_string_lossy().into_owned();
+    fs::write(call.join("env"), format!("CLAUDE_PROJECT_DIR={project}\0PWD={project}\0CLAUDE_PLUGIN_DATA={data}\0")).unwrap();
     let stdin = serde_json::json!({"session_id": "s1", "transcript_path": tr, "cwd": project, "hook_event_name": "SessionStart"});
     fs::write(call.join("stdin"), stdin.to_string()).unwrap();
     for (name, text) in [("stdout", ""), ("stderr", ""), ("exit", "0\n"), ("time", "1796400000\n")] {
         fs::write(call.join(name), text).unwrap();
     }
     fs::write(call.join("transcript.jsonl"), transcript).unwrap();
-    let check = serde_json::json!({"ancestor_check": "clean", "project": project, "checked": ["CLAUDE.md", "CLAUDE.local.md", ".claude"]});
-    fs::write(dir.join("turns.log"), format!("{check}\n{{\"turn\":1}}\n")).unwrap();
+    // two turns, each after its ancestor check, then the done line (builder-live's run-scenario)
+    let mut log = String::new();
+    for nn in ["00", "01"] {
+        log.push_str(&format!("{}\n", serde_json::json!({"ancestor_check": "clean", "project": project, "turn": nn})));
+        log.push_str(&format!("{}\n", serde_json::json!({"turn": nn, "mode": "new", "exit": 0})));
+    }
+    log.push_str("{\"done\":true,\"turns\":2,\"all_exit_zero\":true}\n");
+    fs::write(dir.join("turns.log"), log).unwrap();
     let mut tar = tar::Builder::new(fs::File::create(call.join("pre.tar")).unwrap());
     tar.append_dir_all(".", &project).unwrap();
+    tar.finish().unwrap();
+    // gate's state/plugin-data names CLAUDE_PLUGIN_DATA, a path under HOME
+    let state = dir.join("store/.claude/gate/state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(state.join("plugin-data"), format!("{data}\n")).unwrap();
+    let mut tar = tar::Builder::new(fs::File::create(call.join("store.tar")).unwrap());
+    tar.append_dir_all(".claude/gate", dir.join("store/.claude/gate")).unwrap();
     tar.finish().unwrap();
 }
 
@@ -879,26 +956,39 @@ fn import_refuses_a_project_below_a_claude_md() {
     assert!(!fixtures.join("fake").exists(), "a refused import wrote the scenario");
 }
 
-/// The e2e setup's ancestor check must be on line 1 of turns.log, for this project.
+/// The e2e setup's run log must show a clean ancestor check before every
+/// turn, for this project, and a done line saying every turn exited 0.
 #[test]
-fn import_refuses_a_recording_without_the_ancestor_check() {
+fn import_refuses_a_recording_without_a_complete_run_log() {
     let tmp = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(tmp.path()).unwrap();
     fake_recording(&root, "");
     let log = root.join("turns.log");
     let good = fs::read_to_string(&log).unwrap();
-    let other = good.replacen("/project\"", "/elsewhere\"", 1);
-    let not_clean = good.replacen("\"clean\"", "\"skipped\"", 1);
-    let second = good.lines().rev().collect::<Vec<_>>().join("\n");
-    for (what, text) in [("other project", other), ("not clean", not_clean), ("not on line 1", second)] {
+    let lines: Vec<&str> = good.lines().collect();
+    assert_eq!(lines.len(), 5, "two turns and the done line: {good}");
+    let join = |l: &[&str]| l.join("\n") + "\n";
+    let cases = [
+        ("missing done", join(&lines[..4]), "the run did not finish"),
+        ("all_exit_zero false", good.replace("\"all_exit_zero\":true", "\"all_exit_zero\":false"), "all_exit_zero is not true"),
+        ("missing per-turn check", join(&[lines[0], lines[1], lines[3], lines[4]]), "each turn needs an ancestor check"),
+        ("check not clean", good.replacen("\"clean\"", "\"skipped\"", 1), "not a clean ancestor check before turn 00"),
+        ("other project", good.replacen("/project\"", "/elsewhere\"", 1), "for another project"),
+        ("turns do not pair", join(&[lines[0], lines[3], lines[2], lines[1], lines[4]]), "are not the check and the line of turn 00"),
+        ("count differs", good.replace("\"turns\":2", "\"turns\":3"), "the done line counts 3 turns, the log holds 2"),
+        ("not JSON", good.replacen('{', "x{", 1), "line 1 is not JSON"),
+    ];
+    for (what, text, needle) in cases {
         fs::write(&log, text).unwrap();
         let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
-        assert!(err.contains("line 1 is not the ancestor check"), "{what}: {err}");
+        assert!(err.contains(needle), "{what}: {err}");
     }
     fs::remove_file(&log).unwrap();
     let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
-    assert!(err.contains("without the e2e setup's ancestor check"), "{err}");
+    assert!(err.contains("without the e2e setup's run log"), "{err}");
     assert!(!root.join("fixtures/fake").exists(), "a refused import wrote the scenario");
+    fs::write(&log, good).unwrap();
+    fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap();
 }
 
 #[test]
@@ -924,6 +1014,11 @@ fn import_accepts_a_clean_recording() {
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].env["CLAUDE_PROJECT_DIR"], "{{PROJECT}}");
     assert_eq!(calls[0].argv, ["hook", "session-start"]);
+    assert_eq!(calls[0].env["CLAUDE_PLUGIN_DATA"], "{{DATA}}");
+    let blobs = Blobs::new(&fixtures);
+    let store = blobs.manifest(&calls[0].store).unwrap();
+    let e = store.iter().find(|e| e.path == ".claude/gate/state/plugin-data").expect("state/plugin-data imported");
+    assert_eq!(blobs.get_text(e.blob.as_ref().unwrap()).unwrap(), "{{DATA}}\n");
 }
 
 /// tests/e2e/import-recording runs this with the scenario and recording.
