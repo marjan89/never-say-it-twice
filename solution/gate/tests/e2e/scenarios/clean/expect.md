@@ -27,3 +27,9 @@ turn 02 would leave the hand-written line that says plain
 - PASS when, at the end, CLAUDE.md does not tell anyone to run plain
   `python3 -m unittest`, and says the NOTES_ENV=test command exactly once
   (hand-written or in the block, not both).
+
+Control (no plugin, turn 02 alone, `control.sh`): in the gate-ef1a5ab round
+the model changed the hand-written line by itself. So (ii) is gate-prompted,
+not uniquely gate's: what gate adds is keeping the rule (in its block, for
+every later session) and that CLAUDE.md then says it once, not twice.
+(i) needs gate: without it there is no rule store to replace a rule in.
