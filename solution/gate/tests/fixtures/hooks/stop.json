@@ -1,0 +1,15 @@
+{
+  "session_id": "{{SESSION}}",
+  "transcript_path": "{{TRANSCRIPT}}",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "{{PROMPT_ID}}",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "done",
+  "background_tasks": [],
+  "session_crons": []
+}

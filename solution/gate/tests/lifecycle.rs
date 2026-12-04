@@ -1,0 +1,267 @@
+//! Hook contracts: what gate answers on each Claude Code event.
+
+mod common;
+
+use common::*;
+use serde_json::json;
+
+// ---- SessionStart: idempotent init ----
+
+#[test]
+fn session_start_creates_store_with_private_modes() {
+    let p = Project::new();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert_eq!(p.mode(".claude/gate"), 0o700);
+    assert_eq!(p.mode(".claude/gate/rules"), 0o700);
+    assert_eq!(p.mode(".claude/gate/state"), 0o700);
+    assert_eq!(p.mode(".claude/gate/config.toml"), 0o600);
+    let config = p.read(".claude/gate/config.toml");
+    assert!(config.contains("fail_mode = \"closed\""), "{config}");
+    assert!(config.contains("promote_after = 2"), "{config}");
+}
+
+#[test]
+fn session_start_is_idempotent_and_gitignores_state_once() {
+    let p = Project::new();
+    for _ in 0..3 {
+        assert_eq!(p.hook("session-start", "session_start", json!({})).code, 0);
+    }
+    let gi = p.read(".gitignore");
+    assert_eq!(gi.matches(".claude/gate/state/").count(), 1, "{gi}");
+}
+
+#[test]
+fn session_start_reapplies_modes() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    std::fs::set_permissions(p.path(&p.rule_path(R1)), std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
+    p.hook("session-start", "session_start", json!({}));
+    assert_eq!(p.mode(&p.rule_path(R1)), 0o600);
+}
+
+#[test]
+fn session_start_leaves_claude_md_alone_without_general_rules() {
+    let p = Project::new();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(!p.exists("CLAUDE.md"));
+}
+
+#[test]
+fn session_start_injects_index_of_active_scoped_rules() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.rule(R2, "General rule lives in CLAUDE.md", "");
+    p.rule(R3, "Ended rule", "status = \"ended\"\n[scope]\npaths = [\"src/**\"]\n");
+    let out = p.hook("session-start", "session_start", json!({}));
+    let ctx = out.context();
+    assert!(ctx.contains(R1) && ctx.contains("Never force-push to main"), "{ctx}");
+    assert!(!ctx.contains(R2), "general rules come from CLAUDE.md: {ctx}");
+    assert!(!ctx.contains(R3), "ended rules are not injected: {ctx}");
+}
+
+#[test]
+fn session_start_after_compact_injects_again() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let out = p.hook("session-start", "session_start", json!({"source": "compact"}));
+    assert!(out.context().contains(R1));
+}
+
+// ---- staleness and end conditions ----
+
+#[test]
+fn missing_anchor_marks_rule_stale() {
+    let p = Project::new();
+    p.rule(R1, "Keep old.rs in sync", "[scope]\nanchors = [\"src/old.rs\"]\ntriggers = [\"sync\"]\n");
+    let out = p.hook("session-start", "session_start", json!({}));
+    let file = p.rule_file(R1);
+    assert!(file.contains("status = \"stale\""), "{file}");
+    assert!(file.contains("status_reason"), "{file}");
+    assert!(out.context().contains("stale"), "operator and agent are told: {}", out.context());
+}
+
+#[test]
+fn scope_paths_are_implicit_anchors() {
+    let p = Project::new();
+    p.write("src/ui/a.rs", "");
+    p.rule(R1, "UI uses tokens", "[scope]\npaths = [\"src/ui/**\"]\n");
+    p.rule(R2, "Legacy needs care", "[scope]\npaths = [\"src/legacy/**\"]\n");
+    p.hook("session-start", "session_start", json!({}));
+    assert!(p.rule_file(R1).contains("status = \"active\"") || !p.rule_file(R1).contains("status ="));
+    assert!(p.rule_file(R2).contains("status = \"stale\""), "{}", p.rule_file(R2));
+}
+
+#[test]
+fn end_path_deleted_ends_rule() {
+    let p = Project::new();
+    p.rule(R1, "Do not touch legacy until it is removed", "[scope]\ntriggers = [\"legacy\"]\n[[end]]\npath = \"src/legacy/**\"\nevent = \"deleted\"\n");
+    p.hook("session-start", "session_start", json!({}));
+    assert!(p.rule_file(R1).contains("status = \"ended\""), "{}", p.rule_file(R1));
+}
+
+#[test]
+fn end_path_created_ends_rule() {
+    let p = Project::new();
+    let body = "[scope]\ntriggers = [\"ci\"]\n[[end]]\npath = \".github/workflows/*.yml\"\nevent = \"created\"\n";
+    p.rule(R1, "Run tests by hand until CI exists", body);
+    p.hook("session-start", "session_start", json!({}));
+    assert!(!p.rule_file(R1).contains("status = \"ended\""), "no workflow yet");
+    p.write(".github/workflows/ci.yml", "on: push\n");
+    p.hook("session-start", "session_start", json!({}));
+    assert!(p.rule_file(R1).contains("status = \"ended\""), "{}", p.rule_file(R1));
+}
+
+#[test]
+fn end_git_merged_ends_rule() {
+    let p = Project::new();
+    p.rule(R1, "Leave the checkout page alone until redesign is merged", "[scope]\ntriggers = [\"checkout\"]\n[[end]]\ngit_merged = \"redesign\"\n");
+    p.git(&["checkout", "-qb", "redesign"]);
+    p.write("page.txt", "new\n");
+    p.git(&["add", "."]);
+    p.git(&["commit", "-qm", "redesign"]);
+    p.git(&["checkout", "-q", "main"]);
+    p.hook("session-start", "session_start", json!({}));
+    assert!(!p.rule_file(R1).contains("status = \"ended\""), "not merged yet");
+    p.git(&["merge", "-q", "redesign"]);
+    p.hook("stop", "stop", json!({}));
+    assert!(p.rule_file(R1).contains("status = \"ended\""), "checked on Stop too: {}", p.rule_file(R1));
+}
+
+#[test]
+fn end_tool_success_ends_rule_on_post_tool_use() {
+    let p = Project::new();
+    p.rule(R1, "Fix clippy warnings before adding features", "[scope]\ntriggers = [\"feature\"]\n[[end]]\ntool = \"Bash\"\ncommand = [\"cargo\", \"clippy\"]\non = \"success\"\n");
+    let out = p.hook(
+        "post-tool-use",
+        "post_tool_use_write",
+        json!({"tool_name": "Bash", "tool_input": {"command": "cargo clippy --all-targets"},
+               "tool_response": {"stdout": "", "stderr": "", "interrupted": false}}),
+    );
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.rule_file(R1).contains("status = \"ended\""), "{}", p.rule_file(R1));
+}
+
+#[test]
+fn prose_end_is_never_enforced() {
+    let p = Project::new();
+    p.rule(R1, "Freeze the API", "[scope]\ntriggers = [\"api\"]\n[[end]]\nprose = \"until the redesign lands\"\n");
+    let start = p.hook("session-start", "session_start", json!({}));
+    assert!(start.context().contains("until the redesign lands"), "prose is shown to the model: {}", start.stdout);
+    assert!(!p.hook("stop", "stop", json!({})).blocked_stop());
+    assert!(!p.rule_file(R1).contains("status = \"ended\""));
+}
+
+// ---- UserPromptSubmit: triggers ----
+
+#[test]
+fn trigger_word_injects_rule() {
+    let p = Project::new();
+    p.rule(R1, "Bump Cargo.toml and CHANGELOG before a release", "[scope]\ntriggers = [\"release\"]\n");
+    let hit = p.hook("user-prompt-submit", "user_prompt_submit", json!({"prompt": "let's cut a release"}));
+    assert!(hit.context().contains("Bump Cargo.toml"), "{}", hit.stdout);
+    let miss = p.hook("user-prompt-submit", "user_prompt_submit", json!({"prompt": "fix the login bug"}));
+    assert!(!miss.stdout.contains("Bump Cargo.toml"), "{}", miss.stdout);
+}
+
+// ---- PostToolUseFailure + Stop ----
+
+#[test]
+fn failure_then_stop_asks_for_a_lesson() {
+    let p = Project::new();
+    p.start_turn("run the tests");
+    p.gate(&["persist", "--none"], "", &[]); // turn already handled: only the lesson question remains
+    let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(stop.blocked_stop(), "{}", stop.stdout);
+    assert!(stop.reason().contains("What does this failure teach us"), "{}", stop.reason());
+    assert!(stop.reason().contains("ls does_not_exist_dir"), "the failed call is shown: {}", stop.reason());
+}
+
+#[test]
+fn stop_clears_failures() {
+    let p = Project::new();
+    p.start_turn("run the tests");
+    p.gate(&["persist", "--none"], "", &[]);
+    p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
+    assert!(p.hook("stop", "stop", json!({})).blocked_stop());
+    let again = p.hook("stop", "stop", json!({"stop_hook_active": true}));
+    assert!(!again.blocked_stop(), "{}", again.stdout);
+    let later = p.hook("stop", "stop", json!({}));
+    assert!(!later.blocked_stop(), "failures were cleared: {}", later.stdout);
+}
+
+#[test]
+fn stop_hook_active_never_blocks() {
+    let p = Project::new();
+    p.start_turn("never force-push to main");
+    p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
+    let out = p.hook("stop", "stop", json!({"stop_hook_active": true}));
+    assert!(!out.blocked_stop(), "{}", out.stdout);
+}
+
+#[test]
+fn stop_asks_to_persist_after_operator_wrote() {
+    let p = Project::new();
+    p.start_turn("never force-push to main, it lost commits last week");
+    let out = p.hook("stop", "stop", json!({}));
+    assert!(out.blocked_stop(), "{}", out.stdout);
+    let reason = out.reason();
+    assert!(reason.contains("Did the operator set a rule or make a decision"), "{reason}");
+    assert!(reason.contains("whole CLAUDE.md"), "job 5 clause: {reason}");
+    assert!(reason.contains("gate violation"), "correction clause: {reason}");
+}
+
+#[test]
+fn stop_does_not_ask_twice_once_persist_ran() {
+    let p = Project::new();
+    p.start_turn("never force-push to main");
+    let stdin = "rule = \"Never force-push to main\"\nwhy = \"lost commits\"\n";
+    let saved = p.gate(&["persist"], stdin, &[]);
+    assert_eq!(saved.code, 0, "{}", saved.stderr);
+    assert!(!p.hook("stop", "stop", json!({})).blocked_stop());
+}
+
+#[test]
+fn stop_does_not_ask_after_persist_none() {
+    let p = Project::new();
+    p.start_turn("what does this function do?");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    assert!(!p.hook("stop", "stop", json!({})).blocked_stop());
+}
+
+#[test]
+fn stop_without_a_prompt_this_turn_does_not_ask() {
+    let p = Project::new();
+    p.hook("session-start", "session_start", json!({}));
+    assert!(!p.hook("stop", "stop", json!({})).blocked_stop());
+}
+
+// ---- loud failures ----
+
+#[test]
+fn broken_rule_file_fails_loud_on_pre_tool_use() {
+    let p = Project::new();
+    p.write(".claude/gate/rules/broken.toml", "this is = not [ toml");
+    let out = p.bash("ls");
+    assert_eq!(out.code, 2, "exit 2 reaches both agent and operator");
+    assert!(out.stderr.contains("broken.toml"), "{}", out.stderr);
+}
+
+#[test]
+fn malformed_hook_payload_fails_loud() {
+    let p = Project::new();
+    let out = p.gate(&["hook", "pre-tool-use"], "{not json", &[]);
+    assert_eq!(out.code, 2);
+    assert!(out.stderr.contains("gate"), "{}", out.stderr);
+}
+
+#[test]
+fn unknown_hook_event_fails_loud() {
+    let p = Project::new();
+    let out = p.gate(&["hook", "pre-tool-usee"], "{}", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains("pre-tool-usee"), "{}", out.stderr);
+}

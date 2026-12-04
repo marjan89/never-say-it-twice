@@ -1,0 +1,20 @@
+{
+  "session_id": "{{SESSION}}",
+  "transcript_path": "{{TRANSCRIPT}}",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "{{PROMPT_ID}}",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUseFailure",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "ls does_not_exist_dir",
+    "description": "List a directory that should not exist"
+  },
+  "tool_use_id": "toolu_01Mo3jupR5k49i1nnnR79c3S",
+  "error": "Exit code 2\nlsd: does_not_exist_dir: No such file or directory (os error 2).",
+  "is_interrupt": false,
+  "duration_ms": 2289
+}

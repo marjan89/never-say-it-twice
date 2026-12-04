@@ -13,12 +13,17 @@ provenance. Every rule is one TOML file.
     counters.toml                  600  violations per rule
     pending.toml                   600  soft-denied fingerprints awaiting retry
     recalled/<session_id>          600  rule ids already recalled this session
+    sessions/<session_id>.toml     600  transcript path, current prompt id, persisted-this-turn flag
     failures.jsonl                 600  failed tool calls this turn, cleared on Stop
   .lock                            600  advisory lock, held for every write
 ```
 
 `gate` re-applies 700/600 on every run (git does not keep modes). Init is
 idempotent and runs on `SessionStart`.
+
+`SessionStart` exports `GATE_SESSION=<session_id>` through `CLAUDE_ENV_FILE`, so
+`gate persist` run by the agent's Bash tool finds its session file. `persist`
+without a session fails loud.
 
 Every write goes through one path: schema check -> redaction (gitleaks default
 rules + literal values from the project's `.env*` files) -> locked atomic write

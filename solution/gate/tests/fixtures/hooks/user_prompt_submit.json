@@ -1,0 +1,9 @@
+{
+  "session_id": "{{SESSION}}",
+  "transcript_path": "{{TRANSCRIPT}}",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "{{PROMPT_ID}}",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Do exactly these steps: 1) run the bash command: ls does_not_exist_dir 2) write a file notes.txt containing 'hello' 3) edit notes.txt replacing hello with world. Then reply 'done'."
+}

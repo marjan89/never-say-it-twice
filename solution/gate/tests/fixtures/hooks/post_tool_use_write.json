@@ -1,0 +1,26 @@
+{
+  "session_id": "{{SESSION}}",
+  "transcript_path": "{{TRANSCRIPT}}",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "{{PROMPT_ID}}",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "{{PROJECT}}/notes.txt",
+    "content": "hello"
+  },
+  "tool_response": {
+    "type": "create",
+    "filePath": "{{PROJECT}}/notes.txt",
+    "content": "hello",
+    "structuredPatch": [],
+    "originalFile": null,
+    "userModified": false
+  },
+  "tool_use_id": "toolu_014eMSxATtkgTgqYirk2Xfb1",
+  "duration_ms": 5
+}

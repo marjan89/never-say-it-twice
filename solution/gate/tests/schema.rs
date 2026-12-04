@@ -1,0 +1,166 @@
+mod common;
+
+use common::{FORCE_PUSH, R1, rule_toml};
+use gate::schema::{End, Level, Rule, SchemaError, Status};
+
+fn parse(body: &str) -> Result<Rule, SchemaError> {
+    Rule::from_toml(&rule_toml(R1, "Never force-push to main", body))
+}
+
+#[test]
+fn full_example_parses_and_round_trips() {
+    let body = r#"
+supersedes = ["0193a2f4-0000-7000-8000-0000000000aa"]
+
+[promotion]
+level = "hard"
+at = 2026-12-04T17:12:00Z
+violations = 2
+
+[scope]
+tools = ["Bash", "Edit"]
+paths = ["src/ui/**/*.rs"]
+triggers = ["release"]
+anchors = ["src/ui/theme.rs"]
+
+[[violation]]
+tool = "Bash"
+command = ["git", "push"]
+args_any = ["--force", "-f"]
+hint = "Push to a branch"
+
+[[violation]]
+tool = "Edit"
+content = '#[0-9a-fA-F]{6}\b'
+hint = "Use theme tokens"
+
+[[end]]
+path = "src/legacy/**"
+event = "deleted"
+
+[[end]]
+tool = "Bash"
+command = ["cargo", "clippy"]
+on = "success"
+
+[[end]]
+git_merged = "redesign"
+
+[[end]]
+prose = "until the redesign lands"
+"#;
+    let rule = parse(body).expect("full example is valid");
+    assert_eq!(rule.status, Status::Active, "status defaults to active");
+    assert_eq!(rule.violation.len(), 2);
+    assert!(matches!(rule.end[0], End::Path { .. }));
+    assert!(matches!(rule.end[1], End::Tool { .. }));
+    assert!(matches!(rule.end[2], End::GitMerged { .. }));
+    assert!(matches!(rule.end[3], End::Prose { .. }));
+    let again = Rule::from_toml(&rule.to_toml()).expect("serialized rule parses");
+    assert_eq!(rule, again);
+}
+
+#[test]
+fn missing_why_is_rejected() {
+    let text = rule_toml(R1, "x", "").replace("why = \"test reason\"\n", "");
+    assert!(matches!(Rule::from_toml(&text), Err(SchemaError::Toml(_))));
+}
+
+#[test]
+fn empty_rule_or_why_is_rejected() {
+    let text = rule_toml(R1, "x", "").replace("why = \"test reason\"", "why = \"  \"");
+    assert_eq!(Rule::from_toml(&text), Err(SchemaError::Empty("why")));
+    let text = rule_toml(R1, "", "");
+    assert_eq!(Rule::from_toml(&text), Err(SchemaError::Empty("rule")));
+}
+
+#[test]
+fn empty_who_is_rejected() {
+    let text = rule_toml(R1, "x", "").replace("who = \"Test Operator\"", "who = \"\"");
+    assert_eq!(Rule::from_toml(&text), Err(SchemaError::Empty("provenance.who")));
+}
+
+#[test]
+fn unknown_field_is_rejected() {
+    assert!(matches!(parse("colour = \"red\""), Err(SchemaError::Toml(_))));
+}
+
+#[test]
+fn bad_id_is_rejected() {
+    let text = rule_toml("not-a-uuid", "x", "");
+    assert!(matches!(Rule::from_toml(&text), Err(SchemaError::BadId(_))));
+}
+
+#[test]
+fn future_schema_version_is_rejected() {
+    let text = rule_toml(R1, "x", "").replace("schema = 1", "schema = 2");
+    assert_eq!(Rule::from_toml(&text), Err(SchemaError::Version(2)));
+}
+
+#[test]
+fn bash_violation_needs_a_command() {
+    let body = "[[violation]]\ntool = \"Bash\"\nargs_any = [\"-f\"]\nhint = \"h\"\n";
+    assert!(matches!(parse(body), Err(SchemaError::BadViolation(_))));
+}
+
+#[test]
+fn edit_violation_needs_content() {
+    let body = "[[violation]]\ntool = \"Edit\"\nhint = \"h\"\n";
+    assert!(matches!(parse(body), Err(SchemaError::BadViolation(_))));
+}
+
+#[test]
+fn violation_on_uninspected_tool_is_rejected() {
+    let body = "[[violation]]\ntool = \"Read\"\ncontent = \"x\"\nhint = \"h\"\n";
+    assert!(matches!(parse(body), Err(SchemaError::BadViolation(_))));
+}
+
+#[test]
+fn violation_without_hint_is_rejected() {
+    let body = "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\"]\n";
+    assert!(matches!(parse(body), Err(SchemaError::Toml(_))));
+}
+
+#[test]
+fn bad_regex_is_rejected() {
+    let body = "[[violation]]\ntool = \"Edit\"\ncontent = \"([\"\nhint = \"h\"\n";
+    assert!(matches!(parse(body), Err(SchemaError::BadRegex(_))));
+}
+
+#[test]
+fn bad_glob_is_rejected() {
+    assert!(matches!(parse("[scope]\npaths = [\"src/[\"]\n"), Err(SchemaError::BadGlob(_))));
+}
+
+#[test]
+fn unknown_end_block_is_rejected() {
+    assert!(parse("[[end]]\nwhen = \"tomorrow\"\n").is_err());
+}
+
+#[test]
+fn level_general_without_scope_or_violation() {
+    assert_eq!(parse("").unwrap().level(), Level::General);
+}
+
+#[test]
+fn level_recall_with_scope_and_no_violation() {
+    assert_eq!(parse("[scope]\npaths = [\"src/ui/**\"]\n").unwrap().level(), Level::Recall);
+    assert_eq!(parse("[scope]\ntriggers = [\"release\"]\n").unwrap().level(), Level::Recall);
+}
+
+#[test]
+fn level_soft_with_violation() {
+    assert_eq!(parse(FORCE_PUSH).unwrap().level(), Level::Soft);
+}
+
+#[test]
+fn level_hard_with_promotion() {
+    let body = format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}");
+    assert_eq!(parse(&body).unwrap().level(), Level::Hard);
+}
+
+#[test]
+fn promotion_without_violation_is_rejected() {
+    let body = "[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n";
+    assert!(parse(body).is_err(), "a rule with nothing to match cannot be hard");
+}

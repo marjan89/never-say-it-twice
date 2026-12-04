@@ -1,0 +1,249 @@
+//! The gate CLI: persist (agent), violation (agent), operator commands, doctor.
+
+mod common;
+
+use common::*;
+use serde_json::json;
+
+fn saved_ids(p: &Project) -> Vec<String> {
+    let dir = p.path(".claude/gate/rules");
+    let mut ids: Vec<String> = std::fs::read_dir(dir)
+        .map(|d| d.filter_map(|e| e.ok()?.path().file_stem()?.to_str().map(String::from)).collect())
+        .unwrap_or_default();
+    ids.sort();
+    ids
+}
+
+// ---- persist ----
+
+#[test]
+fn persist_fills_id_and_provenance_from_the_transcript() {
+    let p = Project::new();
+    p.start_turn("never force-push to main, it lost commits last week");
+    let stdin = format!("rule = \"Never force-push to main\"\nwhy = \"A force-push lost commits\"\n{FORCE_PUSH}");
+    let out = p.gate(&["persist"], &stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let ids = saved_ids(&p);
+    assert_eq!(ids.len(), 1, "{ids:?}");
+    assert!(uuid::Uuid::parse_str(&ids[0]).unwrap().get_version_num() == 7);
+    let file = p.rule_file(&ids[0]);
+    assert!(file.contains("who = \"Test Operator\""), "{file}");
+    assert!(file.contains(&format!("message = \"{ORIGIN_MESSAGE}\"")), "{file}");
+    assert!(file.contains(&format!("session = \"{SESSION}\"")), "{file}");
+    assert!(file.contains("source = \"stop\""), "{file}");
+    assert_eq!(p.mode(&p.rule_path(&ids[0])), 0o600);
+    assert!(out.stdout.contains(&ids[0]), "the id is printed for the agent: {}", out.stdout);
+}
+
+#[test]
+fn persist_redacts_secrets_before_writing() {
+    let p = Project::new();
+    p.start_turn("use this token");
+    let token = format!("{}_{}", "ghp", "aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC1234");
+    let stdin = format!("rule = \"Deploy with the CI token\"\nwhy = \"the token is {token}\"\n");
+    let out = p.gate(&["persist"], &stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let file = p.rule_file(&saved_ids(&p)[0]);
+    assert!(!file.contains(&token), "{file}");
+    assert!(file.contains("[REDACTED:"), "{file}");
+    assert!(out.stderr.contains("redacted"), "the operator is told: {}", out.stderr);
+}
+
+#[test]
+fn persist_redacts_dotenv_values() {
+    let p = Project::new();
+    p.write(".env", "DB_PASSWORD=correct-horse-battery\n");
+    p.start_turn("db password");
+    let out = p.gate(&["persist"], "rule = \"Local db uses correct-horse-battery\"\nwhy = \"setup\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(!p.rule_file(&saved_ids(&p)[0]).contains("correct-horse-battery"));
+}
+
+#[test]
+fn persist_rejects_invalid_rule_loudly() {
+    let p = Project::new();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"No why given\"\n", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains("why"), "{}", out.stderr);
+    assert!(saved_ids(&p).is_empty());
+}
+
+#[test]
+fn persist_dry_run_writes_nothing() {
+    let p = Project::new();
+    p.start_turn("x");
+    let out = p.gate(&["--dry-run", "persist"], "rule = \"r\"\nwhy = \"w\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(saved_ids(&p).is_empty());
+    assert!(out.stdout.contains("rule = \"r\""), "shows what it would write: {}", out.stdout);
+}
+
+#[test]
+fn persist_general_rule_renders_claude_md_block() {
+    let p = Project::new();
+    p.write("CLAUDE.md", "# Project\n\nHand-written line.\n");
+    p.start_turn("x");
+    assert_eq!(p.gate(&["persist"], "rule = \"Use pnpm, not npm\"\nwhy = \"lockfile\"\n", &[]).code, 0);
+    let md = p.read("CLAUDE.md");
+    assert!(md.starts_with("# Project\n\nHand-written line.\n"), "{md}");
+    assert!(md.contains("## Managed rules section start. Managed by `gate`, do not edit by hand >>"), "{md}");
+    assert!(md.contains("<< Managed rules section end"), "{md}");
+    let id = &saved_ids(&p)[0];
+    assert!(md.contains(&format!("[{id}] Use pnpm, not npm — lockfile")), "{md}");
+}
+
+#[test]
+fn persist_scoped_rule_stays_out_of_claude_md() {
+    let p = Project::new();
+    p.start_turn("x");
+    let stdin = format!("rule = \"Never force-push to main\"\nwhy = \"w\"\n{FORCE_PUSH}");
+    assert_eq!(p.gate(&["persist"], &stdin, &[]).code, 0);
+    assert!(!p.read("CLAUDE.md").contains("force-push"));
+}
+
+#[test]
+fn persist_supersedes_replaces_old_rule() {
+    let p = Project::new();
+    p.start_turn("x");
+    p.rule(R1, "Use npm", "");
+    let stdin = format!("rule = \"Use pnpm, not npm\"\nwhy = \"lockfile\"\nsupersedes = [\"{R1}\"]\n");
+    assert_eq!(p.gate(&["persist"], &stdin, &[]).code, 0);
+    assert!(!p.exists(&p.rule_path(R1)), "old file deleted");
+    let md = p.read("CLAUDE.md");
+    assert!(!md.contains(R1) && md.contains("Use pnpm"), "{md}");
+    assert_eq!(md.matches("Managed rules section start").count(), 1);
+}
+
+#[test]
+fn persist_supersedes_unknown_id_fails_loud() {
+    let p = Project::new();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], &format!("rule = \"r\"\nwhy = \"w\"\nsupersedes = [\"{R3}\"]\n"), &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains(R3), "{}", out.stderr);
+}
+
+#[test]
+fn persist_without_session_fails_loud() {
+    let p = Project::new();
+    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[("GATE_SESSION", "")]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains("session"), "{}", out.stderr);
+}
+
+// ---- violation (agent, after an operator correction) ----
+
+#[test]
+fn reported_violations_promote() {
+    let p = Project::new();
+    p.start_turn("you force-pushed again");
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    assert_eq!(p.gate(&["violation", R1], "", &[]).code, 0);
+    assert!(!p.rule_file(R1).contains("[promotion]"));
+    assert_eq!(p.gate(&["violation", R1], "", &[]).code, 0);
+    assert!(p.rule_file(R1).contains("[promotion]"), "{}", p.rule_file(R1));
+}
+
+#[test]
+fn reported_violation_on_recall_rule_asks_for_a_pattern() {
+    let p = Project::new();
+    p.start_turn("you did it again");
+    p.rule(R1, "UI takes props", "[scope]\npaths = [\"src/ui/**\"]\n");
+    let out = p.gate(&["violation", R1], "", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.stdout.contains("pattern"), "agent is asked for a violation pattern: {}", out.stdout);
+}
+
+#[test]
+fn violation_unknown_id_fails_loud() {
+    let p = Project::new();
+    let out = p.gate(&["violation", R3], "", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains(R3));
+}
+
+// ---- operator commands ----
+
+#[test]
+fn demote_removes_promotion_and_counter() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    assert_eq!(p.gate(&["demote", R1], "", &[]).code, 0);
+    assert!(!p.rule_file(R1).contains("[promotion]"));
+    assert_eq!(p.bash("git push --force origin main").decision(), "deny");
+    assert_ne!(p.bash("git push --force origin main").decision(), "deny", "soft again");
+}
+
+#[test]
+fn stale_marks_and_prune_deletes() {
+    let p = Project::new();
+    p.rule(R1, "a", FORCE_PUSH);
+    p.rule(R2, "b", &format!("status = \"ended\"\n{FORCE_PUSH}"));
+    p.rule(R3, "c", FORCE_PUSH);
+    assert_eq!(p.gate(&["stale", R1], "", &[]).code, 0);
+    assert!(p.rule_file(R1).contains("status = \"stale\""));
+    let out = p.gate(&["prune"], "", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert_eq!(saved_ids(&p), vec![R3.to_string()]);
+    assert!(out.stdout.contains("2"), "reports how many: {}", out.stdout);
+}
+
+#[test]
+fn prune_dry_run_deletes_nothing() {
+    let p = Project::new();
+    p.rule(R1, "a", &format!("status = \"ended\"\n{FORCE_PUSH}"));
+    assert_eq!(p.gate(&["--dry-run", "prune"], "", &[]).code, 0);
+    assert!(p.exists(&p.rule_path(R1)));
+}
+
+#[test]
+fn bypass_lets_one_call_through_a_hard_rule() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    assert_eq!(p.gate(&["bypass", R1], "", &[]).code, 0);
+    assert_ne!(p.bash("git push --force origin main").decision(), "deny");
+    assert_eq!(p.bash("git push --force origin main").decision(), "deny", "one call only");
+}
+
+// ---- doctor ----
+
+#[test]
+fn doctor_passes_on_a_healthy_project() {
+    let p = Project::new();
+    p.hook("session-start", "session_start", json!({}));
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let out = p.gate(&["doctor"], "", &[]);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    assert!(out.stdout.contains("gitleaks"), "{}", out.stdout);
+}
+
+#[test]
+fn doctor_fails_on_broken_rule() {
+    let p = Project::new();
+    p.hook("session-start", "session_start", json!({}));
+    p.write(".claude/gate/rules/broken.toml", "nope = [");
+    let out = p.gate(&["doctor"], "", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stdout.contains("broken.toml") || out.stderr.contains("broken.toml"));
+}
+
+#[test]
+fn doctor_fails_on_secret_in_store() {
+    let p = Project::new();
+    p.hook("session-start", "session_start", json!({}));
+    let token = format!("{}_{}", "ghp", "aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC1234");
+    p.rule(R1, &format!("token {token}"), "");
+    let out = p.gate(&["doctor"], "", &[]);
+    assert_eq!(out.code, 1, "doctor reports failed checks with exit 1: {}", out.stderr);
+    assert!(out.stdout.contains(R1) && out.stdout.contains("secret"), "names the rule: {}", out.stdout);
+    assert!(!out.stdout.contains(&token) && !out.stderr.contains(&token), "doctor never prints the secret");
+}
+
+#[test]
+fn doctor_fails_on_loose_modes() {
+    let p = Project::new();
+    p.hook("session-start", "session_start", json!({}));
+    std::fs::set_permissions(p.path(".claude/gate/config.toml"), std::os::unix::fs::PermissionsExt::from_mode(0o644)).unwrap();
+    assert_ne!(p.gate(&["doctor"], "", &[]).code, 0);
+}

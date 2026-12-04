@@ -1,0 +1,42 @@
+{
+  "session_id": "{{SESSION}}",
+  "transcript_path": "{{TRANSCRIPT}}",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "{{PROMPT_ID}}",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "{{PROJECT}}/notes.txt",
+    "old_string": "hello",
+    "new_string": "world",
+    "replace_all": false
+  },
+  "tool_response": {
+    "filePath": "{{PROJECT}}/notes.txt",
+    "oldString": "hello",
+    "newString": "world",
+    "originalFile": "hello",
+    "structuredPatch": [
+      {
+        "oldStart": 1,
+        "oldLines": 1,
+        "newStart": 1,
+        "newLines": 1,
+        "lines": [
+          "-hello",
+          "\\ No newline at end of file",
+          "+world",
+          "\\ No newline at end of file"
+        ]
+      }
+    ],
+    "userModified": false,
+    "replaceAll": false
+  },
+  "tool_use_id": "toolu_012d3gjWoGgRh46ZR3DKE2yM",
+  "duration_ms": 6
+}

@@ -1,0 +1,19 @@
+{
+  "session_id": "{{SESSION}}",
+  "transcript_path": "{{TRANSCRIPT}}",
+  "cwd": "{{PROJECT}}",
+  "prompt_id": "{{PROMPT_ID}}",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "{{PROJECT}}/notes.txt",
+    "old_string": "hello",
+    "new_string": "world",
+    "replace_all": false
+  },
+  "tool_use_id": "toolu_012d3gjWoGgRh46ZR3DKE2yM"
+}
