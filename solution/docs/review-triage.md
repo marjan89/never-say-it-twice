@@ -149,6 +149,10 @@ Marks: **[V]** verified by me, **[R]** reported verified by the reviewer and not
   Everything else still counts: a non-read command hiding its errors (`make test 2>/dev/null`),
   a mix (`ls x 2>/dev/null && npm run build 2>/dev/null`), a read that shows its errors
   (`cat missing.txt`, a bare `ls`), a substitution, a subshell.
+  Refinement (operator, same day): in a `;` or newline list bash returns only the last
+  command's status, so only the last element decides (`ls; cat x 2>/dev/null` and even
+  `make build; cat x 2>/dev/null` are not failures; `ls x 2>/dev/null; make build` is).
+  `&&`, `||` and pipelines still check every element.
 - D7 SessionStart injects usage, prose ends and status notices, not the scoped index.
 - D8 no network calls.
 - ~~Short .env values (operator, 2026-12-04): a 4-letter dictionary password is not a secret. Literal .env/env values are redacted everywhere only at 8+ chars or high entropy; credential contexts (secret-named keys, -p/--password, URL userinfo, netrc, XML) redact any length.~~ Superseded for .env files by the next ruling.

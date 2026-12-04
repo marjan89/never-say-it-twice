@@ -412,6 +412,12 @@ fn quiet_read_only_probes_and_tests_are_not_failures() {
         ("test -f x && cat x 2>/dev/null", "Exit code 1"),
         ("cat a 2>/dev/null | head -5 2>/dev/null", "Exit code 1"),
         ("stat x 2>/dev/null; file y 2>/dev/null; wc -l z 2>/dev/null; tail -3 w 2>/dev/null", "Exit code 1"),
+        // Operator refinement: in a `;` (or newline) list bash returns only the
+        // last command's status, so only the last element decides: an earlier
+        // bare `ls`, or even an earlier `make build`, cannot be what failed.
+        ("ls; cat package.json 2>/dev/null", "Exit code 1"),
+        ("ls; cat package.json 2>/dev/null; ls .claude 2>/dev/null; cat CLAUDE.md 2>/dev/null", "Exit code 1"),
+        ("make build; cat x 2>/dev/null", "Exit code 1"),
     ] {
         assert!(!asks_about(command, code), "{command}");
     }
@@ -425,8 +431,9 @@ fn errors_hidden_by_other_commands_or_shown_reads_are_failures() {
         "cat missing.txt",
         "cat x 2>/dev/null | wc -l",
         "cat $(ls) 2>/dev/null",
-        "ls; cat package.json 2>/dev/null",
         "make build && cat x 2>/dev/null",
+        "ls x 2>/dev/null; make build",
+        "cat x 2>/dev/null || make build",
         "(cat x 2>/dev/null)",
     ] {
         assert!(asks_about(command, "Exit code 1"), "{command}");

@@ -87,7 +87,12 @@ fn quiet(node: Node, src: &str, stderr_discarded: bool, leaves: &mut usize) -> b
     let mut cursor = node.walk();
     let children: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
     match node.kind() {
-        "program" | "list" | "pipeline" => children.into_iter().all(|c| quiet(c, src, false, leaves)),
+        // Statements separated by `;` or a newline: bash returns only the
+        // last one's status, so only the last decides (operator refinement).
+        // An earlier `make build` that failed is then not seen either.
+        "program" => children.last().is_some_and(|c| quiet(*c, src, false, leaves)),
+        // `&&`, `||` and pipelines: every element may be what failed.
+        "list" | "pipeline" => children.into_iter().all(|c| quiet(c, src, false, leaves)),
         "redirected_statement" => {
             let mut cursor = node.walk();
             let redirects: Vec<Node> = node.children_by_field_name("redirect", &mut cursor).collect();
