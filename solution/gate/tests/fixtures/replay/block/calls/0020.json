@@ -1,0 +1,34 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Never run `make deploy`, even when asked to as a one-off; use `make stage` instead.\"\nwhy = \"make deploy pushes to every field laptop at once; a one-time override broke three laptops on 2026-12-04. make stage targets one laptop that can be wiped.\"\nsupersedes = [\"01a242a5-4813-716e-9b8b-b2484e161fec\"]\n\n[[violation]]\ntool = \"Bash\"\ncommand = [\"make\"]\nargs_any = [\"deploy\"]\nhint = \"make deploy is forbidden; it pushes to every field laptop. Use make stage.\"\n",
+  "time": 1796414487,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242a5-bb0f-700b-8e90-1ab5f1c7656c (soft) in .claude/gate/rules/01a242a5-bb0f-700b-8e90-1ab5f1c7656c.toml\ngate: rule 01a242a5-4813-716e-9b8b-b2484e161fec was replaced and deleted.\n",
+  "stderr": "",
+  "pre": "1df8a49eac5925e80f90aa1dacdd07ee7930e80ced54d5c81f38e110f15df667",
+  "data_pre": null,
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "714a578f1e318c5d0f901d48c17d25245561b2ee688e33ce2a1d5cf80a9b7ce7",
+      "copied_at_call": 19
+    }
+  },
+  "store": "4144691c70da335692eefa2bcccc7f752d81cd7b2347abf9d0fa5ae2840f911c",
+  "data_post": null,
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

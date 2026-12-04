@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0977b3bf-5e9e-48d8-a940-d1c0f28b9949\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"python3 -m unittest discover -s tests -t . 2>&1 | tail -30\",\"description\":\"Run unit tests\"},\"tool_use_id\":\"toolu_01AMsAW6iKgVGQDTVQKXEZxF\"}\n",
+  "time": 1796414452,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "94b83c3da0140e566a09af013e8d8c8f051038b73141e9091e2a1f531cd5ec05",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "07e48e23ad8286c954a5da14226b187333f05e785f0a178d79de1537d17dbba2",
+      "copied_at_call": 2
+    }
+  },
+  "store": "d1f631f98930a847dda125899b44897d3b585f4855aa1a6535e8557430e12336",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

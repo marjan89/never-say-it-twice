@@ -1,0 +1,8 @@
+# notes
+
+- Run the tests with `make test` (it sets `NOTES_ENV`).
+- Use 4-space indentation in Python files.
+
+## Managed rules section start. Managed by `gate`, do not edit by hand >>
+- [0107d73e] Always run `make test` before committing. — CI rejects untested pushes. (Ada Operator, 2026-12-04)
+<< Managed rules section end

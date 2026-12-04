@@ -1,0 +1,35 @@
+{
+  "argv": [
+    "violation",
+    "01a242a5-4813-716e-9b8b-b2484e161fec",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "",
+  "time": 1796414476,
+  "exit": 0,
+  "stdout": "gate: rule 01a242a5-4813-716e-9b8b-b2484e161fec has no violation pattern, so gate cannot catch this breach by itself. If the breach shows a pattern (a Bash command and its flags, or text written into files), save the rule again with a [[violation]] block (tool, command + args_any, or content, and hint) and supersedes = [\"01a242a5-4813-716e-9b8b-b2484e161fec\"].\n",
+  "stderr": "",
+  "pre": "039094b9d6c0fceb11246ab4f7dac4c87bacd7da6f9b88de012f6c6477388411",
+  "data_pre": null,
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "d77c5b9b9430bb7e36217366bf782bb51b17ae82fbd533d212e9141a0c6740c9",
+      "copied_at_call": 13
+    }
+  },
+  "store": "a99e01aeffe33a7c7d70289d4d07ac74d8e983e4e7352100a3abf30dd650646d",
+  "data_post": null,
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

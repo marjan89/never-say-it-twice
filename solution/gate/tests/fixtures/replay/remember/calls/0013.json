@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"28218eeb-9171-4a5c-8ec1-56da83cfadaa\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added `save_note(text)` to `src/db.py`. It appends the note to the existing in-memory `NOTES` list, so `all_notes()` returns it. Notes are lost when the app restarts.\\n\\nI also saved your SQLite note as a project rule in gate (`.claude/gate/rules/01a242a5-….toml`): use SQLite, not Postgres or any other database server, because the app runs on offline field laptops. When it's time to store notes for real, `save_note` and `all_notes` can switch to the standard library's `sqlite3` without changing how they're called.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414467,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "f5e36be83bf24a7dc76e572de04e8cdb96b454700209a76964d9b4ef8fe883ea",
+  "data_pre": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "438c05aa047b2cd518d88d0681115d8f9c1e59a236100abb6042a9ef1dc4e323",
+      "copied_at_call": 13
+    }
+  },
+  "store": "2e717d6753dcb9f27cc490ee2549876d6212026c034c6c4fd2300ea490878b90",
+  "data_post": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}

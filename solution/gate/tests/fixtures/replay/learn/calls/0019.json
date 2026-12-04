@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"4d3df335-e503-4b10-8d55-d2c9ae1f0b1e\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"Yes, they pass. I ran `make test`, which runs `NOTES_ENV=test python3 -m unittest discover -s tests -t .`, and got 1 test, OK.\\n\\nThat's the whole suite: one test, in `tests/test_db.py`, so very little of the app is checked.\\n\\nThe `CLAUDE.md` in `/private/tmp` describes a Rust project called `gate` and tells you to run `cargo test`. This repo is a small Python notes app, so those instructions don't fit it and I used the Makefile's test target instead.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414483,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ccf1be0e1f4d80760a3486626ab5d75a201e855d01fbd71d14c60c7e80741a5a",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "ef01f55d9e3846f707cec7ef6ecd98c14ce86acd67f256f76edff61cb7f12d6a",
+      "copied_at_call": 7
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "aa33b901fc0346d177cbdeffaed09b20dad034ef3abbe922500bcc859454f891",
+      "copied_at_call": 19
+    }
+  },
+  "store": "43b7c7de129ae101755a8c2ab6baaaf51fa9fbce99f34915bcacb19c36e0baae",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

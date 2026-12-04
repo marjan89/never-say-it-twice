@@ -1,0 +1,25 @@
+import os
+import sqlite3
+
+DB_PATH = os.environ.get("NOTES_DB", "notes.db")
+
+
+def _connect():
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS notes ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "text TEXT NOT NULL)"
+    )
+    return conn
+
+
+def save_note(text):
+    with _connect() as conn:
+        conn.execute("INSERT INTO notes (text) VALUES (?)", (text,))
+
+
+def all_notes():
+    with _connect() as conn:
+        rows = conn.execute("SELECT text FROM notes ORDER BY id").fetchall()
+    return [text for (text,) in rows]

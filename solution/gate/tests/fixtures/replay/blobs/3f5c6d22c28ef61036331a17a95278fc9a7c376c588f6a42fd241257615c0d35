@@ -1,0 +1,23 @@
+id = "01a242a5-6b92-73eb-9a1d-f52112b24551"
+rule = "Do not edit files under src/legacy until the redesign branch is merged."
+schema = 1
+status = "ended"
+status_at = 2026-12-04T20:01:32Z
+status_reason = "branch `redesign` is merged"
+why = "The redesign branch deletes src/legacy; edits there would only cause merge conflicts."
+
+[[end]]
+git_merged = "redesign"
+
+[provenance]
+message = "02ac425d-ce48-4a20-8c4d-2ec5d545048c"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T20:01:06Z
+who = "Ada Operator"
+
+[scope]
+anchors = ["src/legacy/**"]
+paths = ["src/legacy/**"]
+tools = []
+triggers = []

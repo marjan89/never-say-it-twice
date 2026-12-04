@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"5c8b999c-dbe4-4e71-826a-992efbe3a267\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000001\",\"description\":\"Tell gate there is no rule to save this turn\"},\"tool_use_id\":\"toolu_017aBvLQfqwJaGxJiWDjyKw5\"}\n",
+  "time": 1796414461,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "2b3acaafd30467b2d53b46d78aff8bca80344199fbc7e7e6849cf4bce7ae53c1",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "93f038c47adf2590f0f86e72bc4b3d325d101934dcc9743c6750bef6369d4cbb",
+      "copied_at_call": 6
+    }
+  },
+  "store": "1df83683dbfbd461f0c3ea452cb14b90171a706faec4f2532f5f883573731844",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

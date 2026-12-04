@@ -1,0 +1,37 @@
+{
+  "argv": [
+    "hook",
+    "session-start"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
+  "time": 1796414468,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stderr": "",
+  "pre": "bcd55500b35b830a8eae21ea16ddb32948c81ce68a246d43d5adff9be8ca42bb",
+  "data_pre": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "438c05aa047b2cd518d88d0681115d8f9c1e59a236100abb6042a9ef1dc4e323",
+      "copied_at_call": 13
+    }
+  },
+  "store": "5f52c5e757d097893b2469d07eb0173dacdcdf20c65be23d6561321c9c9c7cdc",
+  "data_post": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}

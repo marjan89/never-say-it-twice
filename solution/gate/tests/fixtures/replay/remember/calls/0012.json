@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"28218eeb-9171-4a5c-8ec1-56da83cfadaa\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Use SQLite for persistence, not Postgres (or any other database server).\\\"\\nwhy = \\\"The app ships to offline field laptops with no database server.\\\"\\nEOF\",\"description\":\"Save the SQLite-not-Postgres rule to gate\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242a5-6121-70dd-a8e2-ecbacd5fe5c6 (general) in .claude/gate/rules/01a242a5-6121-70dd-a8e2-ecbacd5fe5c6.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01M8Z3sSyagbj4BJXUN3iBL8\",\"duration_ms\":435}\n",
+  "time": 1796414464,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "f5e36be83bf24a7dc76e572de04e8cdb96b454700209a76964d9b4ef8fe883ea",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c4a1cd05559b7b1f4ed877347167315262edd9105f62f2c582fd9a78c32b6d89",
+      "copied_at_call": 12
+    }
+  },
+  "store": "8ce7de4712c3b68042ed215574380747ec13217bb1fdeb1fc16a0c1c4ce7f5d4",
+  "data_post": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}

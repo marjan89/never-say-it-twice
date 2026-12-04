@@ -25,5 +25,13 @@
     }
   },
   "store": "eec69c5faee2851a2bf9a93ac484ced634c47b80d708755e0dba5855ba14e602",
-  "data_post": null
+  "data_post": null,
+  "lengths": {
+    "{{DATA}}": 140,
+    "{{ENV_FILE}}": 154,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 142,
+    "{{PROJECT}}": 143,
+    "{{TRANSCRIPTS}}": 147
+  }
 }

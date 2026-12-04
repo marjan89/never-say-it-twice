@@ -1,0 +1,44 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b8bb69bc-4bb4-487d-bfd0-bcc7fd3004bc\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added `count_notes()` to `src/db.py`. It prints how many notes are in the `NOTES` list:\\n\\n```python\\ndef count_notes():\\n    print(len(NOTES))\\n```\\n\\nI haven't run it. As you asked, it prints the count rather than returning it. If anything else needs the number, I can make it return the count too.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414497,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "c8b9358323626440c61658293f69bc40581915c102b0f5d49d8b66cbd98494fd",
+  "data_pre": "abf31e8a14ec08459275286f75075d15767b56936262fe6f36633e3a2b85fe29",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "69785e2610b3ec18008fdac1380094adc9374cca3f40b13c306247c7108ce094",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "f1648aa23f5a6a0045ceabaed79481c5e91791fb2a610a3b8fac50ef27878a88",
+      "copied_at_call": 23
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl": {
+      "blob": "959fd1ac209e6395b5a96cc1dda0ba113bffc7cf0c4ac65475d27a3d130391a8",
+      "copied_at_call": 33
+    }
+  },
+  "store": "a1b38fc9c10fc760241ab5697f6aa0db36a69511bf84d507b6738aca8a3db29f",
+  "data_post": "abf31e8a14ec08459275286f75075d15767b56936262fe6f36633e3a2b85fe29",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"d20cd474-e433-4ef7-b711-c2e164501488\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Do not edit files under src/legacy until the redesign branch is merged.\\\"\\nwhy = \\\"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\\\"\\n\\n[scope]\\npaths = [\\\"src/legacy/**\\\"]\\n\\n[[end]]\\ngit_merged = \\\"redesign\\\"\\nEOF\",\"description\":\"Save the src/legacy rule with a merge end condition\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242a5-6b92-73eb-9a1d-f52112b24551 (recall) in .claude/gate/rules/01a242a5-6b92-73eb-9a1d-f52112b24551.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_018HpfqfDFTNdZ6ht5Baq9gR\",\"duration_ms\":319}\n",
+  "time": 1796414467,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "80488f7e2d2665d9e173136ef72d47d64bb5ee8de2bc3fba244367fec4b9af81",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "487bedd2f316555d3697a28b5ccb29bdbecdbaa2168bd3259045382a3b3d5c37",
+      "copied_at_call": 13
+    }
+  },
+  "store": "78f47a4dccb06eea65fa6fd2c4ceb8902c41447645c2320b325af7e581314148",
+  "data_post": "5f81d3d28e2d81532e360151018da2f21b90710bc3c4e14898ff1c81958002a9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 141,
+    "{{PROJECT}}": 142,
+    "{{TRANSCRIPTS}}": 192
+  }
+}

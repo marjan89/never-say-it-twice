@@ -1,0 +1,39 @@
+{
+  "argv": [
+    "persist",
+    "--none",
+    "--session",
+    "00000000-0000-4000-8000-000000000002"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "",
+  "time": 1796414479,
+  "exit": 0,
+  "stdout": "gate: noted, nothing to save this turn.\n",
+  "stderr": "",
+  "pre": "d953c818f74c33a79cd3ce80d512f7cc98d907928d7a71e41b64c9662da64900",
+  "data_pre": null,
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "ef01f55d9e3846f707cec7ef6ecd98c14ce86acd67f256f76edff61cb7f12d6a",
+      "copied_at_call": 7
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "cae0a6ff04f557b372d0a9ed5d133203756818731105991330744d7df17d3afa",
+      "copied_at_call": 16
+    }
+  },
+  "store": "db6116938e1ec7ec6f0a668743af8039e1e09f6e17d0d3e2fccb094526935448",
+  "data_post": null,
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

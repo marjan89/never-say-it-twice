@@ -1,0 +1,31 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25aa8e24-0642-4ca1-a69f-0a68b318202b\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Never run make deploy yourself: it pushes to every field laptop at once. Use make stage instead, because staging is one laptop we can wipe.\"}\n",
+  "time": 1796414450,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "e5f886ac7d0ee553ce8ef39f153bef848d4eda9c86a59358db030808ae4c8c0c",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {},
+  "store": "40228426349067a8c9e6fa74c643be09ff7cf081f36582bccb46b1a1787b90a2",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

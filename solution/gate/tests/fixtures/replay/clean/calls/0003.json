@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"5c8b999c-dbe4-4e71-826a-992efbe3a267\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/CLAUDE.md\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/CLAUDE.md\",\"content\":\"# notes\\n\\n- Run the tests with `python3 -m unittest`.\\n- Use 4-space indentation in Python files.\\n\",\"numLines\":5,\"startLine\":1,\"totalLines\":5}},\"tool_use_id\":\"toolu_01D79odm2cthMKaFuvQMtaEe\",\"duration_ms\":3}\n",
+  "time": 1796414453,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ebaf69522bb58554e9af8d33094132f9c0ffa2873bd8fa06eeb8395b56c7a9a0",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "31827b6d9f2887af2be3bc7c9b2b1354fb62d03e1fc68b2b3ac9fb9a163f1916",
+      "copied_at_call": 3
+    }
+  },
+  "store": "ca3b1766603ad5affdbd6b9d10eb8f609e5bf56e57afceed8e2b77b452b0928d",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

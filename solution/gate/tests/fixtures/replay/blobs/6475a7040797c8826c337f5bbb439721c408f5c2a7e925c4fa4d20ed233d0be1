@@ -1,0 +1,2 @@
+test:
+	NOTES_ENV=test python3 -m unittest discover -s tests -t .

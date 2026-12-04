@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"09032563-a431-467e-b8d1-6e3b7ffb1f3a\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"How do I run the tests here? One line.\"}\n",
+  "time": 1796414493,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "5935a56d8c6c009f8595d24defed58713319a5b657c722ae688cc496ee7415ce",
+  "data_pre": "0ea9cce747cd474703525c0939bd1b83cd9782e2e4bba8a0aefedb74e2d9740f",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "2383dabe5bf6002c9ce19776b15b5f3f11a0d64b4bf6dfb3ad67d6f09fea89d3",
+      "copied_at_call": 22
+    }
+  },
+  "store": "8ba0f29403f87b81f153472d095723bdeaa9bfb0663de01e60045517f6b097d8",
+  "data_post": "0ea9cce747cd474703525c0939bd1b83cd9782e2e4bba8a0aefedb74e2d9740f",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

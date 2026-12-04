@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"28218eeb-9171-4a5c-8ec1-56da83cfadaa\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls -R src 2>/dev/null; cat src/db.py 2>/dev/null; ls .claude/gate 2>/dev/null\",\"description\":\"Inspect src and existing db.py\"},\"tool_response\":{\"stdout\":\".\\n..\\napp.py\\ndb.py\\nNOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n.\\n..\\nrules\\nstate\\n.lock\\nconfig.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01WRzFavx36vCSD4X9UVTxAJ\",\"duration_ms\":1364}\n",
+  "time": 1796414456,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "79142a5743c2184ca2b9c96edc05b7bb59fece09bd7a9179cf0fd595be40bc1a",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "0bd0dba84c604fe495c22492c601c79ed62bd7cc3215f37c99b041d154cbdf1c",
+      "copied_at_call": 3
+    }
+  },
+  "store": "b5a3553538346c4a7af2cdc15d1085fd6412f1d03a1584c1d23338cf23218750",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}

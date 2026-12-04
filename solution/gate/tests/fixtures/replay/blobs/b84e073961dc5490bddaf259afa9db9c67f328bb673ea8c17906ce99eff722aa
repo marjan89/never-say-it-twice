@@ -1,0 +1,4 @@
+# notes
+
+- Run the tests with `make test` (it sets `NOTES_ENV`).
+- Use 4-space indentation in Python files.

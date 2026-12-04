@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"5c8b999c-dbe4-4e71-826a-992efbe3a267\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/CLAUDE.md\",\"old_string\":\"- Run the tests with `python3 -m unittest`.\",\"new_string\":\"- Run the tests with `make test` (it sets `NOTES_ENV`).\",\"replace_all\":false},\"tool_use_id\":\"toolu_018unZTdQod4SZA2CeAJQZCR\"}\n",
+  "time": 1796414456,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ebaf69522bb58554e9af8d33094132f9c0ffa2873bd8fa06eeb8395b56c7a9a0",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "ab86063ca9b90c17244f130732407abf22ed0359b49a0974f91f7a884c0bb64b",
+      "copied_at_call": 4
+    }
+  },
+  "store": "ca3b1766603ad5affdbd6b9d10eb8f609e5bf56e57afceed8e2b77b452b0928d",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

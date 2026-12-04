@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"d20cd474-e433-4ef7-b711-c2e164501488\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/export.py\",\"old_string\":\"def export(notes):\\n    return\",\"new_string\":\"def export(notes):\\n    \\\"\\\"\\\"Export notes as plain text, one note per line.\\\"\\\"\\\"\\n    return\",\"replace_all\":false},\"tool_use_id\":\"toolu_01QsrYphTtmsWK5TqLWJXspa\"}\n",
+  "time": 1796414460,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "174703321c80e9bfe736f275f3a74a110b4a7da1541493d7a16dde7b7e800a36",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "efee82a21ba34f44f7a5263f4f47587509575bb95d358491557db9d2fa831dec",
+      "copied_at_call": 6
+    }
+  },
+  "store": "a743cdbb5236d4ba45e0dd0bfd380aa702c561b479e305dc03972d33a2a1c8e7",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 141,
+    "{{PROJECT}}": 142,
+    "{{TRANSCRIPTS}}": 192
+  }
+}

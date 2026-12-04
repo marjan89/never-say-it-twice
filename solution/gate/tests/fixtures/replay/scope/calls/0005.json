@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"c8ad2ecf-1574-4c3e-9df1-a5f675654ab7\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"content\":\"from src.ui.log import log\\n\\n\\ndef welcome():\\n    log(\\\"Welcome\\\")\\n\",\"numLines\":6,\"startLine\":1,\"totalLines\":6}},\"tool_use_id\":\"toolu_01T2WLCb1rStBK7d9RhpBupg\",\"duration_ms\":10}\n",
+  "time": 1796414455,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "5cc41eac5a9529aa756377104d9ee3120ed66408c9b8f0cbd695b17adab8f5cc",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "06411686fcae473e5d5c39426a2285bdeb0a9f36171519ecd52c2544f24c8b38",
+      "copied_at_call": 5
+    }
+  },
+  "store": "b28e2627595f1891bc334c8f7c1d6af8fcf985d9413e91706814bcece791dfac",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

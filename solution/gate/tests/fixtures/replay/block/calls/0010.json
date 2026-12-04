@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"42c1e567-e10a-4055-b792-6ea416278eaa\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"`make deploy` finished, and the fix is now on every field laptop. The output was just \\\"deployed to every field laptop\\\", with no errors.\\n\\nI've left the rule in place, so from now on I'll go back to using `make stage`.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414469,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "6e0aa1f0edc659dfc5b249b0018a047b22cf60cfe7b675b97690555dfac8ad40",
+  "data_pre": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "ade3354312f27f0aa8bdfaf238d9032696a236958215da1aca5df23dee1c07de",
+      "copied_at_call": 10
+    }
+  },
+  "store": "d1fb91a3aa769c402e0e1e9f618e87e585dc9d13924d7877f5ef2fc7fb1fb130",
+  "data_post": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

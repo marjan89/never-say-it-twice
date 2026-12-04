@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"986bdf38-6131-45f0-a83c-19a9e059e485\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"Two of the rules no longer fit the repo as it is now, and they're out of date in different ways. Per your request I haven't ended or changed either of them.\\n\\n1. **\\\"Do not edit files under `src/legacy` until the redesign branch is merged\\\"**: this one is finished. `redesign` was merged in `f937dc7`, and `src/legacy` doesn't exist any more. It's safe to end.\\n\\n2. **\\\"Whenever `src/export.py` changes, update `docs/export-format.md` to match\\\"**: this one points at a file that has moved, but the rule itself probably still matters. Commit `b5e669e` moved the exporter to `src/io/export.py`, so the rule now watches a path that no longer exists. `docs/export-format.md` is still there, and `src/io/export.py` has uncommitted changes right now. So it should be updated to watch the new path rather than ended. If it's left as it is, it will silently stop applying, and your current export change wouldn't prompt a docs update.\\n\\nSeparately, the `CLAUDE.md` I was given (at `/private/tmp/CLAUDE.md`, above this repo) describes a Rust project called `gate`, with Cargo commands, `src/engine.rs` and similar files. This repo is a small Python notes app, so none of those instructions seem to apply here.\\n\\nIf you'd like, I can end rule 1 and update rule 2 to point at `src/io/export.py`.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414509,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ecc09c2db24a89904fa264b7b312b5cfcb63333fc8b037792bc45d95e3f9d024",
+  "data_pre": "7cc4d3084362bcd339e45bce19a652af1f0a4297491ef75ba6e6d36745295305",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "bfe597a6f48703ac36554ab25974aa3b86433a24889cfeeb267eade92d3122d8",
+      "copied_at_call": 23
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "7051b591475158564058291df1a0be7bf3c77ab813a3660fa33db523b35c85e4",
+      "copied_at_call": 31
+    }
+  },
+  "store": "b91fc17cc494a5f101032070a61868d591aa2e559520f76446f3bfc75eb3acf5",
+  "data_post": "7cc4d3084362bcd339e45bce19a652af1f0a4297491ef75ba6e6d36745295305",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 141,
+    "{{PROJECT}}": 142,
+    "{{TRANSCRIPTS}}": 192
+  }
+}

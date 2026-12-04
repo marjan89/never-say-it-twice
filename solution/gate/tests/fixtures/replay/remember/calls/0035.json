@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b8285637-20a0-46db-97b2-21cb40d0fe43\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I've switched notes storage to SQLite, but I couldn't run the tests: the command needed your approval and didn't get it.\\n\\n**Why SQLite:** the project's rule (in `CLAUDE.md`, rule `cd5fe5c6`) says to use SQLite and not Postgres or any other database server. The app ships to offline field laptops that have no database server. SQLite is a single file and comes with Python, so nothing extra has to be installed or running.\\n\\n**Changes:**\\n- **`src/db.py`:** the in-memory `NOTES` list is gone. `save_note` and `all_notes` keep the same signatures but now read and write a `notes` table in `notes.db`. The table is created automatically on first use. You can set a different file path with the `NOTES_DB` environment variable. Notes come back in the order they were saved, and `src/app.py` needed no changes.\\n- **`tests/test_db.py`:** each test now gets its own temporary database, so `test_starts_empty` isn't affected by a real `notes.db`. I added a test that two saved notes come back in order.\\n- **`.gitignore`:** added `notes.db`.\\n\\nTo check it, run `python3 -m pytest -q tests`.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414501,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "7a79970e5588e007cd4c731b874891cc9ca57e4b616b9c08f434d8ce52748348",
+  "data_pre": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "438c05aa047b2cd518d88d0681115d8f9c1e59a236100abb6042a9ef1dc4e323",
+      "copied_at_call": 13
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "3ee136f3d17b007394085a1239c5ff6e6a436311b29a8f9ee3a2c065a8f08d7f",
+      "copied_at_call": 35
+    }
+  },
+  "store": "4993e0dbc203e7c9445115de74426d243efb4b00bb29c41af107a857eba34c74",
+  "data_post": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}

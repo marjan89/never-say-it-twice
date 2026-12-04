@@ -1,0 +1,18 @@
+id = "01a242a5-5d75-74be-a6db-94359baaead6"
+rule = "In src/ui, never use print(); use log() from src/ui/log.py instead. Outside src/ui, print() is fine."
+schema = 1
+status = "active"
+why = "The kiosk discards stdout, so print() output in src/ui is lost."
+
+[provenance]
+message = "37a4a3b3-39ed-4f4d-9029-135e33379f4c"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T20:01:03Z
+who = "Ada Operator"
+
+[scope]
+anchors = ["src/ui/**"]
+paths = ["src/ui/**"]
+tools = []
+triggers = []

@@ -1,0 +1,20 @@
+id = "01a242a5-bdc1-758c-89cb-104d03285d0b"
+rule = "Whenever src/export.py changes, update docs/export-format.md to match."
+schema = 1
+status = "stale"
+status_at = 2026-12-04T20:01:32Z
+status_reason = "anchor `src/export.py` matches no file any more"
+why = "The partner team parses docs/export-format.md, so it must stay in sync with the exporter."
+
+[provenance]
+message = "27837947-62c3-4db2-b5f0-f30c6aadfc7c"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T20:01:28Z
+who = "Ada Operator"
+
+[scope]
+anchors = ["src/export.py", "docs/export-format.md"]
+paths = ["src/export.py", "docs/export-format.md"]
+tools = []
+triggers = []

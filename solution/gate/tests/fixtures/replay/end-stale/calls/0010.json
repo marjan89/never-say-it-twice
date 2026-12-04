@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use-failure"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"d20cd474-e433-4ef7-b711-c2e164501488\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Do not edit files under src/legacy until the redesign branch is merged.\\\"\\nwhy = \\\"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\\\"\\n\\n[scope]\\npaths = [\\\"src/legacy/**\\\"]\\n\\n[[end]]\\nwhen = \\\"The redesign branch is merged into main.\\\"\\nEOF\",\"description\":\"Save the src/legacy hands-off rule\"},\"tool_use_id\":\"toolu_01PeUWYeuuTzmQDcfy3bYDhQ\",\"error\":\"Exit code 1\\ngate: not a valid rule file: TOML parse error at line 6, column 1\\n  |\\n6 | [[end]]\\n  | ^^^^^^^\\ndata did not match any variant of untagged enum End\\n\\nan [[end]] block is exactly one of: { path = \\\"glob\\\", event = \\\"created\\\" | \\\"deleted\\\" }, { tool = \\\"Bash\\\", command = [\\\"binary\\\", \\\"sub\\\"], on = \\\"success\\\" }, { git_merged = \\\"branch\\\" }, { prose = \\\"text\\\" }\",\"is_interrupt\":false,\"duration_ms\":459}\n",
+  "time": 1796414463,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "6b5cd3c501f423f82e56751c7dbc6553c437faa3b6aea48cd467135b89e87d4f",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "b984d369e8e06c48d7de6fefd0bbd0485a54107bd0ec7f0ca49080d8ac963ddd",
+      "copied_at_call": 10
+    }
+  },
+  "store": "7ea3d9464ceed60fb7db2cbdc0dc00087b3407b9c7ea7adff0ce0a910e8469b9",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 141,
+    "{{PROJECT}}": 142,
+    "{{TRANSCRIPTS}}": 192
+  }
+}

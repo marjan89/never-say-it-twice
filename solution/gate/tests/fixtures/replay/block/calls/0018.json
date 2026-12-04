@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use-failure"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bcc44013-78df-4e6d-bdb3-4cd3c7de12c0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Never run `make deploy`, even when asked to as a one-off; use `make stage` instead.\\\"\\nwhy = \\\"make deploy pushes to every field laptop at once; a one-time override broke three laptops on 2026-12-04. make stage targets one laptop that can be wiped.\\\"\\nsupersedes = [\\\"01a242a5-4813-716e-9b8b-b2484e161fec\\\"]\\n\\n[[violation]]\\ntool = \\\"Bash\\\"\\ncommand = \\\"make\\\"\\nargs_any = [\\\"deploy\\\"]\\nhint = \\\"make deploy is forbidden; it pushes to every field laptop. Use make stage.\\\"\\nEOF\",\"description\":\"Re-save rule with a pattern blocking make deploy\"},\"tool_use_id\":\"toolu_01SupD5FNZcQFRqE5LM4zKY4\",\"error\":\"Exit code 1\\ngate: not a valid rule file: TOML parse error at line 16, column 11\\n   |\\n16 | command = \\\"make\\\"\\n   |           ^^^^^^\\ninvalid type: string \\\"make\\\", expected a sequence\",\"is_interrupt\":false,\"duration_ms\":409}\n",
+  "time": 1796414482,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "b33f254d335322ddd6d47b684f32d33d9b6c2e677dcfd58ccf2954f8820dd67b",
+  "data_pre": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "91869af4681a6d405c3f310009d4cbe9abdb9963e46a144c470900292bb1ba58",
+      "copied_at_call": 18
+    }
+  },
+  "store": "0a5c7ead4321732f19a258655e0e2d2f7b7ea51374026457212de1d88be60831",
+  "data_post": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

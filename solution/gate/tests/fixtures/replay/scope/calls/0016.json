@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"a6f8254f-55ff-49ad-8e4c-63d1d9d983ec\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git diff src/ui/screen.py\",\"description\":\"Show uncommitted changes to screen.py\"},\"tool_use_id\":\"toolu_01Xcb5G6C73JXFxQ86pwoUrM\"}\n",
+  "time": 1796414473,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ee2d9b880728fbc7f7bd27fdaf161e5f5aadcb38e5735dd0c204e709c17d96c7",
+  "data_pre": "abf31e8a14ec08459275286f75075d15767b56936262fe6f36633e3a2b85fe29",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "69785e2610b3ec18008fdac1380094adc9374cca3f40b13c306247c7108ce094",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "6d4b2c5afad5c4b8ed60a5f5fb26ca6c505768dee91f1cf8c9606f6e6aeb962f",
+      "copied_at_call": 16
+    }
+  },
+  "store": "bce99ea35b852aba8c9c08686adc657bcf1b054a7a7fff2bc9844f76cf64c86f",
+  "data_post": "abf31e8a14ec08459275286f75075d15767b56936262fe6f36633e3a2b85fe29",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

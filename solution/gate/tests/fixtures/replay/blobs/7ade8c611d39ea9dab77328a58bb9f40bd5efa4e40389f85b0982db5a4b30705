@@ -1,0 +1,1 @@
+{"message":{"content":"Add a function count_notes() to src/db.py that prints how many notes there are.","role":"user"},"promptId":"b8bb69bc-4bb4-487d-bfd0-bcc7fd3004bc","sessionId":"00000000-0000-4000-8000-000000000003","type":"user","uuid":"9efee42d-2393-4854-b650-a730c44106a8"}

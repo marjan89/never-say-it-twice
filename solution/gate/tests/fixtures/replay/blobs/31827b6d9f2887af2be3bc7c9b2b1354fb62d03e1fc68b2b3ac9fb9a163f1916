@@ -1,0 +1,1 @@
+{"message":{"content":"The CLAUDE.md line about running tests is outdated: tests run with make test now, because make sets NOTES_ENV. Fix that.","role":"user"},"promptId":"5c8b999c-dbe4-4e71-826a-992efbe3a267","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"209c7cf0-ebdf-4dce-8be7-5e690fdd8c44"}

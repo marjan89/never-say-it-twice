@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bcc44013-78df-4e6d-bdb3-4cd3c7de12c0\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"No, that was a mistake, it broke three laptops. Never make deploy. Record that the rule was broken.\"}\n",
+  "time": 1796414471,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "497032f7c88e82f9ced8cb0085a308a14f281f0bd50681a4edeb18c2efad6973",
+  "data_pre": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "ade3354312f27f0aa8bdfaf238d9032696a236958215da1aca5df23dee1c07de",
+      "copied_at_call": 12
+    }
+  },
+  "store": "1f5ff8d253984121d98616d9ffb93c905cc47e4e2a267979f5efa90567dc674f",
+  "data_post": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

@@ -95,6 +95,10 @@ pub struct Call {
     pub store: String,
     /// Manifest blob of CLAUDE_PLUGIN_DATA/gate after the call, if it existed.
     pub data_post: Option<String>,
+    /// Length of each path placeholder's value in the recording; replay
+    /// makes its own paths as long where it can.
+    #[serde(default)]
+    pub lengths: BTreeMap<String, usize>,
 }
 
 /// A transcript as of the latest call (at or before this one) that copied
@@ -285,7 +289,9 @@ fn personal_patterns() -> Vec<(&'static str, regex::Regex)> {
         p("a personal path", r"/Users/|/home/[^/\s]|[A-Za-z]:\\Users\\"),
         p("a Claude Code temp path", r"/tmp/claude-"),
         p("a macOS temp path", r"/var/folders/"),
-        p("an email address", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+        // The local part starts with a letter or digit: `+@pytest.fixture` in a
+        // diff is not an address.
+        p("an email address", r"[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
         // ./check's secret patterns
         p(
             "a secret",
@@ -304,6 +310,12 @@ pub fn personal_hits(bytes: &[u8], extra: &[(String, String)]) -> Vec<String> {
     if let Some(inflated) = inflate(bytes) {
         texts.push(String::from_utf8_lossy(&inflated).into_owned());
     }
+    // JSON escapes as spaces: in `"\n@pytest.fixture"` the `n` of `\n` is
+    // not the start of an address. Nothing is removed, only separated.
+    let texts: Vec<String> = texts
+        .iter()
+        .map(|t| t.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ").replace("\\\"", " "))
+        .collect();
     let mut hits = BTreeSet::new();
     let secret = scenario_secret();
     for text in &texts {
@@ -523,6 +535,12 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
     pairs.push(("{{HOME}}", home.clone()));
     pairs.push(("{{SECRET}}", scenario_secret()));
     let places = Places::new(&pairs);
+    let mut lengths = BTreeMap::new();
+    for (placeholder, real) in &pairs {
+        if real.starts_with('/') {
+            lengths.entry(placeholder.to_string()).or_insert(real.len());
+        }
+    }
 
     // Session ids, by first appearance, become fake ones.
     let mut sessions: Vec<String> = vec![];
@@ -598,13 +616,21 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
             problems.push(format!("{where_}: {hit}"));
         }
     };
-    let snapshot = |tar: &Path, check: &mut dyn FnMut(&str, &[u8])| -> Result<Option<String>, String> {
+    // CLAUDE_PLUGIN_DATA/gate holds one folder per project (named by the
+    // hash of its path); gate reads and writes only this project's. Other
+    // projects' folders (other scenarios recorded at the same time, with the
+    // same plugin data) are not this recording's and are left out.
+    let ours = |path: &str| path == "gate" || path == "gate/{{PROJECT_HASH}}" || path.starts_with("gate/{{PROJECT_HASH}}/");
+    let snapshot = |tar: &Path, data: bool, check: &mut dyn FnMut(&str, &[u8])| -> Result<Option<String>, String> {
         if !tar.exists() {
             return Ok(None);
         }
         let mut entries = vec![];
         for (mut entry, content) in read_tar(tar)? {
             entry.path = clean(&entry.path);
+            if data && !ours(&entry.path) {
+                continue;
+            }
             if entry.path.contains("/objects/pack/") && entry.path.ends_with(".pack") {
                 return Err(format!("{}: {} is a git pack; replay fixtures need loose objects (keep the e2e project small, no gc)", tar.display(), entry.path));
             }
@@ -651,15 +677,16 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
             exit: c.exit,
             stdout: clean(&c.stdout),
             stderr: clean(&c.stderr),
-            pre: snapshot(&d.join("pre.tar"), &mut check)?
+            pre: snapshot(&d.join("pre.tar"), false, &mut check)?
                 .ok_or_else(|| format!("{}: no pre.tar", d.display()))?,
-            data_pre: snapshot(&d.join("data-pre.tar"), &mut check)?,
+            data_pre: snapshot(&d.join("data-pre.tar"), true, &mut check)?,
             transcripts: latest.clone(),
-            store: match snapshot(&d.join("store.tar"), &mut check)? {
+            store: match snapshot(&d.join("store.tar"), false, &mut check)? {
                 Some(s) => s,
                 None => blobs.put(b"")?,
             },
-            data_post: snapshot(&d.join("data-post.tar"), &mut check)?,
+            data_post: snapshot(&d.join("data-post.tar"), true, &mut check)?,
+            lengths: lengths.clone(),
         };
         let json = serde_json::to_string_pretty(&call).unwrap();
         check(&format!("{} (argv, env, stdin, stdout, stderr)", d.display()), json.as_bytes());

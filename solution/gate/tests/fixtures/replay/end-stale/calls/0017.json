@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"06dd69cb-ef32-4473-b5e0-32360ea214b6\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Also: whenever you change src/export.py, update docs/export-format.md too, because the partner team parses that doc.\"}\n",
+  "time": 1796414475,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "bc2e452a034656b7fee7cc93018405642f3a6690dabfd8710bf3c1d9997a5615",
+  "data_pre": "5f81d3d28e2d81532e360151018da2f21b90710bc3c4e14898ff1c81958002a9",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "a20518c434325b7235dce105c49aa446bad42380ae2d47c89328252155622bdf",
+      "copied_at_call": 17
+    }
+  },
+  "store": "d36870136ffafcfa0405c2d5dc7f40d22a7ef54918c29d389e642f899f2de840",
+  "data_post": "5f81d3d28e2d81532e360151018da2f21b90710bc3c4e14898ff1c81958002a9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 141,
+    "{{PROJECT}}": 142,
+    "{{TRANSCRIPTS}}": 192
+  }
+}

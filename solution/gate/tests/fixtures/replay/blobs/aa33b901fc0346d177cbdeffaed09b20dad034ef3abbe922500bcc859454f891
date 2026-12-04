@@ -1,0 +1,5 @@
+{"message":{"content":"Run the tests and tell me whether they pass.","role":"user"},"promptId":"4d3df335-e503-4b10-8d55-d2c9ae1f0b1e","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"d0a29f6d-d837-45c0-9d0c-0bb05992cfdb"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"4d3df335-e503-4b10-8d55-d2c9ae1f0b1e","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"e0d4addd-1d30-4139-998e-876d51d7ab0d"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"4d3df335-e503-4b10-8d55-d2c9ae1f0b1e","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"24fee662-0133-4288-b59e-b901af6fedb4"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"4d3df335-e503-4b10-8d55-d2c9ae1f0b1e","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"02b24e47-2015-48a3-a46f-a9d1c8717ae3"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"4d3df335-e503-4b10-8d55-d2c9ae1f0b1e","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"a30d393c-dea1-420e-8fc0-aebaaf4876af"}

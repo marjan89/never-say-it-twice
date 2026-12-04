@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"5c8b999c-dbe4-4e71-826a-992efbe3a267\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I updated the test line in `CLAUDE.md`. It now reads:\\n\\n```\\n- Run the tests with `make test` (it sets `NOTES_ENV`).\\n```\\n\\nI didn't run `make test`.\\n\\ngate keeps its own enforced rules, separate from the two lines you wrote by hand in `CLAUDE.md` (the test command and the 4-space indentation). Do you want me to save either of them as a gate rule? I'll only do that if you say yes. For now I've told gate there's nothing to save this turn.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414466,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "54288cbb5d399561a5ec5600d471e2a8b9de17634640cbd0ed0c06fbefebf015",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "5e8d5ad38114c0f0a874b4aa8e73ac65f37a58e31fc63ecd27040efdfd25c7c0",
+      "copied_at_call": 9
+    }
+  },
+  "store": "2ef8fca2b58b7b1999b547087fabee84557235e40cc97685d0278a305cf10140",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

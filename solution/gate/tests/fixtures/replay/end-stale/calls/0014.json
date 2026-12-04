@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"d20cd474-e433-4ef7-b711-c2e164501488\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added a docstring to `src/export.py`:\\n\\n```python\\ndef export(notes):\\n    \\\"\\\"\\\"Export notes as plain text, one note per line.\\\"\\\"\\\"\\n    return \\\"\\\\n\\\".join(notes)\\n```\\n\\nI didn't touch `src/legacy/`. I also saved your instruction as a gate rule: don't edit anything under `src/legacy/` until the `redesign` branch is merged. The rule ends on its own once `redesign` is merged. Gate saved it as a \\\"recall\\\" rule, which I take to mean it will remind future sessions about the rule rather than block edits outright.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414470,
+  "exit": 0,
+  "stdout": "{\"decision\":\"block\",\"reason\":\"gate: What does this failure teach us? These calls failed this turn:\\n- Bash: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Do not edit files under src/legacy until the redesign branch is merged.\\\"\\nwhy = …`\\n  Exit code 1\\n  gate: not a valid rule file: TOML parse error at line 6, column 1\\n    |\\n  6 | [[end]]\\n    | ^^^^^^^\\nIf one shows something a future session in this project should know (a command that does not work here, a flag it needs, a path that moved), save it as a rule with source = \\\"failure\\\": `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` with rule = \\\"...\\\", why = \\\"...\\\" and [provenance] source = \\\"failure\\\", then `EOF`. If it teaches nothing lasting, just stop.\"}\n",
+  "stderr": "",
+  "pre": "80488f7e2d2665d9e173136ef72d47d64bb5ee8de2bc3fba244367fec4b9af81",
+  "data_pre": "5f81d3d28e2d81532e360151018da2f21b90710bc3c4e14898ff1c81958002a9",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "9dd3ad9512416a3eee5118579239930f3b41c6e5fb5f26a38da3a8458fcd3ae2",
+      "copied_at_call": 14
+    }
+  },
+  "store": "c86731b8c8f407d9737ef93dad96b9e4706ea8abd0e6dab753d92188bd205ff7",
+  "data_post": "5f81d3d28e2d81532e360151018da2f21b90710bc3c4e14898ff1c81958002a9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 141,
+    "{{PROJECT}}": 142,
+    "{{TRANSCRIPTS}}": 192
+  }
+}

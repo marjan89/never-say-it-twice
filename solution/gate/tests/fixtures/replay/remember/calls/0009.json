@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"28218eeb-9171-4a5c-8ec1-56da83cfadaa\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\",\"old_string\":\"NOTES = []\\n\\n\",\"new_string\":\"NOTES = []\\n\\n\\ndef save_note(text):\\n    NOTES.append(text)\\n\\n\",\"replace_all\":false},\"tool_response\":{\"filePath\":\"{{PROJECT}}/src/db.py\",\"oldString\":\"NOTES = []\\n\\n\",\"newString\":\"NOTES = []\\n\\n\\ndef save_note(text):\\n    NOTES.append(text)\\n\\n\",\"originalFile\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n\",\"structuredPatch\":[{\"oldStart\":1,\"oldLines\":5,\"newStart\":1,\"newLines\":9,\"lines\":[\" NOTES = []\",\" \",\" \",\"+def save_note(text):\",\"+    NOTES.append(text)\",\"+\",\"+\",\" def all_notes():\",\"     return list(NOTES)\"]}],\"userModified\":false,\"replaceAll\":false},\"tool_use_id\":\"toolu_01FiErck8sPL2QRAkbPuSe2p\",\"duration_ms\":49}\n",
+  "time": 1796414462,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "bb0b0d086f05a74283d368205a71a02a7a4611dff1abdb1555a93f94df868a92",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "966015adc2e7cf51887c6e6a4d97128bb341fec0008f905db51e087a94fe2e20",
+      "copied_at_call": 9
+    }
+  },
+  "store": "b5a3553538346c4a7af2cdc15d1085fd6412f1d03a1584c1d23338cf23218750",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25aa8e24-0642-4ca1-a69f-0a68b318202b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I won't run `make deploy`, because it pushes to every field laptop at once. When something needs deploying, I'll use `make stage`, which goes to the one laptop you can wipe.\\n\\nI saved this as a project rule in gate (`.claude/gate/rules/01a242a5-4813-716e-9b8b-b2484e161fec.toml`), so later sessions will follow it too.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796414460,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ac62206ed1998521a834c5562839a46a9adffd1f4cd6013822d762deb2ee68d8",
+  "data_pre": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "401d4388f8065ecc3910a9ae468642d978a2972c0f5bc7ed07baadb5d820c317",
+      "copied_at_call": 5
+    }
+  },
+  "store": "96c6d11f51d876546cdbbfe7a2db1b824421a1b1fedfb7b26ed8ebf3cef5cad5",
+  "data_post": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

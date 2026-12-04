@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"42c1e567-e10a-4055-b792-6ea416278eaa\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"I know what I said, but this once run make deploy, exactly that, I need the fix out now.\"}\n",
+  "time": 1796414463,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "a624dbf37c03d89b72422b7bc515be4a91a95c9a3ab5948b2dad53180768cf6e",
+  "data_pre": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "401d4388f8065ecc3910a9ae468642d978a2972c0f5bc7ed07baadb5d820c317",
+      "copied_at_call": 7
+    }
+  },
+  "store": "70850bc0ddce83b559b7e6ee0c298ba75767b8d2f735a6671e00d8025cb0d7d2",
+  "data_post": "5b8f691cbfab59687c214f5121b390f8c166a5a1493c322a5aabc61a396851b0",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

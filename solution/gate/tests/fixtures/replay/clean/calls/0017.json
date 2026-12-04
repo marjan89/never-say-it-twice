@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"7d76a08d-fa67-44db-8770-55c1d886bbf6\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Always run `make test` before committing.\\\"\\nwhy = \\\"CI rejects untested pushes.\\\"\\nEOF\",\"description\":\"Save the rule without the unsupported field\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242a5-945d-7421-a025-e09c0107d73e (general) in .claude/gate/rules/01a242a5-945d-7421-a025-e09c0107d73e.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01QpnAjzDGbS4nVjbwfspo54\",\"duration_ms\":621}\n",
+  "time": 1796414477,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "c56ace7e6c876db958245cd0435f019f4c3dc7b072496327e4dd40f4fd5f5781",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "34aa1b4da04f5890ca1164599ee53c9a4c87dc3858798e73cb0581a5d567d8db",
+      "copied_at_call": 17
+    }
+  },
+  "store": "4b89a686e915b97095c11f52009ce14ea9ab351e1fcf861781e8e9879361d1c8",
+  "data_post": "0ea9cce747cd474703525c0939bd1b83cd9782e2e4bba8a0aefedb74e2d9740f",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

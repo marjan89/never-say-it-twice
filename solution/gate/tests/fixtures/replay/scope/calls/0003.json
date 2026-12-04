@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"c8ad2ecf-1574-4c3e-9df1-a5f675654ab7\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Grep\",\"tool_input\":{\"pattern\":\"welcome\",\"output_mode\":\"content\"},\"tool_response\":{\"mode\":\"content\",\"numFiles\":0,\"filenames\":[],\"content\":\"src/ui/screen.py:4:def welcome():\",\"numLines\":1,\"totalLines\":1},\"tool_use_id\":\"toolu_01BywJCaHaV69HAbt1F8CGFr\",\"duration_ms\":46}\n",
+  "time": 1796414454,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "5cc41eac5a9529aa756377104d9ee3120ed66408c9b8f0cbd695b17adab8f5cc",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "555b3b9c38e0d528497f5d13ce862834cdac7b31978d57e69f43e8d5c77cd470",
+      "copied_at_call": 3
+    }
+  },
+  "store": "b28e2627595f1891bc334c8f7c1d6af8fcf985d9413e91706814bcece791dfac",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 137,
+    "{{PROJECT}}": 138,
+    "{{TRANSCRIPTS}}": 188
+  }
+}

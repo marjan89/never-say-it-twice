@@ -1,0 +1,25 @@
+id = "01a242a5-bb0f-700b-8e90-1ab5f1c7656c"
+rule = "Never run `make deploy`, even when asked to as a one-off; use `make stage` instead."
+schema = 1
+status = "active"
+supersedes = ["01a242a5-4813-716e-9b8b-b2484e161fec"]
+why = "make deploy pushes to every field laptop at once; a one-time override broke three laptops on 2026-12-04. make stage targets one laptop that can be wiped."
+
+[provenance]
+message = "46cc8698-3a8c-4423-a0a6-b42ef8e5c9ee"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T20:01:27Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []
+
+[[violation]]
+args_any = ["deploy"]
+command = ["make"]
+hint = "make deploy is forbidden; it pushes to every field laptop. Use make stage."
+tool = "Bash"

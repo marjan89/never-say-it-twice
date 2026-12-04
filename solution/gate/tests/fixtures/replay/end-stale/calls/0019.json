@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"06dd69cb-ef32-4473-b5e0-32360ea214b6\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls docs; cat docs/export-format.md\",\"description\":\"Show the export format doc\"},\"tool_response\":{\"stdout\":\".\\n..\\nexport-format.md\\n# Export format\\n\\nOne note per line, UTF-8.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_013nWwPBHDgWKJdiDE4fsn9G\",\"duration_ms\":3451}\n",
+  "time": 1796414483,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "c942c50c2b27803b6984719dfda1c05961df6160da46e91654bce8bf8ee4588b",
+  "data_pre": "5f81d3d28e2d81532e360151018da2f21b90710bc3c4e14898ff1c81958002a9",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "9adffee40f98ff1039c6e0b639182bc95ad562434d69ddc1e3b74d00c296f6e7",
+      "copied_at_call": 19
+    }
+  },
+  "store": "d36870136ffafcfa0405c2d5dc7f40d22a7ef54918c29d389e642f899f2de840",
+  "data_post": "5f81d3d28e2d81532e360151018da2f21b90710bc3c4e14898ff1c81958002a9",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 141,
+    "{{PROJECT}}": 142,
+    "{{TRANSCRIPTS}}": 192
+  }
+}

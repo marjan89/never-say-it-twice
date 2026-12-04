@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b8285637-20a0-46db-97b2-21cb40d0fe43\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Record that no new rule was set this turn\"},\"tool_response\":{\"stdout\":\"gate: noted, nothing to save this turn.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01EwtmkWFyKCTqKHSFUQEqa7\",\"duration_ms\":449}\n",
+  "time": 1796414497,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "7a79970e5588e007cd4c731b874891cc9ca57e4b616b9c08f434d8ce52748348",
+  "data_pre": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "438c05aa047b2cd518d88d0681115d8f9c1e59a236100abb6042a9ef1dc4e323",
+      "copied_at_call": 13
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "7910552eccccab31f6590525710353510ccd8534f5d0d58875d08c3e2b2947cb",
+      "copied_at_call": 34
+    }
+  },
+  "store": "f0c7ac3410a176e639fd321607770d366cf0cfb1d6104edc75e21c206852ef3e",
+  "data_post": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}

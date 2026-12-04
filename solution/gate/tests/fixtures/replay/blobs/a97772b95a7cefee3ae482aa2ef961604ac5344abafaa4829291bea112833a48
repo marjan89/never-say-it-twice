@@ -1,0 +1,5 @@
+from src.ui.log import log
+
+
+def show_welcome():
+    log("Welcome")

@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b8285637-20a0-46db-97b2-21cb40d0fe43\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/.gitignore\",\"old_string\":\".claude/gate/state/\",\"new_string\":\".claude/gate/state/\\nnotes.db\",\"replace_all\":false},\"tool_use_id\":\"toolu_01TMzWStCQkXDrSYfdi5ExKA\"}\n",
+  "time": 1796414491,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "96fd38b375c593b4116ab4ff5c2eadc13a16e535520ae0b6d452dfae60a0144e",
+  "data_pre": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "438c05aa047b2cd518d88d0681115d8f9c1e59a236100abb6042a9ef1dc4e323",
+      "copied_at_call": 13
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "930e294e8324c066a930e0bcab6939f7282bf5e003679e69367e1bb87d0a3a3b",
+      "copied_at_call": 29
+    }
+  },
+  "store": "3dc5e9f4b64450f275d1c1f54318c9c85c22e2d2cba5e0c9e21f9fcace2bda9c",
+  "data_post": "e4a6c5994594e50586465531b92e9d46d39e7842d3562e6bcf7faa9fe82c35aa",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 140,
+    "{{PROJECT}}": 141,
+    "{{TRANSCRIPTS}}": 191
+  }
+}
