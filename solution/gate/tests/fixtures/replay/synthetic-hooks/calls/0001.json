@@ -12,11 +12,11 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"hook_event_name\": \"UserPromptSubmit\",\n  \"prompt\": \"Do exactly these steps: 1) run the bash command: ls does_not_exist_dir 2) write a file notes.txt containing 'hello' 3) edit notes.txt replacing hello with world. Then reply 'done'.\"\n}\n",
-  "time": 1796414367,
+  "time": 1796416991,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "9c4f114fc91cc9341b0d018b5b04772852ac4b7ea117e97681dd1a593438f10a",
+  "pre": "4a7fbdd9c2ed946fc18dc1af9048efe6515d1b8b3bf9448f9e83c19524481ea1",
   "data_pre": null,
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
@@ -24,14 +24,16 @@
       "copied_at_call": 1
     }
   },
-  "store": "576204e67d556bdc127449979d9a101f2b6c2c20414ff0382be23aafc5e00b6c",
+  "store": "178dc146a6f0d3506ab394274bfa7478de69875463af251d6da0329138fbd2aa",
   "data_post": null,
   "lengths": {
-    "{{DATA}}": 140,
-    "{{ENV_FILE}}": 154,
+    "{{DATA}}": 74,
+    "{{ENV_FILE}}": 88,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 142,
-    "{{PROJECT}}": 143,
-    "{{TRANSCRIPTS}}": 147
-  }
+    "{{PLUGIN_ROOT}}": 76,
+    "{{PROJECT}}": 85,
+    "{{TRANSCRIPTS}}": 81
+  },
+  "env_file_pre": null,
+  "env_file_post": null
 }
