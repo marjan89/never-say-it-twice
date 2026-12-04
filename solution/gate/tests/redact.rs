@@ -352,3 +352,69 @@ fn each_line_of_a_multi_line_dotenv_secret_is_judged_and_redacted() {
     // A PEM armor line is not a value of its own.
     assert_untouched(&r, "-----BEGIN X-----");
 }
+
+// ---- the operator's expected outcomes (ruling 2026-12-04, key list) ----
+
+fn hunter2() -> String {
+    format!("{}{}", "hunt", "er2")
+}
+
+fn short_random() -> String {
+    format!("{}{}", "qzA", "inXc")
+}
+
+#[test]
+fn keyword_keys_make_short_values_secret() {
+    let env = format!("DB_PASSWORD={}\nSHORT_KEY={}\nADMIN_PASSWORD=test\n", hunter2(), short_random());
+    let (_d, r) = dotenv_redactor(&[(".env", &env)]);
+    assert_dotenv_hidden(&r, "login with {} now", &hunter2());
+    assert_dotenv_hidden(&r, "key {} here", &short_random());
+    assert_dotenv_hidden(&r, "cargo {}", "test");
+}
+
+#[test]
+fn plain_names_with_short_or_plain_values_are_not_redacted() {
+    let env = format!(
+        "DB_USER=plugin\nPIN=4444\nPORT=3000\nDEBUG=true\nT=rule\nBASE_PATH=/\nCORS_ORIGIN=*\nRANDOM_NAME={}\nCFG=\"{{\n  x\n}}\"\nA_PATH=/a/b\n",
+        short_random()
+    );
+    let (_d, r) = dotenv_redactor(&[(".env", &env)]);
+    let text = format!(
+        "the plugin at /srv/plugin, pin 4444, port 3000, debug true, the rule, paths / and /a/b, *.rs, {{x}} {{a}}, {}",
+        short_random()
+    );
+    assert_untouched(&r, &text);
+}
+
+#[test]
+fn trivial_values_under_keyword_keys_are_plain() {
+    // Booleans, numbers, placeholders and gitleaks stopwords; KEY_ID is
+    // excluded by the generic-api-key allowlist on the whole `KEY=value`.
+    let env = "API_ENABLED=true\nTOKEN_TTL=3600\nAUTH_SECRET=${OTHER}\nSECRET_HINT=changeme\nKEY_ID=k7x\n";
+    let (_d, r) = dotenv_redactor(&[(".env", env)]);
+    assert_untouched(&r, "true 3600 ${OTHER} changeme k7x");
+}
+
+#[test]
+fn gitleaks_rule_match_makes_a_secret_under_any_name() {
+    let token = format!("{}_{}", "ghp", alnum(36, 21));
+    let (_d, r) = dotenv_redactor(&[(".env", &format!("GH={token}\n"))]);
+    let out = r.redact(&format!("clone with {token} done"));
+    assert!(!out.text.contains(&token), "{:?}", out.text);
+}
+
+#[test]
+fn long_random_values_under_plain_names_are_secret() {
+    let seed = alnum(16, 22);
+    let (_d, r) = dotenv_redactor(&[(".env", &format!("SEED={seed}\n"))]);
+    assert_dotenv_hidden(&r, "seed {} used", &seed);
+}
+
+#[test]
+fn dotenv_keys_in_names_the_key_of_each_secret() {
+    let token = alnum(16, 23);
+    let env = format!("API_TOKEN={token}\nDB_PASSWORD={}\nPORT=3000\n", hunter2());
+    let (_d, r) = dotenv_redactor(&[(".env", &env)]);
+    assert_eq!(r.dotenv_keys_in(&format!("args {token} and {}", hunter2())), vec!["API_TOKEN".to_string(), "DB_PASSWORD".to_string()]);
+    assert!(r.dotenv_keys_in("port 3000 and --force").is_empty());
+}
