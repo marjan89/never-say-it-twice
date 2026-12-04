@@ -1,9 +1,0 @@
-NOTES = []
-
-
-def save_note(text):
-    NOTES.append(text)
-
-
-def all_notes():
-    return list(NOTES)

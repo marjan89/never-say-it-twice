@@ -1,5 +1,0 @@
-from src.ui.log import log
-
-
-def welcome():
-    log("Welcome")

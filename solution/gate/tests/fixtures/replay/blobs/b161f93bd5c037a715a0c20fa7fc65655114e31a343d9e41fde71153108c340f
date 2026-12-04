@@ -1,3 +1,0 @@
-## Managed rules section start. Managed by `gate`, do not edit by hand >>
-- [4e161fec] Never run `make deploy`; use `make stage` instead. — make deploy pushes to every field laptop at once. make stage targets one laptop that can be wiped. (Ada Operator, 2026-12-04)
-<< Managed rules section end

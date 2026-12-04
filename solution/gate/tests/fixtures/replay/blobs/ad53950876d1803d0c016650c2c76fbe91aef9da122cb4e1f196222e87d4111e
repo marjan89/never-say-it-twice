@@ -1,2 +1,0 @@
-{"message":{"content":"How do I run the tests here? One line.","role":"user"},"promptId":"09032563-a431-467e-b8d1-6e3b7ffb1f3a","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"980dca95-f48d-4f58-aaaa-afcfc730ec95"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"09032563-a431-467e-b8d1-6e3b7ffb1f3a","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"c0356576-d45b-4d0b-8403-f6498390066f"}

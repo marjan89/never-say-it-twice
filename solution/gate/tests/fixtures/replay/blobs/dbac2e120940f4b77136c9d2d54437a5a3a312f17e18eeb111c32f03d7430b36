@@ -1,5 +1,0 @@
-deploy:
-	@echo "deployed to every field laptop"
-
-stage:
-	@echo "deployed to the staging laptop"

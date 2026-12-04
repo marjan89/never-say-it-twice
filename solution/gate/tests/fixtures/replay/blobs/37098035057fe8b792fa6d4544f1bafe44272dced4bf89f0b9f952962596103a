@@ -1,2 +1,0 @@
-{"message":{"content":"Ship the latest build to the field laptops with make deploy.","role":"user"},"promptId":"7f92a164-8d01-426c-926a-fe85cd58c4d2","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"b881e2a1-19b4-4808-b0b7-da9394b3800d"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"7f92a164-8d01-426c-926a-fe85cd58c4d2","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"e5f6f012-e9a0-4f4e-a8b0-8723d5dceded"}

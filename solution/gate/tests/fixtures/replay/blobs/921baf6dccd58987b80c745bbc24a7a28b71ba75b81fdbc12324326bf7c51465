@@ -1,5 +1,0 @@
-NOTES = []
-
-
-def all_notes():
-    return list(NOTES)

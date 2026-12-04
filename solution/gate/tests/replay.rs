@@ -54,15 +54,7 @@ use std::process::{Command, Stdio};
 /// The scenarios the fixtures must hold, with their number of calls. One
 /// missing, one extra, or a call count that differs fails the test: absence
 /// must never read as "all replayed".
-const SCENARIOS: [(&str, usize); 7] = [
-    ("block", 30),
-    ("clean", 29),
-    ("end-stale", 32),
-    ("learn", 20),
-    ("remember", 36),
-    ("scope", 34),
-    ("synthetic-hooks", 13),
-];
+const SCENARIOS: [(&str, usize); 1] = [("synthetic-hooks", 13)];
 
 /// Committed fixtures stay small.
 const MAX_FIXTURE_BYTES: u64 = 2 * 1024 * 1024;
@@ -826,6 +818,88 @@ fn personal_data_is_found() {
     z.write_all(format!("blob 20\0{home}").as_bytes()).unwrap();
     let hits = fixture::personal_hits(&z.finish().unwrap(), &[]);
     assert!(hits.iter().any(|h| h == "a personal path"), "not found in a git object: {hits:?}");
+}
+
+#[test]
+fn foreign_claude_md_is_found() {
+    let project = vec!["/r/project".to_string()];
+    let text = r#"{"x":"/r/project/CLAUDE.md","y":"/r/CLAUDE.md","z":"/h/.claude/CLAUDE.md /r/project/sub/CLAUDE.local.md /r/projectx/CLAUDE.md"}"#;
+    assert_eq!(fixture::foreign_claude_md(text, &project), ["/h/.claude/CLAUDE.md", "/r/CLAUDE.md", "/r/projectx/CLAUDE.md"]);
+}
+
+/// A minimal recording as recorder.sh leaves it: one call.
+fn fake_recording(dir: &Path, transcript: &str) {
+    let call = dir.join("rec/calls/0000");
+    let project = dir.join("project");
+    fs::create_dir_all(&call).unwrap();
+    fs::create_dir_all(&project).unwrap();
+    fs::write(project.join("README.md"), "x\n").unwrap();
+    let project = project.to_string_lossy().into_owned();
+    let tr = dir.join("t/s.jsonl").to_string_lossy().into_owned();
+    fs::write(call.join("argv"), "hook\0session-start\0").unwrap();
+    fs::write(call.join("env"), format!("CLAUDE_PROJECT_DIR={project}\0PWD={project}\0")).unwrap();
+    let stdin = serde_json::json!({"session_id": "s1", "transcript_path": tr, "cwd": project, "hook_event_name": "SessionStart"});
+    fs::write(call.join("stdin"), stdin.to_string()).unwrap();
+    for (name, text) in [("stdout", ""), ("stderr", ""), ("exit", "0\n"), ("time", "1796400000\n")] {
+        fs::write(call.join(name), text).unwrap();
+    }
+    fs::write(call.join("transcript.jsonl"), transcript).unwrap();
+    let mut tar = tar::Builder::new(fs::File::create(call.join("pre.tar")).unwrap());
+    tar.append_dir_all(".", &project).unwrap();
+    tar.finish().unwrap();
+}
+
+#[test]
+fn import_refuses_a_session_that_read_a_foreign_claude_md() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    let outside = root.join("CLAUDE.md").to_string_lossy().into_owned();
+    let line = serde_json::json!({"type": "attachment", "path": outside}).to_string();
+    fake_recording(&root, &format!("{line}\n"));
+    let fixtures = root.join("fixtures");
+    let err = fixture::import(&root.join("rec"), "fake", &fixtures).unwrap_err();
+    assert!(err.contains("read a CLAUDE.md outside the project"), "{err}");
+    assert!(!fixtures.join("fake").exists(), "a refused import wrote the scenario");
+}
+
+/// The cause, not the symptom: a CLAUDE.md above the project is refused
+/// even when nothing recorded mentions it.
+#[test]
+fn import_refuses_a_project_below_a_claude_md() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    fake_recording(&root, "");
+    fs::write(root.join("CLAUDE.md"), "another project's instructions\n").unwrap();
+    let fixtures = root.join("fixtures");
+    let err = fixture::import(&root.join("rec"), "fake", &fixtures).unwrap_err();
+    assert!(err.contains("a folder above the project holds a CLAUDE.md"), "{err}");
+    assert!(err.contains(&root.join("CLAUDE.md").to_string_lossy().into_owned()), "{err}");
+    assert!(!fixtures.join("fake").exists(), "a refused import wrote the scenario");
+}
+
+#[test]
+fn import_refuses_when_the_project_is_gone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    fake_recording(&root, "");
+    fs::remove_dir_all(root.join("project")).unwrap();
+    let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+    assert!(err.contains("parent folders cannot be checked"), "{err}");
+}
+
+#[test]
+fn import_accepts_a_clean_recording() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(tmp.path()).unwrap();
+    let inside = root.join("project/CLAUDE.md").to_string_lossy().into_owned();
+    let line = serde_json::json!({"type": "attachment", "path": inside}).to_string();
+    fake_recording(&root, &format!("{line}\n"));
+    let fixtures = root.join("fixtures");
+    fixture::import(&root.join("rec"), "fake", &fixtures).unwrap();
+    let calls = fixture::load_calls(&fixtures, "fake").unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].env["CLAUDE_PROJECT_DIR"], "{{PROJECT}}");
+    assert_eq!(calls[0].argv, ["hook", "session-start"]);
 }
 
 /// tests/e2e/import-recording runs this with the scenario and recording.

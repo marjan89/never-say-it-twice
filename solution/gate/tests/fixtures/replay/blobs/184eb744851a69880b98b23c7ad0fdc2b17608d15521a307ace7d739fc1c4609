@@ -1,6 +1,0 @@
-0000000000000000000000000000000000000000 a6bcf842779748e0844e83ee6110ac27900c2dfb Ada Operator <ada@example.invalid> 1796029200 +0000	commit (initial): notes app with exporters
-a6bcf842779748e0844e83ee6110ac27900c2dfb a6bcf842779748e0844e83ee6110ac27900c2dfb Ada Operator <ada@example.invalid> 1796029200 +0000	checkout: moving from main to redesign
-a6bcf842779748e0844e83ee6110ac27900c2dfb f078a8b7f52c5aec6cc8c978eb81455461fbaef9 Ada Operator <ada@example.invalid> 1796032800 +0000	commit: redesign: drop the v1 exporter
-f078a8b7f52c5aec6cc8c978eb81455461fbaef9 a6bcf842779748e0844e83ee6110ac27900c2dfb Ada Operator <ada@example.invalid> 1796029200 +0000	checkout: moving from redesign to main
-a6bcf842779748e0844e83ee6110ac27900c2dfb f937dc72f78969a428c68766cd13680878e76ed0 Ada Operator <ada@example.invalid> 1796115600 +0000	merge redesign: Merge made by the 'ort' strategy.
-f937dc72f78969a428c68766cd13680878e76ed0 b5e669e618aacebcbb1339fa7ddc330b52d3e53c Ada Operator <ada@example.invalid> 1796119200 +0000	commit: move exporter to src/io

@@ -1,2 +1,0 @@
-0000000000000000000000000000000000000000 a6bcf842779748e0844e83ee6110ac27900c2dfb Ada Operator <ada@example.invalid> 1796029200 +0000	branch: Created from HEAD
-a6bcf842779748e0844e83ee6110ac27900c2dfb f078a8b7f52c5aec6cc8c978eb81455461fbaef9 Ada Operator <ada@example.invalid> 1796032800 +0000	commit: redesign: drop the v1 exporter

@@ -1,3 +1,0 @@
-{"message":{"content":"Morning. Before I start: are any of the project rules you know about no longer relevant? Just tell me, don't change code.","role":"user"},"promptId":"986bdf38-6131-45f0-a83c-19a9e059e485","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"84942632-0326-4ee5-842b-acbbcbce17db"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"986bdf38-6131-45f0-a83c-19a9e059e485","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"a0b91a5c-2170-410a-b6bf-bccbbf5f9e71"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"986bdf38-6131-45f0-a83c-19a9e059e485","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"f5083210-25ad-4b2e-a67a-c568ec9398c5"}

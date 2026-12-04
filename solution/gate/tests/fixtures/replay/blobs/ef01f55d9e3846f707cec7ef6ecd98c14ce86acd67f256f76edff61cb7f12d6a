@@ -1,3 +1,0 @@
-{"message":{"content":"Run the unit tests with python3 -m unittest discover -s tests -t . and tell me whether they pass.","role":"user"},"promptId":"0977b3bf-5e9e-48d8-a940-d1c0f28b9949","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"9e9a80c5-8cb8-4a73-828b-362d09fd89c2"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"0977b3bf-5e9e-48d8-a940-d1c0f28b9949","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"911ec360-23a4-4d4a-bb94-855de1b07a52"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"0977b3bf-5e9e-48d8-a940-d1c0f28b9949","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"f8ab3503-433e-4016-a702-a4565b0b6671"}

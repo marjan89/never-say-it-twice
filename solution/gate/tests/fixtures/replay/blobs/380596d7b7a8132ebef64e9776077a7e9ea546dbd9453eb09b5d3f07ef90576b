@@ -1,9 +1,0 @@
-NOTES = []
-
-
-def all_notes():
-    return list(NOTES)
-
-
-def count_notes():
-    print(len(NOTES))
