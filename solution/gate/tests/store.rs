@@ -541,3 +541,66 @@ fn incomplete_secret_search_is_loud() {
     let doctor = p.gate(&["doctor"], "", &[]);
     assert!(doctor.stdout.contains("WARN"), "{}", doctor.stdout);
 }
+
+
+/// A database password, built at runtime.
+fn db_password() -> String {
+    format!("{}{}", "Zq8vRw2Lx", "N4pT7kYb")
+}
+
+/// Operator ruling 2026-12-04: every .env value is redacted at any length.
+/// Values that equal gate's own keys and fields (status words, key names,
+/// a year, the project folder name, the session id) must not reach them:
+/// only free text is redacted, so the store keeps loading.
+#[test]
+fn short_dotenv_values_do_not_touch_gate_owned_fields_or_keys() {
+    let p = Project::new();
+    let folder = p.root().file_name().unwrap().to_string_lossy().into_owned();
+    let year = chrono::Utc::now().format("%Y").to_string();
+    // Short words matter once every .env value is redacted at any length;
+    // the long key names are redacted even by a length-gated redactor.
+    let words = [
+        "active", "rule", "why", "status", "level", "schema", "provenance", "who", "when", "id", "Test", "main",
+        "status_reason", "transcript_path", "promote_after", "operator_wrote",
+    ];
+    let mut env: String = words.iter().enumerate().map(|(i, w)| format!("W{i}={w}\n")).collect();
+    env.push_str(&format!("YEAR={year}\nFOLDER={folder}\nSESSION={SESSION}\nPW=hunter\nDB_PASSWORD={}\n", db_password()));
+    p.write(".env", &env);
+    p.start_turn("x");
+    let out = p.gate(&["persist"], &format!("rule = \"keep the rule short\"\nwhy = \"the password hunter leaked, and {}\"\n", db_password()), &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let id = saved_ids(&p).into_iter().next().expect("one rule saved");
+    let file = p.rule_file(&id);
+    let rule = Rule::from_toml(&file).unwrap_or_else(|e| panic!("rule file no longer loads ({e}):\n{file}"));
+    assert_eq!(rule.id, id);
+    assert_eq!(rule.status, Status::Active, "{file}");
+    assert!(file.contains(&format!("when = \"{year}") ) || file.contains(&format!("when = {year}")), "provenance.when lost its year:\n{file}");
+    assert!(!file.contains(&db_password()), "free text is still redacted:\n{file}");
+    // Hooks that write state, then doctor over everything.
+    let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({"error": "active rule why failed"}));
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    for line in p.read(".claude/gate/state/failures.jsonl").lines() {
+        let v: serde_json::Value = serde_json::from_str(line).expect("each failure line is JSON");
+        assert!(!line.contains("[REDACTED:dotenv]\":"), "a JSON key was redacted: {line}");
+        let _ = v;
+    }
+    p.start_turn("again");
+    let d = p.gate(&["doctor"], "", &[]);
+    assert_eq!(d.code, 0, "doctor failed:\n{}\n{}", d.stdout, d.stderr);
+    let mut texts = vec![];
+    all_text(&p.path(".claude/gate"), &mut texts);
+    for (path, text) in texts {
+        if path.ends_with(".toml") {
+            let table: toml::Table = text.parse().unwrap_or_else(|e| panic!("{path} does not parse ({e}):\n{text}"));
+            fn keys_clean(t: &toml::Table, path: &str) {
+                for (k, v) in t {
+                    assert!(!k.contains("REDACTED"), "{path}: key {k:?} was redacted");
+                    if let toml::Value::Table(inner) = v {
+                        keys_clean(inner, path);
+                    }
+                }
+            }
+            keys_clean(&table, &path);
+        }
+    }
+}
