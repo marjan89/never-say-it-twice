@@ -299,17 +299,25 @@ fn recall_text(rule: &Rule) -> String {
 /// so gate had nothing to enforce.
 const FORBID: &str = "A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.";
 
+/// Job 5 (operator decision): gate never edits hand-written CLAUDE.md lines
+/// (D2); this tells the model what to do with one a new rule repeats or
+/// contradicts. A real run otherwise left the line and gate's block saying
+/// the same thing twice.
+const HAND_WRITTEN: &str = "A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule \
+                            shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.";
+
 fn usage_line(launcher: &str, session: &str) -> String {
     format!(
         "gate keeps this project's rules in .claude/gate/ and enforces them from hooks. \
 Your commands (always pass this session's id):\n\
 - save a rule the operator set: `{launcher} persist --session {session} <<'EOF'` then TOML lines \
 (rule = \"...\", why = \"...\", optional [scope], [[violation]], [[end]]) and `EOF`\n\
-  [scope] paths = [\"src/ui/**\"] (recalled only when working there)\n\
-  [[violation]] tool = \"Bash\", command = [\"make\", \"deploy\"], optional args_any = [\"--force\"], hint = \"...\"; \
+\x20 [scope] paths = [\"src/ui/**\"] (recalled only when working there)\n\
+\x20 [[violation]] tool = \"Bash\", command = [\"make\", \"deploy\"], optional args_any = [\"--force\"], hint = \"...\"; \
 for file content: tool = \"Edit\", content = 'regex', hint = \"...\"\n\
-  [[end]] one of: git_merged = \"branch\" | path = \"glob\", event = \"deleted\" | prose = \"...\"\n\
-  {FORBID}\n\
+\x20 [[end]] one of: git_merged = \"branch\" | path = \"glob\", event = \"deleted\" | prose = \"...\"\n\
+\x20 {FORBID}\n\
+\x20 {HAND_WRITTEN}\n\
 - nothing to save this turn: `{launcher} persist --none --session {session}`\n\
 - the operator corrected a breach of a rule: `{launcher} violation <id> --session {session}`\n\
 - a rule no longer applies: `{launcher} end <id> --reason \"...\"`"
@@ -1499,8 +1507,7 @@ fn stop(ctx: &mut Ctx) -> Result<Answer> {
              why = \"...\" (add [scope] or [[violation]] when it applies only to some files or commands), then `EOF`. \
              {FORBID} \
              Before saving, read the whole CLAUDE.md and the rules gate has shown you: if the new rule replaces or \
-             contradicts one, list that rule's id in supersedes = [\"...\"]. If it contradicts a hand-written line in \
-             CLAUDE.md, change that line so CLAUDE.md does not say both. If the operator corrected a breach of an \
+             contradicts one, list that rule's id in supersedes = [\"...\"]. {HAND_WRITTEN} If the operator corrected a breach of an \
              existing rule, report it as a gate violation instead: `{l} violation <id> --session {session}`. \
              If there is nothing to keep, run `{l} persist --none --session {session}`."
         ));

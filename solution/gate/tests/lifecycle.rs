@@ -272,18 +272,26 @@ fn stop_says_a_forbidding_rule_needs_a_violation_block() {
     assert!(stop.reason().contains("A rule that forbids a command or text needs a [[violation]] block"), "{}", stop.reason());
 }
 
-/// Job 5 (approved by main): gate does not edit hand-written CLAUDE.md
-/// lines (D2), so Stop asks the model to change one the new rule contradicts.
+/// Job 5 (operator decision): gate does not edit hand-written CLAUDE.md
+/// lines (D2), so SessionStart and Stop tell the model what to do with one
+/// a new rule repeats or contradicts. A real run left the hand-written line
+/// changed AND the rule in gate's block: CLAUDE.md said it twice.
+const HAND_WRITTEN: &str = "A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule \
+                            shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.";
+
 #[test]
 fn stop_asks_to_change_a_contradicted_hand_written_line() {
     let p = Project::new();
     p.start_turn("from now on tests run with make test, not python3 -m unittest");
     let stop = p.hook("stop", "stop", json!({}));
-    assert!(
-        stop.reason().contains("If it contradicts a hand-written line in CLAUDE.md, change that line so CLAUDE.md does not say both."),
-        "{}",
-        stop.reason()
-    );
+    assert!(stop.reason().contains(HAND_WRITTEN), "{}", stop.reason());
+}
+
+#[test]
+fn session_start_says_what_to_do_with_a_repeated_hand_written_line() {
+    let p = Project::new();
+    let ctx = p.hook("session-start", "session_start", json!({})).context();
+    assert!(ctx.contains(HAND_WRITTEN), "{ctx}");
 }
 
 /// The model put `source` at the top level after reading `(source = "operator")`.
