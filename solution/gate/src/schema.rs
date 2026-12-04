@@ -155,16 +155,44 @@ pub enum SchemaError {
 
 impl std::fmt::Display for SchemaError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{self:?}")
+        match self {
+            SchemaError::Toml(e) => write!(f, "not a valid rule file: {e}"),
+            SchemaError::Version(v) => {
+                write!(f, "schema = {v} is not supported; this gate reads schema = {SCHEMA_VERSION}")
+            }
+            SchemaError::Empty(field) => write!(f, "`{field}` must not be empty"),
+            SchemaError::BadId(e) => write!(f, "bad rule id: {e}"),
+            SchemaError::BadGlob(e) => write!(f, "bad glob: {e}"),
+            SchemaError::BadRegex(e) => write!(f, "bad regex: {e}"),
+            SchemaError::BadViolation(e) => write!(f, "bad [[violation]] block: {e}"),
+            SchemaError::BadEnd(e) => write!(f, "bad [[end]] block: {e}"),
+        }
     }
 }
 
 impl std::error::Error for SchemaError {}
 
+/// Tools whose new file content gate inspects for `content` violations.
+pub const WRITING_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+
+/// The shapes an `[[end]]` block may take, for the parse error.
+const END_SHAPES: &str = "an [[end]] block is exactly one of: \
+{ path = \"glob\", event = \"created\" | \"deleted\" }, \
+{ tool = \"Bash\", command = [\"binary\", \"sub\"], on = \"success\" }, \
+{ git_merged = \"branch\" }, { prose = \"text\" }";
+
 impl Rule {
     /// Parse and validate. A rule that fails validation is never loaded.
     pub fn from_toml(text: &str) -> Result<Rule, SchemaError> {
-        let rule: Rule = toml::from_str(text).map_err(|e| SchemaError::Toml(e.to_string()))?;
+        let rule: Rule = toml::from_str(text).map_err(|e| {
+            let msg = e.to_string();
+            // serde's message for an untagged enum names no field: say what is allowed.
+            if msg.contains("untagged enum End") {
+                SchemaError::Toml(format!("{msg}\n{END_SHAPES}"))
+            } else {
+                SchemaError::Toml(msg)
+            }
+        })?;
         rule.validate()?;
         Ok(rule)
     }
@@ -174,10 +202,141 @@ impl Rule {
     }
 
     pub fn validate(&self) -> Result<(), SchemaError> {
-        todo!("schema validation")
+        if self.schema != SCHEMA_VERSION {
+            return Err(SchemaError::Version(self.schema));
+        }
+        check_uuid(&self.id)?;
+        non_empty(&self.rule, "rule")?;
+        non_empty(&self.why, "why")?;
+        non_empty(&self.provenance.who, "provenance.who")?;
+        for id in &self.supersedes {
+            check_uuid(id)?;
+        }
+        for glob in self.scope.paths.iter().chain(&self.scope.anchors) {
+            check_glob(glob)?;
+        }
+        for v in &self.violation {
+            validate_violation(v)?;
+        }
+        if self.promotion.is_some() && self.violation.is_empty() {
+            return Err(SchemaError::BadViolation(
+                "[promotion] needs at least one [[violation]] block: a rule with nothing to match cannot be hard"
+                    .into(),
+            ));
+        }
+        for end in &self.end {
+            validate_end(end)?;
+        }
+        Ok(())
     }
 
     pub fn level(&self) -> Level {
-        todo!("level derivation")
+        if !self.violation.is_empty() {
+            return if self.promotion.is_some() { Level::Hard } else { Level::Soft };
+        }
+        if self.is_scoped() { Level::Recall } else { Level::General }
+    }
+
+    /// Does the rule say where it applies? Anchors only say when it goes
+    /// stale, so a rule with anchors alone is still general.
+    pub fn is_scoped(&self) -> bool {
+        let s = &self.scope;
+        !(s.tools.is_empty() && s.paths.is_empty() && s.triggers.is_empty())
+    }
+
+    /// The first 8 characters of the id, as shown in CLAUDE.md.
+    pub fn short_id(&self) -> &str {
+        self.id.get(..8).unwrap_or(&self.id)
+    }
+}
+
+fn check_uuid(id: &str) -> Result<(), SchemaError> {
+    uuid::Uuid::parse_str(id)
+        .map(|_| ())
+        .map_err(|e| SchemaError::BadId(format!("{id:?} is not a uuid ({e})")))
+}
+
+fn check_glob(glob: &str) -> Result<(), SchemaError> {
+    if glob.trim().is_empty() {
+        return Err(SchemaError::BadGlob("empty glob".into()));
+    }
+    globset::Glob::new(glob)
+        .map(|_| ())
+        .map_err(|e| SchemaError::BadGlob(format!("{glob:?}: {e}")))
+}
+
+fn non_empty(value: &str, field: &'static str) -> Result<(), SchemaError> {
+    if value.trim().is_empty() { Err(SchemaError::Empty(field)) } else { Ok(()) }
+}
+
+fn validate_violation(v: &Violation) -> Result<(), SchemaError> {
+    non_empty(&v.hint, "violation.hint")?;
+    if v.tool == "Bash" {
+        if v.command.is_empty() || v.command.iter().any(|w| w.trim().is_empty()) {
+            return Err(SchemaError::BadViolation(
+                "tool = \"Bash\" needs `command`, the binary and subcommand prefix, e.g. [\"git\", \"push\"]".into(),
+            ));
+        }
+        if v.content.is_some() {
+            return Err(SchemaError::BadViolation(
+                "tool = \"Bash\" matches `command` and args; `content` is for Edit/Write blocks".into(),
+            ));
+        }
+        return Ok(());
+    }
+    if WRITING_TOOLS.contains(&v.tool.as_str()) {
+        let Some(content) = &v.content else {
+            return Err(SchemaError::BadViolation(format!(
+                "tool = {:?} needs `content`, a regex on the new file content",
+                v.tool
+            )));
+        };
+        if !(v.command.is_empty() && v.args_any.is_empty() && v.args_all.is_empty()) {
+            return Err(SchemaError::BadViolation(format!(
+                "tool = {:?} matches `content`; `command` and `args_*` are for Bash blocks",
+                v.tool
+            )));
+        }
+        regex::Regex::new(content).map_err(|e| SchemaError::BadRegex(format!("{content:?}: {e}")))?;
+        return Ok(());
+    }
+    Err(SchemaError::BadViolation(format!(
+        "gate does not inspect tool {:?}; use Bash, {}",
+        v.tool,
+        WRITING_TOOLS.join(", ")
+    )))
+}
+
+fn validate_end(end: &End) -> Result<(), SchemaError> {
+    match end {
+        End::Path { path, event } => {
+            if *event == PathEvent::Modified {
+                return Err(SchemaError::BadEnd(format!(
+                    "path {path:?}: event = \"modified\" is not supported (gate keeps no baseline); use created or deleted"
+                )));
+            }
+            check_glob(path).map_err(|e| SchemaError::BadEnd(e.to_string()))
+        }
+        End::Tool { tool, command, .. } => {
+            if tool != "Bash" {
+                return Err(SchemaError::BadEnd(format!("tool {tool:?}: only Bash commands can end a rule")));
+            }
+            if command.is_empty() || command.iter().any(|w| w.trim().is_empty()) {
+                return Err(SchemaError::BadEnd("a tool end needs a non-empty `command`".into()));
+            }
+            Ok(())
+        }
+        End::GitMerged { git_merged } => {
+            if git_merged.trim().is_empty() {
+                return Err(SchemaError::BadEnd("git_merged needs a branch name".into()));
+            }
+            Ok(())
+        }
+        End::Prose { prose } => {
+            if prose.trim().is_empty() {
+                return Err(SchemaError::BadEnd("prose must not be empty".into()));
+            }
+            Ok(())
+        }
     }
 }
