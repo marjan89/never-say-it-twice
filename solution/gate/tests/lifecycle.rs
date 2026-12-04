@@ -48,25 +48,33 @@ fn session_start_leaves_claude_md_alone_without_general_rules() {
     assert!(!p.exists("CLAUDE.md"));
 }
 
+/// The usage line: the absolute launcher path and this session's id (triage 18, D7).
+fn usage_line_in(p: &Project, ctx: &str) -> bool {
+    ctx.contains(p.launcher().to_str().unwrap()) && ctx.contains(&format!("--session {SESSION}"))
+}
+
 #[test]
-fn session_start_injects_index_of_active_scoped_rules() {
+fn session_start_injects_usage_not_an_index_of_rules() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     p.rule(R2, "General rule lives in CLAUDE.md", "");
     p.rule(R3, "Ended rule", "status = \"ended\"\n[scope]\npaths = [\"src/**\"]\n");
     let out = p.hook("session-start", "session_start", json!({}));
     let ctx = out.context();
-    assert!(ctx.contains(R1) && ctx.contains("Never force-push to main"), "{ctx}");
+    assert!(usage_line_in(&p, &ctx), "{ctx}");
+    assert!(!ctx.contains("Never force-push to main"), "scoped rules act when in scope, not up front (D7): {ctx}");
     assert!(!ctx.contains(R2), "general rules come from CLAUDE.md: {ctx}");
     assert!(!ctx.contains(R3), "ended rules are not injected: {ctx}");
 }
 
 #[test]
-fn session_start_after_compact_injects_again() {
+fn session_start_after_compact_injects_usage_again() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     let out = p.hook("session-start", "session_start", json!({"source": "compact"}));
-    assert!(out.context().contains(R1));
+    let ctx = out.context();
+    assert!(usage_line_in(&p, &ctx), "{ctx}");
+    assert!(!ctx.contains("Never force-push to main"), "{ctx}");
 }
 
 // ---- staleness and end conditions ----
