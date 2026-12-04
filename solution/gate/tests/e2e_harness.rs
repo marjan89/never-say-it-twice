@@ -83,7 +83,8 @@ fn plant(dir: &Path, memory: &str) {
 /// an earlier recording in the out dir is moved aside, never left in place.
 #[test]
 fn a_memory_file_in_a_parent_folder_stops_the_run() {
-    for memory in ["CLAUDE.md", "claude.md", "CLAUDE.local.md", ".claude/CLAUDE.md", ".claude/rules/"] {
+    // .claude/rules/ loads nested .md files too: any rules folder refuses.
+    for memory in ["CLAUDE.md", "claude.md", "CLAUDE.local.md", ".claude/CLAUDE.md", ".claude/rules/", ".claude/rules/team/web/"] {
         let run = Run::new();
         run.fake_claude("", 0);
         std::fs::create_dir_all(run.out()).unwrap();
