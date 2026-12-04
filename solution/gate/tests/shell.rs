@@ -1,7 +1,7 @@
 use gate::shell::{Env, Invocation, ParseError, binaries_best_effort, fingerprint, parse};
 
 fn inv(binary: &str, args: &[&str]) -> Invocation {
-    Invocation { binary: binary.into(), args: args.iter().map(|s| s.to_string()).collect() }
+    Invocation { binary: binary.into(), args: args.iter().map(|s| s.to_string()).collect(), dynamic: false }
 }
 
 fn p(cmd: &str) -> Vec<Invocation> {
@@ -117,4 +117,57 @@ fn fingerprint_ignores_quoting_and_spacing() {
 fn fingerprint_differs_for_different_args() {
     assert_ne!(fingerprint(&p("git push --force origin main")), fingerprint(&p("git push origin main")));
     assert_eq!(fingerprint(&p("git status")).len(), 64, "sha256 hex");
+}
+
+// ---- evasion forms a careless agent produces (adversarial review R3-8, R3-12) ----
+
+#[test]
+fn more_wrappers_are_unwrapped() {
+    for cmd in ["timeout 60 git push -f", "command git push -f", "exec git push -f", "nice -n 10 git push -f", "stdbuf -oL git push -f", "caffeinate -i git push -f", r"\git push -f"] {
+        assert!(p(cmd).contains(&inv("git", &["push", "-f"])), "{cmd}: {:?}", p(cmd));
+    }
+}
+
+#[test]
+fn eval_is_parsed_again() {
+    assert!(p(r#"eval "git push -f""#).contains(&inv("git", &["push", "-f"])));
+}
+
+#[test]
+fn shell_fed_by_pipe_or_heredoc_is_parsed() {
+    assert!(p("echo 'git push -f' | sh").contains(&inv("git", &["push", "-f"])));
+    assert!(p("bash <<EOF\ngit push -f\nEOF").contains(&inv("git", &["push", "-f"])));
+}
+
+#[test]
+fn heredoc_commit_message_resolves_to_a_literal() {
+    let got = p("git commit -m \"$(cat <<'EOF'\nFix the thing\n\nCo-Authored-By: X\nEOF\n)\"");
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert_eq!(got[0].binary, "git");
+    assert!(!got[0].dynamic, "a heredoc message is literal: {got:?}");
+    assert!(got[0].args[2].starts_with("Fix the thing"), "{got:?}");
+}
+
+#[test]
+fn unresolvable_argument_marks_dynamic() {
+    let got = p("git push $(cat remote.txt) main");
+    assert_eq!(got[0].binary, "git");
+    assert!(got[0].dynamic, "{got:?}");
+    assert_eq!(got[0].args, vec!["push", "main"]);
+}
+
+#[test]
+fn unset_variable_argument_marks_dynamic() {
+    assert!(p("git push $NOT_SET_ANYWHERE").iter().any(|i| i.dynamic));
+}
+
+#[test]
+fn fingerprint_uses_tokens_before_env_resolution() {
+    let a: Env = [("T".to_string(), "secret-one".to_string())].into();
+    let b: Env = [("T".to_string(), "secret-two".to_string())].into();
+    assert_eq!(
+        fingerprint(&parse("curl -H $T x", &a).unwrap()),
+        fingerprint(&parse("curl -H $T x", &b).unwrap()),
+        "env values never enter the fingerprint"
+    );
 }

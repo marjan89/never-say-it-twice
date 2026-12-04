@@ -7,10 +7,14 @@
 use std::collections::HashMap;
 
 /// One simple command: the binary and its arguments, quotes removed.
+/// `dynamic` is set when an argument could not be resolved to a literal
+/// (`$(curl …)`, an unset `$VAR`); such arguments are left out of `args`.
+/// A heredoc fed to `$(cat <<'EOF' …)` resolves to its literal text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invocation {
     pub binary: String,
     pub args: Vec<String>,
+    pub dynamic: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]

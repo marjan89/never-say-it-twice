@@ -240,3 +240,52 @@ fn agent_commands_pass() {
         assert_ne!(p.bash(cmd).decision(), "ask", "{cmd}");
     }
 }
+
+// ---- evasion end to end (adversarial review R3-8, R3-9) ----
+
+#[test]
+fn repo_git_alias_is_resolved() {
+    let p = Project::new();
+    p.git(&["config", "alias.p", "push"]);
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    assert_eq!(p.bash("git p -f origin main").decision(), "deny");
+}
+
+#[test]
+fn eval_and_wrappers_are_denied() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    for cmd in [r#"eval "git push -f""#, "timeout 60 git push -f", "git -C . push --force", "echo 'git push -f' | sh"] {
+        assert_eq!(p.bash(cmd).decision(), "deny", "{cmd}");
+    }
+}
+
+#[test]
+fn heredoc_commit_is_not_failed_closed() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let out = p.bash("git commit -m \"$(cat <<'EOF'\nFix the thing\nEOF\n)\"");
+    assert_eq!(out.decision(), "none", "{}", out.stdout);
+}
+
+#[test]
+fn dynamic_push_argument_fails_closed() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let out = p.bash("git push $(cat flags.txt) origin main");
+    assert_eq!(out.decision(), "deny");
+    assert!(out.reason().contains("could not"), "{}", out.reason());
+}
+
+#[test]
+fn bash_write_into_content_ruled_path_is_denied() {
+    let p = Project::new();
+    p.write("src/ui/a.rs", "");
+    p.rule(R1, "UI colours come from theme tokens", "[scope]\npaths = [\"src/ui/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '#[0-9a-fA-F]{6}'\nhint = \"Use theme.accent\"\n");
+    for cmd in ["echo 'c: #ff00aa' > src/ui/a.rs", "sed -i '' 's/a/b/' src/ui/a.rs", "cp /tmp/x src/ui/a.rs", "cat x | tee src/ui/a.rs"] {
+        let out = p.bash(cmd);
+        assert_eq!(out.decision(), "deny", "{cmd}");
+        assert!(out.reason().contains("Edit"), "hint says use Edit/Write: {}", out.reason());
+    }
+    assert_eq!(p.bash("cat src/ui/a.rs").decision(), "none");
+}

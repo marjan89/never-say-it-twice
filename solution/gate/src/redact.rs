@@ -23,8 +23,15 @@ impl Redactor {
     /// Load gitleaks rules and the project's `.env*` values. Fails loud if a
     /// rule does not compile, so a rule is never skipped silently.
     pub fn new(project_root: &Path) -> anyhow::Result<Redactor> {
-        let _ = project_root;
-        todo!("load gitleaks + dotenv")
+        Redactor::with_env(project_root, std::env::vars())
+    }
+
+    /// As `new`, with the environment given explicitly: values of
+    /// secret-named variables (PASS, SECRET, TOKEN, KEY, AUTH, DSN, CREDENTIAL)
+    /// are redacted wherever they appear.
+    pub fn with_env(project_root: &Path, env: impl IntoIterator<Item = (String, String)>) -> anyhow::Result<Redactor> {
+        let _ = (project_root, env.into_iter());
+        todo!("load gitleaks + dotenv + env")
     }
 
     /// Replace each secret with `[REDACTED:<rule-id>]`.

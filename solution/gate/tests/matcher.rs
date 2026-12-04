@@ -12,7 +12,7 @@ fn rule(body: &str) -> Rule {
 
 fn inv(cmd: &str) -> Invocation {
     let mut words = cmd.split_whitespace().map(String::from);
-    Invocation { binary: words.next().unwrap(), args: words.collect() }
+    Invocation { binary: words.next().unwrap(), args: words.collect(), dynamic: false }
 }
 
 #[test]
@@ -98,4 +98,64 @@ fn triggers_match_whole_words_ignoring_case() {
     assert!(triggered(&r, "release: bump version"));
     assert!(!triggered(&r, "prerelease build"));
     assert!(!triggered(&r, "fix the login bug"));
+}
+
+// ---- evasion forms (adversarial review R3-8) ----
+
+use gate::matcher::bash_uncertain;
+
+#[test]
+fn git_global_options_before_subcommand_are_skipped() {
+    let r = rule(FORCE_PUSH);
+    for cmd in ["git -C /repo push -f", "git -c core.x=y push --force", "git --no-pager push -f", "git --git-dir=.git push -f"] {
+        assert!(bash_violates(&r.violation[0], &inv(cmd)), "{cmd}");
+    }
+}
+
+#[test]
+fn npm_global_options_and_aliases() {
+    let r = rule("[[violation]]\ntool = \"Bash\"\ncommand = [\"npm\", \"install\"]\nhint = \"use pnpm\"\n");
+    for cmd in ["npm --prefix web install", "npm i left-pad", "npm add left-pad", "npm isntall left-pad"] {
+        assert!(bash_violates(&r.violation[0], &inv(cmd)), "{cmd}");
+    }
+    assert!(!bash_violates(&r.violation[0], &inv("npm run build")));
+}
+
+#[test]
+fn unique_long_flag_prefix_matches() {
+    let r = rule(FORCE_PUSH);
+    assert!(bash_violates(&r.violation[0], &inv("git push --forc origin main")));
+    assert!(!bash_violates(&r.violation[0], &inv("git push --f origin main")), "--f is ambiguous in git");
+}
+
+#[test]
+fn glob_tokens_in_args_any() {
+    let r = rule("[[violation]]\ntool = \"Bash\"\ncommand = [\"git\", \"push\"]\nargs_any = [\"--force\", \"-f\", \"+*\"]\nhint = \"h\"\n");
+    assert!(bash_violates(&r.violation[0], &inv("git push origin +main")));
+    assert!(bash_violates(&r.violation[0], &inv("git push origin +HEAD:main")));
+    assert!(!bash_violates(&r.violation[0], &inv("git push origin main")));
+}
+
+#[test]
+fn dynamic_args_are_uncertain_only_under_a_matching_prefix() {
+    let r = rule(FORCE_PUSH);
+    let v = &r.violation[0];
+    let mut push = inv("git push main");
+    push.dynamic = true;
+    assert!(bash_uncertain(v, &push), "git push with an unknown argument");
+    let mut commit = inv("git commit -m");
+    commit.dynamic = true;
+    assert!(!bash_uncertain(v, &commit), "other git subcommands are unaffected");
+    let mut forced = inv("git push -f");
+    forced.dynamic = true;
+    assert!(!bash_uncertain(v, &forced), "a literal already decides: it violates");
+    assert!(bash_violates(v, &forced));
+}
+
+#[test]
+fn content_rule_applies_to_every_writing_tool() {
+    let r = rule("[scope]\npaths = [\"src/ui/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '#[0-9a-fA-F]{6}'\nhint = \"tokens\"\n");
+    for tool in ["Edit", "Write", "MultiEdit", "NotebookEdit"] {
+        assert!(in_scope(&r, tool, Some(Path::new("src/ui/a.rs"))), "{tool}");
+    }
 }

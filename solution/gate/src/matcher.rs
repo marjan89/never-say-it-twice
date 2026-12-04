@@ -12,6 +12,13 @@ pub fn bash_violates(v: &Violation, inv: &Invocation) -> bool {
     todo!("bash violation match")
 }
 
+/// The command prefix matches but no literal argument decides, and the
+/// invocation has dynamic arguments: the caller fails closed (or open).
+pub fn bash_uncertain(v: &Violation, inv: &Invocation) -> bool {
+    let _ = (v, inv);
+    todo!("uncertain match")
+}
+
 /// Does new file content break the violation block's `content` regex?
 pub fn content_violates(v: &Violation, content: &str) -> bool {
     let _ = (v, content);

@@ -1,0 +1,122 @@
+# Adversarial review triage (2026-12-04)
+
+Three read-only reviewers: R1 design vs the six jobs, R2 test suite, R3 evasion and leaks.
+Marks: **[V]** verified by me, **[R]** reported verified by the reviewer and not re-run by me,
+**[D]** follows from the Claude Code docs, **[U]** unverified, **[X]** checked and wrong.
+
+## Rejected
+
+- R1-17 "mixed `path`+`tool` end block parses as Path" **[X]**: serde rejects it
+  ("data did not match any variant"). The error text is poor, so validate() should
+  give a clear message instead.
+
+## Adopt: fail-open and loud failures
+
+1. A panic (exit 101), a missing binary (127) or any exit other than 2 lets a PreToolUse
+   call through **[D]**. Fix: catch every panic and error in `main`; map them per event:
+   PreToolUse -> exit 2 when any rule exists; UserPromptSubmit and SessionStart -> exit 0
+   with a loud message (exit 2 there erases the prompt / shows only to the user);
+   Stop -> never exit 2 while `stop_hook_active`. The launcher script exits 2 when no
+   binary fits the platform.
+2. Cargo build fallback never runs inside a hook (timeout). Only `gate doctor` builds.
+
+## Adopt: secrets (score 0)
+
+3. Three gitleaks rules exceed Rust's regex size limit **[V]**: 219/222 compile by
+   default, 3/3 more with `size_limit(1<<28)`. Four allowlist regexes reportedly fail on a
+   bare `{` **[R]**. Compile lazily, on writes only, with the `keywords` prefilter.
+4. Extra rules beyond gitleaks: password in URL userinfo, `-p<pw>`, `KEY=value` where
+   the key matches `PASS|SECRET|TOKEN|KEY|AUTH|DSN|CREDENTIAL` (values of 4+ chars), prose
+   "password/secret/token is X". Values of secret-named variables in the hook's own
+   environment. All `.env*` files at any depth, `.envrc`, `.npmrc` `_authToken`,
+   `.pgpass`. Redact URL-encoded and base64 forms of known values too.
+5. Redact every field of every write, including state: `failures.jsonl` (command plus
+   first lines of `error` only), session files, pending, `--dry-run` output, stderr.
+   Wipe `failures.jsonl` on SessionStart as well as Stop.
+6. Fingerprints are taken before env resolution; Edit/Write fingerprints hash
+   path + content after redaction.
+
+## Adopt: evasion (realistic for a careless agent)
+
+7. Skip global options per binary before matching `command` (git `-C`/`-c`/`--no-pager`,
+   npm `--prefix`, cargo `+toolchain`), built-in subcommand aliases (`npm i/add/ci`) and
+   repo git aliases (`git config --get-regexp ^alias\.`).
+8. More wrappers: `timeout`, `command`, `exec`, `nice`, `stdbuf`, `caffeinate`, `\git`;
+   unwrap `eval`, `sh` fed by a pipe or a heredoc.
+9. An unresolvable argument of a ruled binary is unparsable (fail closed). But a
+   `$(cat <<'EOF' … EOF)` heredoc message, Claude's usual `git commit -m` form, resolves
+   to a literal and must not fail closed.
+10. Unique prefixes of long flags match (`--forc` is `--force`, as git accepts).
+11. Content violations apply to every writing tool (Edit, Write, MultiEdit,
+    NotebookEdit). A Bash write (`>`, `sed -i`, `tee`, `cp`) into a path with a content
+    rule is denied with a hint to use Edit/Write.
+12. Hook matcher `*` on PreToolUse.
+
+## Adopt: store integrity
+
+13. Store guard on resolved real paths (follow `cd` within the command, symlinks,
+    ancestors like `rm -rf .claude`, case-insensitive on macOS). Also protect
+    `.claude/settings*.json` against `disableAllHooks`.
+14. `persist` ignores `id`, `status`, `status_*`, `promotion` from stdin.
+    `supersedes` of a rule with a violation or promotion returns "ask".
+15. `state/.gitignore` containing `*` (survives a .gitignore edit).
+16. Re-render the CLAUDE.md block on SessionStart (undoes hand edits to it).
+17. gate's own PreToolUse returns `allow` for `<launcher> persist|violation|doctor`
+    run through the plugin's launcher path, so the agent gets no permission prompt
+    every turn **[R1, U whether the prompt appears; likely in default mode]**.
+    Operator commands are detected on parsed invocations (`gate --dry-run demote` → ask).
+
+## Adopt: plumbing
+
+18. Drop the `CLAUDE_ENV_FILE` dependency: Stop and SessionStart text carries the
+    absolute launcher path and `--session <id>`. `persist` takes `--session`.
+19. `who` falls back to `$USER`; the agent may set `who` when someone else decided.
+    The CLAUDE.md block renders `rule — why (who, date) [short-id]`, 8-char id.
+20. Recalled set is cleared on SessionStart `source=compact`.
+21. Triggers: case-insensitive with simple stemming (s, es, ed, ing).
+22. Drop `event = "modified"` (no baseline). `persist` rejects an `created` end whose
+    glob already matches. Implicit anchors dropped: `persist` fills `anchors` with the
+    scope paths that match something at save time.
+23. Write CLAUDE.md where the project already keeps it (`./CLAUDE.md` or
+    `./.claude/CLAUDE.md`), never both.
+
+## Adopt: tests (R2)
+
+24. `passes()` helper asserting decision `none`; `decision()` fails on `allow` except
+    for gate's own commands (item 17). Assert `hookEventName` on every answer.
+25. `read()` panics on a missing file; `read_opt()` for absence checks.
+26. Harness: `env_clear()` + PATH, HOME=tmp, `GIT_CONFIG_GLOBAL=/dev/null`,
+    `GIT_CONFIG_NOSYSTEM=1`; pass `--session` only to persist/violation.
+27. New tests: no secret anywhere in `.claude/gate/**`, CLAUDE.md, .gitignore after a
+    turn that carries a token in prompt, command, failure error and every rule field;
+    redacted file still parses with exact `[REDACTED:<id>]` text; persist cannot forge
+    id/status/promotion; persisted-this-turn flag resets on the next prompt; cwd=src;
+    8 parallel hooks keep counters consistent; session isolation of pending/bypass;
+    transcript with two prompts; doc example parses (`include_str!`); demote clears the
+    counter; Edit soft-retry fingerprint; failed clippy does not end; end path that
+    existed then vanished; exact-text redaction asserts; hooks.json event mapping.
+28. Capture real payloads still missing: successful Bash PostToolUse, PreToolUse
+    `additionalContext` reaching the model, subagent tool calls firing PreToolUse.
+
+## Needs the operator's decision
+
+- D1 Stop turn cost (R1-7): arm the Stop question on every prompt, or only when the
+  prompt has rule cues (always, never, don't, use … not, until, because, instead,
+  from now on, stop, again)?
+- D2 Existing CLAUDE.md lines (R1-2): import them as rules on first SessionStart
+  (model proposes, person accepts), plus a mechanical scan of backticked paths and
+  commands that no longer exist?
+- D3 Ending rules (R1-3, R3-4): add `gate end <id>` for the agent; for gated
+  (soft/hard) rules, any status change (end, stale, supersede) asks the operator.
+  Prose end conditions are listed at SessionStart with "has this happened?".
+- D4 git cleanup reverting promotions and untracked rules (R3-2): shadow copy of rule
+  ids and promotions in `CLAUDE_PLUGIN_DATA`, enforce the stricter of the two.
+- D5 Lessons about commands (R1-5): add `scope.commands` so a recall rule fires on a
+  Bash command prefix (context, no deny).
+- D6 Masked failures (R1-6): `cmd | tail` exits 0. Parse pipelines and, when the first
+  stage is a known test/build runner, scan PostToolUse output for failure markers? Or
+  accept the gap.
+- D7 SessionStart injection (R1-4): no full index (job 3 noise); inject only gate's
+  usage line, prose end conditions and status-change notices.
+- D8 PR merge detection (R1-3): optional `gh pr view` (a network call, explained in
+  the README), or prose + `gate end` only.

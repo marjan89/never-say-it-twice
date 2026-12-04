@@ -82,6 +82,99 @@ fn dotenv_values_are_redacted_anywhere() {
     assert!(out.text.contains("debug true"), "short common values are not secrets: {:?}", out.text);
 }
 
+// ---- local-dev secrets gitleaks misses (adversarial review R3-6) ----
+
+fn assert_redacted_exactly(r: &Redactor, secret: &str, context: &str) {
+    let text = context.replace("{}", secret);
+    let out = r.redact(&text);
+    assert!(!out.text.contains(secret), "secret survived in {:?}", out.text);
+    let prefix = context.split("{}").next().unwrap();
+    assert!(out.text.starts_with(prefix), "surrounding text kept: {:?}", out.text);
+    assert!(out.text.contains("[REDACTED:"), "{:?}", out.text);
+}
+
+#[test]
+fn password_in_url_userinfo() {
+    let (_d, r) = redactor();
+    assert_redacted_exactly(&r, &format!("S3cr{}", alnum(8, 10)), "DATABASE_URL=postgres://app:{}@db.local:5432/app");
+}
+
+#[test]
+fn mysql_dash_p_password() {
+    let (_d, r) = redactor();
+    assert_redacted_exactly(&r, &format!("Sup{}", alnum(8, 11)), "mysql -uroot -p{} app");
+}
+
+#[test]
+fn secret_named_assignment_even_low_entropy() {
+    let (_d, r) = redactor();
+    assert_redacted_exactly(&r, "hunter22", "export DB_PASSWORD={}");
+    assert_redacted_exactly(&r, "Tr0ub4dor&3xyz", "DB_PASS={} ./seed.sh");
+    assert_redacted_exactly(&r, "postgres", "PGPASSWORD={} psql");
+    assert_redacted_exactly(&r, "s3cretvalue", "client_secret: {}");
+}
+
+#[test]
+fn password_said_in_prose() {
+    let (_d, r) = redactor();
+    assert_redacted_exactly(&r, "hunter22", "the staging db password is {}, use it for the seed script");
+    assert_redacted_exactly(&r, "hunter22", "Staging token: {}");
+}
+
+#[test]
+fn nested_and_other_secret_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let api = format!("api-{}", alnum(12, 12));
+    let npm = format!("npmtok{}", alnum(10, 13));
+    let pg = format!("pgpw{}", alnum(10, 14));
+    let envrc = format!("rc{}", alnum(10, 15));
+    fs::create_dir_all(dir.path().join("apps/api")).unwrap();
+    fs::write(dir.path().join("apps/api/.env"), format!("API_KEY={api}\n")).unwrap();
+    fs::write(dir.path().join(".npmrc"), format!("//registry.npmjs.org/:_authToken={npm}\n")).unwrap();
+    fs::write(dir.path().join(".pgpass"), format!("db.local:5432:app:app:{pg}\n")).unwrap();
+    fs::write(dir.path().join(".envrc"), format!("export DEPLOY_HOOK={envrc}\n")).unwrap();
+    let r = Redactor::new(dir.path()).unwrap();
+    let out = r.redact(&format!("a {api} b {npm} c {pg} d {envrc}"));
+    for s in [&api, &npm, &pg, &envrc] {
+        assert!(!out.text.contains(s.as_str()), "{s} survived: {:?}", out.text);
+    }
+}
+
+#[test]
+fn secret_named_env_vars_of_the_hook_process() {
+    let dir = tempfile::tempdir().unwrap();
+    let tok = format!("envtok{}", alnum(12, 16));
+    let env = vec![("GITHUB_TOKEN".to_string(), tok.clone()), ("EDITOR".to_string(), "vim".to_string())];
+    let r = Redactor::with_env(dir.path(), env).unwrap();
+    let out = r.redact(&format!("curl failed with token {tok} using vim"));
+    assert!(!out.text.contains(&tok), "{:?}", out.text);
+    assert!(out.text.contains("using vim"), "non-secret env values are untouched: {:?}", out.text);
+}
+
+#[test]
+fn encoded_forms_of_known_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let secret = "p@ss w/rd:42xyz";
+    fs::write(dir.path().join(".env"), format!("DB_PASSWORD='{secret}'\n")).unwrap();
+    let r = Redactor::new(dir.path()).unwrap();
+    let url = "p%40ss%20w%2Frd%3A42xyz";
+    let b64_basic = "YXBwOnBAc3Mgdy9yZDo0Mnh5eg=="; // base64("app:" + secret)
+    let json = serde_json::to_string(secret).unwrap();
+    for form in [url, b64_basic, json.trim_matches('"')] {
+        let out = r.redact(&format!("seen: {form} end"));
+        assert!(!out.text.contains(form), "{form} survived: {:?}", out.text);
+    }
+}
+
+#[test]
+fn numeric_and_boolean_values_of_secret_named_keys_are_untouched() {
+    let (_d, r) = redactor();
+    for text in ["MAX_TOKENS=4096", "AUTH_ENABLED=true", "KEY_COUNT: 3"] {
+        let out = r.redact(text);
+        assert_eq!(out.text, text, "false positive");
+    }
+}
+
 #[test]
 fn ordinary_rule_text_is_untouched() {
     let (_d, r) = redactor();
