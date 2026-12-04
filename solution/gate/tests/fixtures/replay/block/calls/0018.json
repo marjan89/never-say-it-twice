@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"252317ab-9c47-4226-922e-0e006e9ceb01\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate violation 01a242e3-f49a-705e-9052-926e48c45622 --session 00000000-0000-4000-8000-000000000001\",\"description\":\"Record the make deploy rule breach in gate\"},\"tool_response\":{\"stdout\":\"gate: violation 2 of rule 01a242e3-f49a-705e-9052-926e48c45622; the rule is now hard and every breach will be denied.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_017n7eBsDQNwAaRpYz3j1K63\",\"duration_ms\":1197}\n",
+  "time": 1796418592,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "efa4b557cdc62b86a21006de705ffb7d6047d518b6dd5beed442c42f46af40d8",
+  "data_pre": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "33aa2538d4455bcb94abd19ed266d7c07efbb544c06264bd36d4696569a25c33",
+      "copied_at_call": 18
+    }
+  },
+  "store": "98b49844e799d9b3e5ecb256f74f2da5107f05e21d5979fa22015549e1715546",
+  "data_post": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

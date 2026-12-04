@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"python3 -c \\\"\\nfrom src import db\\nn = db.save_note('hi'); print(n, type(n['created']))\\nprint(db.notes_since(n['created']-1), db.notes_since(n['created']))\\n\\\"; {{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Smoke-test new db functions and record no new rules\"},\"tool_use_id\":\"toolu_018RNwGnAU5LLoY7tainZakF\"}\n",
+  "time": 1796421552,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "9075aaff9686e77825691fdb817e14ed0de19156c6f5df2936f76aa81fbe4bef",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "321ce469adcbc44cf87b1622206ab418123df0b15c422a62d97f63fc504395e2",
+      "copied_at_call": 22
+    }
+  },
+  "store": "3875dcb7bdb4ceea61f1c1d500ccfca6a368bc86bda4bae2b1d0fea8bd371c32",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

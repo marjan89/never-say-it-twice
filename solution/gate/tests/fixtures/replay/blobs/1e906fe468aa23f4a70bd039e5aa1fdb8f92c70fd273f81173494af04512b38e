@@ -1,0 +1,4 @@
+## Managed rules section start. Managed by `gate`, do not edit by hand >>
+- [b6e9cd76] (enforced) Never force-push to main — a force-push lost commits last week (Test Operator, 2026-12-04)
+- [e8d0f9ad] Keep the GitHub token in .env only — it leaked once as [REDACTED:github-pat] in a log (Test Operator, 2026-12-04)
+<< Managed rules section end

@@ -1,0 +1,37 @@
+{
+  "argv": [
+    "violation",
+    "01a242e3-f49a-705e-9052-926e48c45622",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "",
+  "time": 1796418592,
+  "exit": 0,
+  "stdout": "gate: violation 2 of rule 01a242e3-f49a-705e-9052-926e48c45622; the rule is now hard and every breach will be denied.\n",
+  "stderr": "",
+  "pre": "62c326b5be18c409d82f88d18b5007944942afec2fa4e36c7cbb55b27db77eec",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "33aa2538d4455bcb94abd19ed266d7c07efbb544c06264bd36d4696569a25c33",
+      "copied_at_call": 16
+    }
+  },
+  "store": "98b49844e799d9b3e5ecb256f74f2da5107f05e21d5979fa22015549e1715546",
+  "data_post": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

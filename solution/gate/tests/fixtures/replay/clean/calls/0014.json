@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"14cda2a1-5b81-47e8-ab8e-e0beb4ca1d78\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'\\nrule = \\\"Git commit messages must end with the ticket id in brackets, e.g. 'fix sync [NOTES-12]'.\\\"\\nwhy = \\\"The new changelog tool reads the ticket id from the end of each commit message.\\\"\\nEOF\",\"description\":\"Save the new commit-message rule\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242e4-48f7-7066-9b00-f26de5ac8483 (general) in .claude/gate/rules/01a242e4-48f7-7066-9b00-f26de5ac8483.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01UWXuwgXjfJ7ZVGw22moSrY\",\"duration_ms\":301}\n",
+  "time": 1796418587,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "0bb8df6354fbfcd98c95248d58e2852c043e543a43d0c7a366e029f64cb4f447",
+  "data_pre": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "a0b7e379f1b7ec24daa3a1d4c2983eac5dde59aa41fc0fcf0578e2c2b7b47ccc",
+      "copied_at_call": 14
+    }
+  },
+  "store": "9efbf2da02ba3abfe3c569716339a12222399b9d0b2e0aa03e39abe621c1be49",
+  "data_post": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

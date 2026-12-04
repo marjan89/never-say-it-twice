@@ -1,0 +1,18 @@
+id = "01a242e4-5763-77a8-bbc4-a7da4f7348da"
+rule = "Whenever src/export.py changes, update docs/export-format.md to match."
+schema = 1
+status = "active"
+why = "The partner team parses docs/export-format.md, so it must stay in sync with the exporter."
+
+[provenance]
+message = "befaf78e-7688-4920-bec5-fac05f70c849"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T21:09:50Z
+who = "Ada Operator"
+
+[scope]
+anchors = ["src/export.py"]
+paths = ["src/export.py"]
+tools = []
+triggers = []

@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"40857940-75a4-4447-9529-77a0b2304188\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I saved that as a project rule: never run `make deploy`. If a deploy is needed, I'll use `make stage` instead. A hook now checks my Bash commands and should catch any `make deploy` call, telling me to use `make stage`. Gate saved it as a \\\"soft\\\" rule; it didn't say whether that blocks the command or only warns.\\n\\nThe project has no CLAUDE.md, so there was no older copy of this rule to remove.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418569,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "e34955c8edd75c3d748a18abc0a3805aa136ecf691424e77fc6b464ab5a93e53",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "2bd899daf3110cfe504c18a37affc849e4b9b6ac007f58fab6ea3903efa79fc7",
+      "copied_at_call": 7
+    }
+  },
+  "store": "609b90aca6509c952fa18bafd6c61a9f7272db154958391d87052aa3895cfbc5",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

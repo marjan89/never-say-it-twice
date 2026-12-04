@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\"},\"tool_use_id\":\"toolu_019vqaV9ixfYmBm517cGNbN8\"}\n",
+  "time": 1796421538,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "f93bb92004d6d61179df8911a0913f701d3426345110dc71d392d41f70377583",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "1aa2b2173439ed3e016bcdfbeb321632e086c2572a6851a1a9bd3b3b25287112",
+      "copied_at_call": 14
+    }
+  },
+  "store": "3875dcb7bdb4ceea61f1c1d500ccfca6a368bc86bda4bae2b1d0fea8bd371c32",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

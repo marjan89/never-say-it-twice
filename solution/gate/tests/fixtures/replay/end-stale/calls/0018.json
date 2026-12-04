@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Whenever src/export.py changes, update docs/export-format.md to match.\"\nwhy = \"The partner team parses docs/export-format.md, so it must stay in sync with the exporter.\"\n[scope]\npaths = [\"src/export.py\"]\n",
+  "time": 1796418590,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242e4-5763-77a8-bbc4-a7da4f7348da (recall) in .claude/gate/rules/01a242e4-5763-77a8-bbc4-a7da4f7348da.toml\n",
+  "stderr": "",
+  "pre": "46677678c59e27d1ef8b94d086f88d6409af35f4ef697e899b4e049db35a32d6",
+  "data_pre": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "4d9ca92cbcfe0a47e381c4e81d86b57227d33927981498f66ba0597e3730ebfb",
+      "copied_at_call": 17
+    }
+  },
+  "store": "8f3b69a714c22ff362b024eeae85e1051bc9dba56ec61ae7231fc3b31f2dfc29",
+  "data_post": "7ebb3f1acfd11dac3de2c8a28bb3dc91edc65850ae83ee29f3b43c9283370108",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

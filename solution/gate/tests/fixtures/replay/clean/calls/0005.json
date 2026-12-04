@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"5abba72b-0622-4a67-9c57-8d151de3a621\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I've saved that as a project rule. From now on, every commit message I write will start with the ticket ID, like `NOTES-12: fix sync`, so the changelog script can read it.\\n\\nYour `CLAUDE.md` also has two lines that aren't saved as rules yet:\\n- Run the tests with `python3 -m unittest`.\\n- Use 4-space indentation in Python files.\\n\\nDo you want me to save either of these as lasting rules too?\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418564,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "2708a127f2430761cf6a7f40f78cf9433892a071de8fc8d9ff4a6443fae2af05",
+  "data_pre": "3b523feb45690f123ab23960c36ed98ed90508be7fdebc4e3ce20a119042577b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    }
+  },
+  "store": "805293042b78421081fcda682e7030a27fd150ae8e2048716e03766f94a6b3fa",
+  "data_post": "3b523feb45690f123ab23960c36ed98ed90508be7fdebc4e3ce20a119042577b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

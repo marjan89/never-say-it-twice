@@ -1,0 +1,18 @@
+id = "01a242e4-8cc3-737f-b68b-aa790095ab08"
+rule = "Run the tests with `NOTES_ENV=test python3 -m unittest`, not plain `python3 -m unittest`."
+schema = 1
+status = "active"
+why = "The tests refuse to run without NOTES_ENV=test."
+
+[provenance]
+message = "8c071419-1c6d-49af-8e0e-6eb450ab9a97"
+session = "00000000-0000-4000-8000-000000000003"
+source = "stop"
+when = 2026-12-04T21:10:04Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []

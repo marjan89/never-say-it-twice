@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"241e66cb-f27b-42eb-8546-071d278c4b77\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"The test run failed. No tests actually ran, because `tests/test_db.py` errored while it was being imported:\\n\\n```\\nERROR: tests.test_db (unittest.loader._FailedTest.tests.test_db)\\nImportError: Failed to import test module: tests.test_db\\n  File \\\".../tests/test_db.py\\\", line 7, in <module>\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\nRuntimeError: refusing to run against the live notes database\\n\\nRan 1 test in 0.000s\\nFAILED (errors=1)\\n```\\n\\nLine 7 of `tests/test_db.py` stops the module from loading when it thinks it would be using the live notes database. That looks like a deliberate safety check, probably waiting for an environment variable or a test database path to be set. The \\\"1 test\\\" in the count is only the import failure, not a real test.\\n\\nThe command exited with code 1 even though it ends in `| tail`. Normally a pipeline returns `tail`'s exit code (0), so `pipefail` is probably turned on in your shell. That means the failure shows up in the exit code instead of being hidden by the pipe.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418956,
+  "exit": 0,
+  "stdout": "{\"decision\":\"block\",\"reason\":\"gate: What does this failure teach us? These calls failed this turn:\\n- Bash: `python3 -m unittest discover -s tests -t . 2>&1 | tail -20`\\n  Exit code 1\\n  E\\n  ======================================================================\\n  ERROR: tests.test_db (unittest.loader._FailedTest.tests.test_db)\\n  ----------------------------------------------------------------------\\nIf one shows something a future session in this project should know (a command that does not work here, a flag it needs, a path that moved), save it as a rule with source = \\\"failure\\\": `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` with rule = \\\"...\\\", why = \\\"...\\\" and [provenance] source = \\\"failure\\\", then `EOF`. If it teaches nothing lasting, just stop.\"}\n",
+  "stderr": "",
+  "pre": "598ac3c73d57db3bb0eb763d7fe579f31271cecf9e4a3298e3757863332653a1",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "a0ba0be534afbf4d05f3d6e4fa3297123417b824c89598ed9c7b960760f17321",
+      "copied_at_call": 7
+    }
+  },
+  "store": "6efb85f96cc89076d6d3e8dc47286db10fbba1131cbbe9c95113eb4822aa9d88",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

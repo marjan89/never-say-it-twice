@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"71ad7e79-0982-4a03-bd6d-73a13e513be9\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Tell gate there is no new rule to save\"},\"tool_use_id\":\"toolu_01VvcHr9Dozs3Vy5p1DkVUKN\"}\n",
+  "time": 1796418604,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "0954eec851bf6df51bdfad38f25e65e0c2c3cf315502877c63d6c04634ca1005",
+  "data_pre": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "1110cd7df4e63bde985071422779f82c247716fb24342be5bfdee01ecdb6ab9d",
+      "copied_at_call": 19
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "0236ee5133463e69043553af2c9df92d2d466cb420747bc78d1977894650e0c7",
+      "copied_at_call": 23
+    }
+  },
+  "store": "a1862fa9a2ed4d973e7c61df666edaf4b5c5c9104f78da1241e1bdf4316df322",
+  "data_post": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

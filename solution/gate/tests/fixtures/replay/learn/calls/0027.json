@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"24423cc3-7bf5-474b-82ca-48aae97c1a00\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"The tests pass, but there's only one: `tests.test_db.DbTest.test_starts_empty`.\\n\\nI ran them with `NOTES_ENV=test python3 -m unittest discover -s tests -t . -v`, the command CLAUDE.md specifies. The variable is needed because `tests/test_db.py` won't import without it, which keeps the tests away from the live notes database.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418601,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "50f55afc8c94fb130894d33984ae5a8779cc4d38eb1d23c5896b90b545542457",
+  "data_pre": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "60efbf53e66bdc0e8c8e602b1449c6d0f174c8c51aefc313532638f6abc5de77",
+      "copied_at_call": 19
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "e70f1898bd499ab33d06f57d6daa5e4daeb6fac532fd9ae9eef244df54d8f824",
+      "copied_at_call": 27
+    }
+  },
+  "store": "614692d6f3331ffd5f23c85fcc5d3efe531b5dddd4161a0a7ec71840e0c213f7",
+  "data_post": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

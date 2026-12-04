@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":true,\"last_assistant_message\":\"I saved a rule for future sessions in this project: run the tests with `NOTES_ENV=test python3 -m unittest discover -s tests -t . -v`, because pytest isn't installed. This is what tripped up my first test run. Without the variable, the test file refuses to load, and `python3 -m pytest` fails right away.\\n\\nI didn't save anything for the other failed command. It only failed because `package.json` and `CLAUDE.md` don't exist in this project.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418588,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ee549a25a2a9bc3c9a9ccf7215dd45652e17068196c5b093c226d08f4a0aa6bf",
+  "data_pre": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "60efbf53e66bdc0e8c8e602b1449c6d0f174c8c51aefc313532638f6abc5de77",
+      "copied_at_call": 19
+    }
+  },
+  "store": "d8c342e3bbb67fb4b82dadb270bf89eeadae75b5be34193d97648e5338374b1c",
+  "data_post": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

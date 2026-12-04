@@ -1,0 +1,2 @@
+{"message":{"content":"Remember: commit messages start with the ticket id, like 'NOTES-12: fix sync', because the changelog script parses them.","role":"user"},"promptId":"5abba72b-0622-4a67-9c57-8d151de3a621","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"3df4ccde-b11f-41ae-bb4b-49598ff95385"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"5abba72b-0622-4a67-9c57-8d151de3a621","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"9e74ac6c-31b6-4f38-8c36-66d32c2273e5"}

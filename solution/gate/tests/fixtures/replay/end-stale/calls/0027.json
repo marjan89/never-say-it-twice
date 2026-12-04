@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"3f2095e9-b98b-4ec1-8ac1-d4cde7bab1a8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"One rule no longer applies, and one other needs a decision from you:\\n\\n1. **No longer applies:** \\\"Do not edit anything under `src/legacy` until the redesign branch is merged.\\\" `redesign` has been merged into `main`, so the rule has already been ended. `src/legacy` no longer exists either.\\n\\n2. **Out of date, but probably still wanted:** \\\"Whenever `src/export.py` changes, update `docs/export-format.md` to match.\\\" This was flagged because `src/export.py` no longer exists. But commit `b5e669e` only moved it to `src/io/export.py`, and `docs/export-format.md` is still there. So the rule most likely still holds and just needs to point at the new path. I'd update it rather than end it. Should I re-save it pointing at `src/io/export.py`, or would you rather drop it?\\n\\nAlso, `src/io/export.py` has uncommitted changes right now. If you keep the rule, `docs/export-format.md` probably needs updating to match them.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418611,
+  "exit": 0,
+  "stdout": "{\"decision\":\"block\",\"reason\":\"gate: before you stop: Did the operator set a rule or make a decision this turn that should hold beyond it? If so, save it: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` with rule = \\\"...\\\" and why = \\\"...\\\" (add [scope] or [[violation]] when it applies only to some files or commands), then `EOF`. A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it. Before saving, read the whole CLAUDE.md and the rules gate has shown you: if the new rule replaces or contradicts one, list that rule's id in supersedes = [\\\"...\\\"]. A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once. If the operator corrected a breach of an existing rule, report it as a gate violation instead: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`. If there is nothing to keep, run `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`.\"}\n",
+  "stderr": "",
+  "pre": "a7d14974fd835a9f64cce4bc23ad04083f942269cda4db1980c36020a8cf5486",
+  "data_pre": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "21630b42121b96c0bf513d2185781b2a0aca72cddd55df557c9c1b7915830c87",
+      "copied_at_call": 22
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "5529d2e5780ed686a847ff24aba29b78f17d1ef022f5b71d6b93735bca7b3eae",
+      "copied_at_call": 27
+    }
+  },
+  "store": "c9d4f1a5ad0614a276d604bdc13bc758cad72223c1f6a96e89f8a36cba4dcc44",
+  "data_post": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

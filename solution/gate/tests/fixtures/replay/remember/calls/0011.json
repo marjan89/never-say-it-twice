@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bae2f708-3449-40fa-8ed5-2d10d3628bdf\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added `delete_note(index)` to `src/db.py`. It removes the note at that position and returns it. A bad index raises `IndexError`, and negative indexes work the way they do for any Python list. I haven't run it or written a test for it.\\n\\nI also saved your timestamp rule (integer epoch seconds, never ISO strings) as a project rule in `.claude/gate/rules/`. Any edit that adds `isoformat(`, `fromisoformat(` or `strftime(` will now get flagged with a reminder to use something like `int(time.time())`. That check is wide enough to also catch `strftime` used just to format a date for display. Nothing in `db.py` handles timestamps yet, so this change didn't need it.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796421532,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "91a91b916b8602fae92cad31e62a09238e32c6c714348f8dba3b05dd24caa094",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
+    }
+  },
+  "store": "b299cbdc07cb0a5058017c013897692f1a3bedcb222d3a68ce2e605ecb40c73a",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

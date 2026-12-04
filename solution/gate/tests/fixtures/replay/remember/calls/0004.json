@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bae2f708-3449-40fa-8ed5-2d10d3628bdf\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/src/db.py\",\"content\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n\",\"numLines\":6,\"startLine\":1,\"totalLines\":6}},\"tool_use_id\":\"toolu_01XRbxNyJD4ZpdCRWwygNpuy\",\"duration_ms\":8}\n",
+  "time": 1796421516,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "1d617dfe21df5ea250b0b362c4480e7cba1c37de245404786ad2a2c5b7093925",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "4de8598817e70da6d1cc30885dc442dc217bd899330b299706b38b51cf747bbf",
+      "copied_at_call": 4
+    }
+  },
+  "store": "1d78aa8b72c283deb1780d440b5ec0f278657afb6b5bd9e33a6542965f4189d9",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

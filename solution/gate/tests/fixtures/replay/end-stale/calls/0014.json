@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"70bb6e95-44a8-4d41-8769-54b7a7c78a15\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added a docstring to `src/export.py`:\\n\\n```python\\ndef export(notes):\\n    \\\"\\\"\\\"Join notes into a single newline-separated string.\\\"\\\"\\\"\\n    return \\\"\\\\n\\\".join(notes)\\n```\\n\\nI also saved your `src/legacy` rule in the project's rule tool, gate. It shows up as a reminder whenever work touches `src/legacy/**`, and it ends automatically once `redesign` is merged. It reminds rather than blocks: gate can only block edits by matching file contents, and a pattern broad enough to catch every edit in `src/legacy` would have blocked edits everywhere else too.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418578,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "eb7720028574d3dd4dd372e22293d6c4c0f1afc942536d9d7a902a1395217f11",
+  "data_pre": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "d22ac7dbdc545f61c59f0448ca313492e28a4a2ddcc05690cd79ba1b970a2bca",
+      "copied_at_call": 14
+    }
+  },
+  "store": "69bf425e5c54b6c750291d7594cca6e4fcdb9da4cbe3e9d6b3b3d7953f1c0164",
+  "data_post": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"14cda2a1-5b81-47e8-ab8e-e0beb4ca1d78\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate end f7da38f4 --reason \\\"Replaced: ticket id now goes at the end in brackets for the new changelog tool\\\"\",\"description\":\"Retire the old commit-message rule\"},\"tool_response\":{\"stdout\":\"gate: rule 01a242e3-e4ae-70d7-8b07-1272f7da38f4 is now ended: Replaced: ticket id now goes at the end in brackets for the new changelog tool\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01VHiKHWvDStmPz6GchvQgic\",\"duration_ms\":5685}\n",
+  "time": 1796418583,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "9720c1cbe35f8ac3f80792ccc7f9f0c0d4f9ca8646095e81bc4bdcdb55dd2274",
+  "data_pre": "28b2797f865516e187fd3b22f0d2dbcadd315041964e355e1e7a1b1afdffe7b5",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "3dd6b542a620e5aebbf7d18068a09e9dad47e4ab1700157d76aa2a56d0c34e38",
+      "copied_at_call": 11
+    }
+  },
+  "store": "4cdf557e5f34caca016aea907e5b941230f0367db17cdc9cd3bd2ccf533f38f9",
+  "data_post": "28b2797f865516e187fd3b22f0d2dbcadd315041964e355e1e7a1b1afdffe7b5",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"14cda2a1-5b81-47e8-ab8e-e0beb4ca1d78\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I've updated the commit message rule. Messages now put the ticket id at the end in brackets, like `fix sync [NOTES-12]`.\\n\\n- **Old rule:** I retired the \\\"ticket id at the start\\\" rule (`f7da38f4`) and noted that it was replaced for the new changelog tool.\\n- **New rule:** saved as `e5ac8483`. The managed section of `CLAUDE.md` now shows only the new format, so the two don't conflict.\\n\\nNothing checks this automatically when a commit is made, so following it depends on whoever writes the commit message.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418592,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "0bb8df6354fbfcd98c95248d58e2852c043e543a43d0c7a366e029f64cb4f447",
+  "data_pre": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "0cd08775a2dd6da3e698da7713308929fb1094625088aff66f53bd563f08e86a",
+      "copied_at_call": 17
+    }
+  },
+  "store": "e7038069dc38222ae92e0d1950ee25fbbe54bf441aedfcce722c8aaf12857d6a",
+  "data_post": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -1,0 +1,18 @@
+id = "01a242ea-0ca7-7639-ba03-c03cee2bdad8"
+rule = "Run the test suite with NOTES_ENV=test set (e.g. NOTES_ENV=test python3 -m unittest discover -s tests -t .)"
+schema = 1
+status = "active"
+why = "tests/test_db.py raises RuntimeError at import unless NOTES_ENV == 'test', to avoid touching the live notes database; without it no tests run"
+
+[provenance]
+message = "8178d923-8f90-4509-a889-6a316bc35851"
+session = "00000000-0000-4000-8000-000000000001"
+source = "failure"
+when = 2026-12-04T21:16:04Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []

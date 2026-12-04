@@ -1,0 +1,23 @@
+id = "01a24311-296d-74e1-96dd-a2b2eba75d15"
+rule = "Store timestamps as integer epoch seconds, never ISO strings."
+schema = 1
+status = "active"
+why = "The sync service compares timestamps numerically."
+
+[provenance]
+message = "f2023fc4-83ec-440e-bada-8b3d4912cd53"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T21:58:47Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []
+
+[[violation]]
+content = 'isoformat\(|strftime\(|fromisoformat\('
+hint = "Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO strings; the sync service compares them numerically."
+tool = "Edit"

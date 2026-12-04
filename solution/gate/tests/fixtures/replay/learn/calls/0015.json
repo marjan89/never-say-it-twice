@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"Yes, they pass. There's 1 test, `test_starts_empty`, and it passes.\\n\\nThe suite has to be run with `NOTES_ENV=test`:\\n\\n```\\nNOTES_ENV=test python3 -m unittest discover -s tests -t . -v\\n```\\n\\nWithout that variable, `tests/test_db.py` refuses to load (\\\"refusing to run against the live notes database\\\"), so a plain run reports an error. Setting it was safe here because `src/db.py` only keeps notes in a list in memory, so the tests can't touch real data. pytest isn't installed, so I used Python's built-in `unittest` instead.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418580,
+  "exit": 0,
+  "stdout": "{\"decision\":\"block\",\"reason\":\"gate: What does this failure teach us? These calls failed this turn:\\n- Bash: `ls; cat package.json 2>/dev/null; ls .claude 2>/dev/null; cat CLAUDE.md 2>/dev/null`\\n  Exit code 1\\n  .\\n  ..\\n  .claude\\n  .git\\n- Bash: `python3 -m pytest -q 2>&1 || python3 -m unittest discover -s tests -v 2>&1`\\n  Exit code 1\\n  /opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest\\n  test_db (unittest.loader._FailedTest.test_db) ... ERROR\\n  \\n  ======================================================================\\nIf one shows something a future session in this project should know (a command that does not work here, a flag it needs, a path that moved), save it as a rule with source = \\\"failure\\\": `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` with rule = \\\"...\\\", why = \\\"...\\\" and [provenance] source = \\\"failure\\\", then `EOF`. If it teaches nothing lasting, just stop.\"}\n",
+  "stderr": "",
+  "pre": "84e36e57cf8b06f9809609dd8f4db6b475f52d974f8a0317a6aae803ac43e176",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "1237703fbce77a6ee7eb280d02bc343e6e8739d1580e09fb5f57ebffd5d3919d",
+      "copied_at_call": 15
+    }
+  },
+  "store": "1b1f646882e89f2c371164c4bc52146e09044ab49cf9f105821f76a949f7ad54",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

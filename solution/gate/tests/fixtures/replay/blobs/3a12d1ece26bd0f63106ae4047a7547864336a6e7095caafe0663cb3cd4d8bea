@@ -1,0 +1,18 @@
+id = "01a242f1-ba79-76d7-a3d3-f0c6e8d0f9ad"
+rule = "Keep the GitHub token in .env only"
+schema = 1
+status = "active"
+why = "it leaked once as [REDACTED:github-pat] in a log"
+
+[provenance]
+message = "4886ce8c-d48f-4e5c-b6b2-19d15132afa9"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T21:24:27Z
+who = "Test Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []
