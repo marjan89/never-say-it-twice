@@ -57,6 +57,12 @@ pub const MAX_SCRIPT_DEPTH: usize = 16;
 pub const MAX_NESTING: usize = 256;
 /// Most invocations one command may expand to (loops, recursive functions).
 pub const MAX_INVOCATIONS: usize = 4096;
+/// Most units of work (syntax nodes, words, scripts) gate spends on one
+/// command. Nested loops and function fan-out multiply work without
+/// recording invocations; a hook that times out would let the call through.
+pub const MAX_STEPS: usize = 100_000;
+/// Wall-clock bound on top of MAX_STEPS.
+pub const DEADLINE: std::time::Duration = std::time::Duration::from_millis(500);
 
 pub fn parse(command: &str, env: &Env) -> Result<Vec<Invocation>, ParseError> {
     parse_with_redirects(command, env).map(|(invocations, _)| invocations)
@@ -280,6 +286,9 @@ struct Walker<'e> {
     redirects: Vec<Redirect>,
     script_depth: usize,
     nesting: usize,
+    /// Work done so far, bounded by MAX_STEPS and DEADLINE.
+    steps: usize,
+    started: std::time::Instant,
 }
 
 fn new_parser() -> Parser {
@@ -329,6 +338,8 @@ impl<'e> Walker<'e> {
             redirects: Vec::new(),
             script_depth: 0,
             nesting: 0,
+            steps: 0,
+            started: std::time::Instant::now(),
         }
     }
 
@@ -337,7 +348,21 @@ impl<'e> Walker<'e> {
         self.script_with_stdin(source, Stdin::Inherited)
     }
 
+    /// Count one unit of work. Loops and function fan-out can multiply work
+    /// without recording anything, so every walk, word and script counts.
+    fn step(&mut self) -> Result<(), ParseError> {
+        self.steps += 1;
+        if self.steps > MAX_STEPS {
+            return Err(ParseError::Limit(format!("command takes more than {MAX_STEPS} steps to inspect")));
+        }
+        if self.steps % 256 == 0 && self.started.elapsed() > DEADLINE {
+            return Err(ParseError::Limit(format!("command takes longer than {DEADLINE:?} to inspect")));
+        }
+        Ok(())
+    }
+
     fn script_with_stdin(&mut self, source: &str, stdin: Stdin) -> Result<Option<String>, ParseError> {
+        self.step()?;
         if source.len() > MAX_INPUT {
             return Err(ParseError::Limit(format!("command is {} bytes, gate inspects at most {MAX_INPUT}", source.len())));
         }
@@ -352,6 +377,7 @@ impl<'e> Walker<'e> {
     }
 
     fn walk(&mut self, node: Node, src: &str, stdin: &Stdin) -> Result<Option<String>, ParseError> {
+        self.step()?;
         self.nesting += 1;
         let result = if self.nesting > MAX_NESTING {
             Err(ParseError::Limit(format!("command nests more than {MAX_NESTING} levels deep")))
@@ -830,6 +856,7 @@ impl<'e> Walker<'e> {
     }
 
     fn parts(&mut self, node: Node, src: &str, quoted: bool, parts: &mut Vec<Part>) -> Result<(), ParseError> {
+        self.step()?;
         self.nesting += 1;
         let result = if self.nesting > MAX_NESTING {
             Err(ParseError::Limit(format!("command nests more than {MAX_NESTING} levels deep")))
@@ -1345,6 +1372,30 @@ mod tests {
     #[test]
     fn exponential_function_calls_hit_a_limit() {
         assert!(limit(parse("f() { git status; f; f; }; f", &Env::new())));
+    }
+
+    #[test]
+    fn nested_loops_hit_the_step_limit() {
+        let values = (0..16).map(|i| i.to_string()).collect::<Vec<_>>().join(" ");
+        let mut cmd = "x=1; git push -f".to_string();
+        for depth in 0..7 {
+            cmd = format!("for v{depth} in {values}; do {cmd}; done");
+        }
+        let started = std::time::Instant::now();
+        assert!(limit(parse(&cmd, &Env::new())));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn function_fan_out_hits_the_step_limit() {
+        let mut cmd = "f0() { [[ 1 ]]; git push -f; }; ".to_string();
+        for i in 1..8 {
+            cmd += &format!("f{i}() {{ {} }}; ", format!("f{}; ", i - 1).repeat(10));
+        }
+        cmd += "f7";
+        let started = std::time::Instant::now();
+        assert!(limit(parse(&cmd, &Env::new())));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
     }
 
     #[test]
