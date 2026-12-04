@@ -12,11 +12,11 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"hook_event_name\": \"SessionStart\",\n  \"source\": \"startup\"\n}\n",
-  "time": 1796414366,
+  "time": 1796416990,
   "exit": 0,
   "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000001`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000001`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
   "stderr": "",
-  "pre": "69a6916b67b4b48fb3a96ad6314a6e626168c17fe991401f7c61798165328e25",
+  "pre": "3db888c948327be32bb90a05547d51ba5d5483653bec29ba81882daaa95b71f5",
   "data_pre": null,
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
@@ -24,14 +24,16 @@
       "copied_at_call": 0
     }
   },
-  "store": "eec69c5faee2851a2bf9a93ac484ced634c47b80d708755e0dba5855ba14e602",
+  "store": "62739da6729b833876d53b91f0498a0e0175b059d7971737533dfa1a23072a86",
   "data_post": null,
   "lengths": {
-    "{{DATA}}": 140,
-    "{{ENV_FILE}}": 154,
+    "{{DATA}}": 74,
+    "{{ENV_FILE}}": 88,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 142,
-    "{{PROJECT}}": 143,
-    "{{TRANSCRIPTS}}": 147
-  }
+    "{{PLUGIN_ROOT}}": 76,
+    "{{PROJECT}}": 85,
+    "{{TRANSCRIPTS}}": 81
+  },
+  "env_file_pre": null,
+  "env_file_post": null
 }

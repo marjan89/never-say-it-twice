@@ -10,15 +10,14 @@
     "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
     "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
-    "GATE_SESSION": "00000000-0000-4000-8000-000000000001",
     "PWD": "{{PROJECT}}"
   },
   "stdin": "rule = \"Never force-push to main\"\nwhy = \"a force-push lost commits last week\"\n[[violation]]\ntool = \"Bash\"\ncommand = [\"git\", \"push\"]\nargs_any = [\"--force\", \"-f\"]\nhint = \"Push to a branch and open a PR instead\"\n",
-  "time": 1796414367,
+  "time": 1796416993,
   "exit": 0,
-  "stdout": "gate: saved rule 01a242a3-e76b-77ac-bdd3-c6fced06a48e (soft) in .claude/gate/rules/01a242a3-e76b-77ac-bdd3-c6fced06a48e.toml\n",
+  "stdout": "gate: saved rule 01a242cb-f803-73b1-9bd6-a6c965a5beda (soft) in .claude/gate/rules/01a242cb-f803-73b1-9bd6-a6c965a5beda.toml\n",
   "stderr": "",
-  "pre": "6d8e48782cc7f42dd9c06216ba1066cc580bcc84ca6b982f700d705df72e6b59",
+  "pre": "1cd0e9704516de6099b7cce2d688a1c501967b4cd9baf7642898e419066890d6",
   "data_pre": null,
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
@@ -26,14 +25,16 @@
       "copied_at_call": 2
     }
   },
-  "store": "426b2ba0ebfa987a855a78c07b2f1c15aa7101eccf25a499b48cca82560e0ecb",
-  "data_post": "224d63a8cd08080b6699c8e603b8ae3f0d648ba6de3c395245b7e0ac4b3b5938",
+  "store": "4c8a5c3920e21848da5b2ebb15b8a5e4f83ebd7ad4297986dd13ba40b5ae4be4",
+  "data_post": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
   "lengths": {
-    "{{DATA}}": 140,
-    "{{ENV_FILE}}": 154,
+    "{{DATA}}": 74,
+    "{{ENV_FILE}}": 88,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 142,
-    "{{PROJECT}}": 143,
-    "{{TRANSCRIPTS}}": 147
-  }
+    "{{PLUGIN_ROOT}}": 76,
+    "{{PROJECT}}": 85,
+    "{{TRANSCRIPTS}}": 81
+  },
+  "env_file_pre": null,
+  "env_file_post": null
 }
