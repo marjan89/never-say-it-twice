@@ -295,12 +295,21 @@ fn recall_text(rule: &Rule) -> String {
 
 // ---------------------------------------------------------------- SessionStart
 
+/// Real runs: "never run make deploy" was saved without a violation block,
+/// so gate had nothing to enforce.
+const FORBID: &str = "A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.";
+
 fn usage_line(launcher: &str, session: &str) -> String {
     format!(
         "gate keeps this project's rules in .claude/gate/ and enforces them from hooks. \
 Your commands (always pass this session's id):\n\
 - save a rule the operator set: `{launcher} persist --session {session} <<'EOF'` then TOML lines \
 (rule = \"...\", why = \"...\", optional [scope], [[violation]], [[end]]) and `EOF`\n\
+  [scope] paths = [\"src/ui/**\"] (recalled only when working there)\n\
+  [[violation]] tool = \"Bash\", command = [\"make\", \"deploy\"], optional args_any = [\"--force\"], hint = \"...\"; \
+for file content: tool = \"Edit\", content = 'regex', hint = \"...\"\n\
+  [[end]] one of: git_merged = \"branch\" | path = \"glob\", event = \"deleted\" | prose = \"...\"\n\
+  {FORBID}\n\
 - nothing to save this turn: `{launcher} persist --none --session {session}`\n\
 - the operator corrected a breach of a rule: `{launcher} violation <id> --session {session}`\n\
 - a rule no longer applies: `{launcher} end <id> --reason \"...\"`"
@@ -413,7 +422,7 @@ fn claude_md_notes(ctx: &Ctx, config: &Config) -> Result<Vec<String>> {
         notes.push(format!(
             "gate: {} has {} hand-written lines that gate does not manage. When it fits the conversation, \
              propose to the operator which of them are lasting rules; for each one they accept, save it with \
-             `{} persist --session {}` (source = \"operator\"). gate never edits lines outside its block.",
+             `{} persist --session {}` with [provenance] source = \"operator\". gate never edits lines outside its block.",
             ctx.store.rel(&path),
             lines.len(),
             ctx.launcher,
@@ -1386,6 +1395,7 @@ fn stop(ctx: &mut Ctx) -> Result<Answer> {
             "gate: before you stop: Did the operator set a rule or make a decision this turn that should hold \
              beyond it? If so, save it: `{l} persist --session {session} <<'EOF'` with rule = \"...\" and \
              why = \"...\" (add [scope] or [[violation]] when it applies only to some files or commands), then `EOF`. \
+             {FORBID} \
              Before saving, read the whole CLAUDE.md and the rules gate has shown you: if the new rule replaces or \
              contradicts one, list that rule's id in supersedes = [\"...\"]. If the operator corrected a breach of an \
              existing rule, report it as a gate violation instead: `{l} violation <id> --session {session}`. \

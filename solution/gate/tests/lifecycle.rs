@@ -250,6 +250,37 @@ fn a_failed_gate_command_is_not_a_lesson() {
     assert!(!stop.blocked_stop(), "{}", stop.stdout);
 }
 
+/// Real `claude -p` runs: models guessed `[[end]] when = "..."` and
+/// `command = "make"`, and saved "never run make deploy" with no
+/// [[violation]], so gate could not enforce it. SessionStart shows the
+/// shapes and says a forbidding rule needs a violation block.
+#[test]
+fn session_start_shows_the_block_shapes() {
+    let p = Project::new();
+    let ctx = p.hook("session-start", "session_start", json!({})).context();
+    assert!(ctx.contains("[[violation]] tool = \"Bash\", command = [\"make\", \"deploy\"]"), "{ctx}");
+    assert!(ctx.contains("[[end]] one of: git_merged = \"branch\" | path = \"glob\", event = \"deleted\" | prose = \"...\""), "{ctx}");
+    assert!(ctx.contains("[scope] paths = [\"src/ui/**\"]"), "{ctx}");
+    assert!(ctx.contains("A rule that forbids a command or text needs a [[violation]] block"), "{ctx}");
+}
+
+#[test]
+fn stop_says_a_forbidding_rule_needs_a_violation_block() {
+    let p = Project::new();
+    p.start_turn("never run make deploy");
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(stop.reason().contains("A rule that forbids a command or text needs a [[violation]] block"), "{}", stop.reason());
+}
+
+/// The model put `source` at the top level after reading `(source = "operator")`.
+#[test]
+fn the_claude_md_import_offer_puts_source_under_provenance() {
+    let p = Project::new();
+    p.write("CLAUDE.md", "# x\n\n- Run tests with make test.\n");
+    let ctx = p.hook("session-start", "session_start", json!({})).context();
+    assert!(ctx.contains("[provenance] source = \"operator\""), "{ctx}");
+}
+
 #[test]
 fn stop_clears_failures() {
     let p = Project::new();
