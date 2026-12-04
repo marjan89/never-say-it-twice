@@ -3,8 +3,14 @@
 //! Splits lists, pipelines and substitutions; unwraps `env`, `sudo`, `bash -c`,
 //! `xargs` and `VAR=x` prefixes; resolves literal assignments and functions
 //! defined in the same command, then parses again and matches.
+//!
+//! Everything gate cannot see through fails loud: a syntax error, a binary that
+//! is not a literal, a script fed to a shell from somewhere unknown, or input
+//! past the limits below is an error, never an empty list.
 
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use tree_sitter::{Node, Parser, Tree};
 
 /// One simple command: the binary and its arguments, quotes removed.
 /// `dynamic` is set when an argument could not be resolved to a literal
@@ -23,26 +29,1436 @@ pub enum ParseError {
     Syntax(String),
     /// A word gate cannot resolve to a literal, such as `$(curl …)` as a binary.
     Unresolvable(String),
+    /// The command is too large or nests too deeply to inspect safely.
+    Limit(String),
 }
 
 /// Environment used to resolve `$VAR` in binary and argument position.
 /// Values are used for matching only and never written anywhere.
 pub type Env = HashMap<String, String>;
 
+/// An output redirection (`>`, `>>`, `>|`, `&>`, `&>>`, `<>`). The file is
+/// opened after `invocations[..at]` ran, so a caller tracking `cd` knows the
+/// directory it lands in. `target` is `None` when it is not a literal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Redirect {
+    pub at: usize,
+    pub target: Option<String>,
+    pub append: bool,
+}
+
+/// Largest command (and largest expanded word) gate inspects.
+pub const MAX_INPUT: usize = 64 * 1024;
+/// How many scripts deep gate follows `eval`, `bash -c`, function calls and
+/// shells fed by a pipe or heredoc.
+pub const MAX_SCRIPT_DEPTH: usize = 16;
+/// How deep gate follows nested syntax (`$( $( … ) )`, `( ( … ) )`).
+/// Bounds the recursion, so hostile input cannot overflow the stack.
+pub const MAX_NESTING: usize = 256;
+/// Most invocations one command may expand to (loops, recursive functions).
+pub const MAX_INVOCATIONS: usize = 4096;
+
 pub fn parse(command: &str, env: &Env) -> Result<Vec<Invocation>, ParseError> {
-    let _ = (command, env);
-    todo!("tree-sitter parse + resolve")
+    parse_with_redirects(command, env).map(|(invocations, _)| invocations)
+}
+
+/// `parse`, plus the output redirections of the command.
+pub fn parse_with_redirects(command: &str, env: &Env) -> Result<(Vec<Invocation>, Vec<Redirect>), ParseError> {
+    let mut walker = Walker::new(Some(env));
+    walker.script(command)?;
+    Ok((walker.out, walker.redirects))
 }
 
 /// Every binary name the command could run, for the fail-closed decision.
 /// Works on a best-effort token scan, so it is usable when `parse` fails.
+/// It errs on the side of listing too many names.
 pub fn binaries_best_effort(command: &str) -> Vec<String> {
-    let _ = command;
-    todo!("token scan for binaries")
+    let mut found: Vec<String> = Vec::new();
+    let mut add = |name: &str| {
+        let name = basename(name.trim_start_matches('\\'));
+        if !name.is_empty() && !found.iter().any(|f| f == name) {
+            found.push(name.to_string());
+        }
+    };
+
+    // What tree-sitter recovers despite errors.
+    if let Some(tree) = new_parser().parse(command, None) {
+        let mut stack = vec![tree.root_node()];
+        while let Some(node) = stack.pop() {
+            if node.kind() == "command_name" {
+                if let Ok(text) = node.utf8_text(command.as_bytes()) {
+                    add(text.trim_matches(|c| c == '"' || c == '\''));
+                }
+            }
+            let mut cursor = node.walk();
+            stack.extend(node.named_children(&mut cursor));
+        }
+    }
+
+    // A plain token scan. Operators and quotes split the command into
+    // segments; in each, the first word is a binary and wrappers are
+    // followed with the same rules `parse` uses.
+    let mut segments: Vec<Vec<Word>> = Vec::new();
+    let mut segment: Vec<Word> = Vec::new();
+    let mut token = String::new();
+    for c in command.chars() {
+        let operator = ";&|(){}`'\"!<>\n".contains(c);
+        if (c.is_whitespace() || operator) && !token.is_empty() {
+            segment.push(scanned_word(std::mem::take(&mut token)));
+        }
+        if operator {
+            segments.push(std::mem::take(&mut segment));
+        } else if !c.is_whitespace() {
+            token.push(c);
+        }
+    }
+    if !token.is_empty() {
+        segment.push(scanned_word(token));
+    }
+    segments.push(segment);
+    for words in segments {
+        let mut words = words[skip_assignments_in(&words)..].to_vec();
+        for _ in 0..MAX_SCRIPT_DEPTH {
+            let Some(Some(first)) = words.first() else { break };
+            let binary = basename(first).to_string();
+            add(&binary);
+            match unwrap(&binary, &words[1..]) {
+                Unwrap::Command(next) => words = next,
+                Unwrap::Commands(groups) => {
+                    for name in groups.iter().filter_map(|g| g.first().cloned().flatten()) {
+                        add(&name);
+                    }
+                    break;
+                }
+                _ => break,
+            }
+        }
+    }
+    found
+}
+
+/// A token of the best-effort scan: expansions are not literals.
+fn scanned_word(token: String) -> Word {
+    if token.starts_with('$') { None } else { Some(token.trim_start_matches('\\').to_string()) }
 }
 
 /// sha256 over the normalized invocations, hex encoded.
 pub fn fingerprint(invocations: &[Invocation]) -> String {
-    let _ = invocations;
-    todo!("fingerprint")
+    let mut hash = Sha256::new();
+    for inv in invocations {
+        // Length-prefixed, so ["ab"] and ["a","b"] never collide.
+        for token in std::iter::once(&inv.binary).chain(&inv.args) {
+            hash.update((token.len() as u64).to_le_bytes());
+            hash.update(token.as_bytes());
+        }
+        hash.update([if inv.dynamic { 1 } else { 2 }]);
+    }
+    hex::encode(hash.finalize())
+}
+
+/// Fingerprint of a command as written. It takes no environment, so values of
+/// environment variables can never enter it: `$NAME` stays the text `$NAME`.
+/// Quoting and spacing are normalized; literals assigned in the command itself
+/// are resolved as in `parse`.
+pub fn fingerprint_command(command: &str) -> Result<String, ParseError> {
+    let mut walker = Walker::new(None);
+    walker.script(command)?;
+    Ok(fingerprint(&walker.out))
+}
+
+/// Replace repo git aliases with what they run. `aliases` maps an alias name
+/// (without `alias.`) to its definition split into words, as read from
+/// `git config --get-regexp ^alias\.`. A definition starting with `!` is a
+/// shell command: it is parsed as one, with the remaining arguments appended
+/// as git does. Aliases may chain up to 5 deep; an alias gate cannot read
+/// leaves the invocation in place, marked dynamic.
+pub fn expand_git_aliases(invs: Vec<Invocation>, aliases: &HashMap<String, Vec<String>>) -> Vec<Invocation> {
+    let mut result = Vec::new();
+    for inv in invs {
+        expand_git_alias(inv, aliases, 0, &mut result);
+    }
+    result
+}
+
+fn expand_git_alias(inv: Invocation, aliases: &HashMap<String, Vec<String>>, depth: usize, out: &mut Vec<Invocation>) {
+    if inv.binary != "git" {
+        out.push(inv);
+        return;
+    }
+    let start = crate::matcher::global_options_end("git", &inv.args);
+    let Some(name) = inv.args.get(start) else {
+        out.push(inv);
+        return;
+    };
+    // git never lets an alias shadow one of its own commands.
+    let Some(definition) = aliases.get(name).filter(|_| !GIT_COMMANDS.contains(&name.as_str())) else {
+        out.push(inv);
+        return;
+    };
+    if depth >= 5 {
+        out.push(Invocation { dynamic: true, ..inv });
+        return;
+    }
+    let body = definition.join(" ");
+    let rest = &inv.args[start + 1..];
+    if let Some(shell) = body.strip_prefix('!') {
+        // git runs `sh -c '<body> "$@"' '<body>' args…`
+        let mut walker = Walker::new(Some(&EMPTY_ENV));
+        walker.positional = Some(Positional { args: rest.to_vec(), dynamic: inv.dynamic });
+        match walker.script(&format!("{shell} \"$@\"")) {
+            Ok(_) => out.extend(walker.out),
+            Err(_) => out.push(Invocation { dynamic: true, ..inv }),
+        }
+        return;
+    }
+    match parse(&format!("git {body}"), &Env::new()).as_deref() {
+        Ok([expanded]) if expanded.binary == "git" => {
+            let mut args = inv.args[..start].to_vec();
+            args.extend(expanded.args.iter().cloned());
+            args.extend(rest.iter().cloned());
+            let next = Invocation { binary: "git".into(), args, dynamic: inv.dynamic || expanded.dynamic };
+            expand_git_alias(next, aliases, depth + 1, out);
+        }
+        _ => out.push(Invocation { dynamic: true, ..inv }),
+    }
+}
+
+static EMPTY_ENV: std::sync::LazyLock<Env> = std::sync::LazyLock::new(Env::new);
+
+/// git's own commands: an alias with one of these names is ignored by git.
+const GIT_COMMANDS: &[&str] = &[
+    "add", "am", "archive", "bisect", "blame", "branch", "bundle", "checkout", "cherry-pick", "clean", "clone",
+    "commit", "config", "describe", "diff", "fetch", "format-patch", "gc", "grep", "init", "log", "merge", "mv",
+    "notes", "pull", "push", "range-diff", "rebase", "reflog", "remote", "reset", "restore", "revert", "rm",
+    "shortlog", "show", "sparse-checkout", "stash", "status", "submodule", "switch", "tag", "worktree",
+];
+
+const SHELLS: &[&str] = &["bash", "sh", "zsh", "dash", "ksh", "mksh", "ash"];
+
+// ---- the walker ----
+
+/// A word after expansion; `None` when it is not a literal.
+type Word = Option<String>;
+
+#[derive(Clone)]
+struct Positional {
+    args: Vec<String>,
+    dynamic: bool,
+}
+
+/// What a command reads on standard input.
+#[derive(Clone)]
+enum Stdin {
+    /// Whatever gate's caller gives it; not inspected.
+    Inherited,
+    /// Text from a pipe, heredoc or file; `None` when not a literal.
+    Text(Option<String>),
+}
+
+/// Pieces of a word before field splitting.
+enum Part {
+    /// Quoted or literal text: never split.
+    Lit(String),
+    /// An unquoted expansion: split on whitespace.
+    Split(String),
+    /// Quoted `"$@"`: one field per positional argument.
+    Many(Vec<String>),
+    /// Not a literal.
+    Dyn,
+}
+
+struct Walker<'e> {
+    /// `None` keeps `$NAME` as text (fingerprints never see env values).
+    env: Option<&'e Env>,
+    /// Assignments made earlier in the command; `None` = assigned a non-literal.
+    vars: HashMap<String, Option<String>>,
+    /// Functions defined earlier in the command: name -> body source.
+    functions: HashMap<String, String>,
+    /// `$1`, `$@` …: known inside a function call or `bash -c` script.
+    positional: Option<Positional>,
+    out: Vec<Invocation>,
+    redirects: Vec<Redirect>,
+    script_depth: usize,
+    nesting: usize,
+}
+
+fn new_parser() -> Parser {
+    let mut parser = Parser::new();
+    parser.set_language(&tree_sitter_bash::LANGUAGE.into()).expect("tree-sitter-bash matches the tree-sitter ABI");
+    parser
+}
+
+fn parse_tree(text: &str) -> Result<Tree, ParseError> {
+    let tree = new_parser()
+        .parse(text, None)
+        .ok_or_else(|| ParseError::Syntax("tree-sitter could not parse the command".into()))?;
+    let root = tree.root_node();
+    if root.has_error() {
+        // Find the first ERROR or MISSING node without recursion.
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
+            if node.is_error() || node.is_missing() {
+                let what = if node.is_missing() { format!("missing {}", node.kind()) } else { "unexpected text".into() };
+                return Err(ParseError::Syntax(format!("{what} at byte {}", node.start_byte())));
+            }
+            let mut cursor = node.walk();
+            let children: Vec<Node> = node.children(&mut cursor).collect();
+            stack.extend(children.into_iter().rev());
+        }
+        return Err(ParseError::Syntax("syntax error".into()));
+    }
+    Ok(tree)
+}
+
+fn text<'s>(node: Node, src: &'s str) -> &'s str {
+    &src[node.byte_range()]
+}
+
+fn basename(path: &str) -> &str {
+    if path.contains('/') { path.rsplit('/').find(|s| !s.is_empty()).unwrap_or(path) } else { path }
+}
+
+impl<'e> Walker<'e> {
+    fn new(env: Option<&'e Env>) -> Self {
+        Walker {
+            env,
+            vars: HashMap::new(),
+            functions: HashMap::new(),
+            positional: None,
+            out: Vec::new(),
+            redirects: Vec::new(),
+            script_depth: 0,
+            nesting: 0,
+        }
+    }
+
+    /// Parse and walk one script; returns its output when it is a literal.
+    fn script(&mut self, source: &str) -> Result<Option<String>, ParseError> {
+        self.script_with_stdin(source, Stdin::Inherited)
+    }
+
+    fn script_with_stdin(&mut self, source: &str, stdin: Stdin) -> Result<Option<String>, ParseError> {
+        if source.len() > MAX_INPUT {
+            return Err(ParseError::Limit(format!("command is {} bytes, gate inspects at most {MAX_INPUT}", source.len())));
+        }
+        if self.script_depth >= MAX_SCRIPT_DEPTH {
+            return Err(ParseError::Limit(format!("scripts nest more than {MAX_SCRIPT_DEPTH} deep (eval, bash -c, functions)")));
+        }
+        let tree = parse_tree(source)?;
+        self.script_depth += 1;
+        let result = self.walk(tree.root_node(), source, &stdin);
+        self.script_depth -= 1;
+        result
+    }
+
+    fn walk(&mut self, node: Node, src: &str, stdin: &Stdin) -> Result<Option<String>, ParseError> {
+        self.nesting += 1;
+        let result = if self.nesting > MAX_NESTING {
+            Err(ParseError::Limit(format!("command nests more than {MAX_NESTING} levels deep")))
+        } else {
+            self.walk_node(node, src, stdin)
+        };
+        self.nesting -= 1;
+        result
+    }
+
+    fn walk_node(&mut self, node: Node, src: &str, stdin: &Stdin) -> Result<Option<String>, ParseError> {
+        match node.kind() {
+            "comment" => Ok(None),
+            "command" => self.command(node, src, stdin),
+            "redirected_statement" => self.redirected(node, src, stdin),
+            "pipeline" => self.pipeline(node, src, stdin),
+            "variable_assignment" => {
+                self.assign(node, src)?;
+                Ok(None)
+            }
+            "function_definition" => {
+                if let (Some(name), Some(body)) = (node.child_by_field_name("name"), node.child_by_field_name("body")) {
+                    self.functions.insert(text(name, src).to_string(), text(body, src).to_string());
+                }
+                Ok(None)
+            }
+            "unset_command" => {
+                let mut cursor = node.walk();
+                for child in node.named_children(&mut cursor) {
+                    if child.kind() == "variable_name" {
+                        self.vars.insert(text(child, src).to_string(), Some(String::new()));
+                    }
+                }
+                Ok(None)
+            }
+            "for_statement" => self.for_loop(node, src),
+            "command_substitution" | "process_substitution" => {
+                self.substitution(node, src)?;
+                Ok(None)
+            }
+            _ => {
+                // Lists, groups, subshells, if/while/case, declarations,
+                // tests: walk every child in order. The output of a block is
+                // known only when it has one statement.
+                let mut cursor = node.walk();
+                let children: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+                let mut output = None;
+                for child in &children {
+                    output = self.walk(*child, src, stdin)?;
+                }
+                Ok(if children.len() == 1 { output } else { None })
+            }
+        }
+    }
+
+    fn assign(&mut self, node: Node, src: &str) -> Result<(), ParseError> {
+        let Some(name) = node.child_by_field_name("name") else { return Ok(()) };
+        let value = match node.child_by_field_name("value") {
+            Some(value) => self.expand_joined(value, src)?,
+            None => Some(String::new()),
+        };
+        self.vars.insert(text(name, src).to_string(), value);
+        Ok(())
+    }
+
+    fn for_loop(&mut self, node: Node, src: &str) -> Result<Option<String>, ParseError> {
+        let Some(body) = node.child_by_field_name("body") else { return Ok(None) };
+        let var = node.child_by_field_name("variable").map(|v| text(v, src).to_string());
+        let mut cursor = node.walk();
+        let value_nodes: Vec<Node> = node.children_by_field_name("value", &mut cursor).collect();
+        let mut values: Vec<Word> = Vec::new();
+        for value in value_nodes {
+            values.extend(self.expand(value, src)?);
+        }
+        let literal: Option<Vec<String>> = values.iter().cloned().collect();
+        match (var, literal) {
+            (Some(var), Some(values)) if !values.is_empty() && values.len() <= 16 => {
+                for value in values {
+                    self.vars.insert(var.clone(), Some(value));
+                    self.walk(body, src, &Stdin::Inherited)?;
+                }
+            }
+            (var, _) => {
+                if let Some(var) = var {
+                    self.vars.insert(var, None);
+                }
+                self.walk(body, src, &Stdin::Inherited)?;
+            }
+        }
+        Ok(None)
+    }
+
+    fn pipeline(&mut self, node: Node, src: &str, stdin: &Stdin) -> Result<Option<String>, ParseError> {
+        let mut cursor = node.walk();
+        let stages: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+        let mut input = stdin.clone();
+        let mut output = None;
+        for stage in stages {
+            output = self.walk(stage, src, &input)?;
+            input = Stdin::Text(output.clone());
+        }
+        Ok(output)
+    }
+
+    /// `body > file`, `body <<EOF … EOF`, `body < file`.
+    fn redirected(&mut self, node: Node, src: &str, stdin: &Stdin) -> Result<Option<String>, ParseError> {
+        // tree-sitter-bash hangs `a && b > f` and `a | b > f` on the whole
+        // list, but bash applies the redirect to `b` alone: walk the leading
+        // part first, then the last command with the redirects.
+        let mut body = node.child_by_field_name("body");
+        let mut input = stdin.clone();
+        while let Some(list) = body.filter(|b| matches!(b.kind(), "list" | "pipeline")) {
+            let mut cursor = list.walk();
+            let parts: Vec<Node> = list.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+            let Some((last, leading)) = parts.split_last() else { break };
+            for part in leading {
+                let output = self.walk(*part, src, &input)?;
+                if list.kind() == "pipeline" {
+                    input = Stdin::Text(output);
+                }
+            }
+            body = Some(*last);
+        }
+        self.redirected_body(node, body, src, input)
+    }
+
+    fn redirected_body(&mut self, node: Node, body: Option<Node>, src: &str, stdin: Stdin) -> Result<Option<String>, ParseError> {
+        let mut input = stdin;
+        let mut writes_stdout = false;
+        // A heredoc line may continue with a pipeline: `cat <<EOF | sh`.
+        let mut continuation: Option<Node> = None;
+        let mut cursor = node.walk();
+        let redirects: Vec<Node> = node.children_by_field_name("redirect", &mut cursor).collect();
+        for redirect in redirects {
+            self.redirect(redirect, src, &mut input, &mut writes_stdout)?;
+            if redirect.kind() == "heredoc_redirect" {
+                let mut c = redirect.walk();
+                for child in redirect.named_children(&mut c) {
+                    match child.kind() {
+                        "heredoc_start" | "heredoc_body" | "heredoc_end" | "file_redirect" | "herestring_redirect" => {}
+                        _ => continuation = Some(child),
+                    }
+                }
+            }
+        }
+        let output = match body {
+            Some(body) => self.walk(body, src, &input)?,
+            None => None,
+        };
+        let output = if writes_stdout { None } else { output };
+        match continuation {
+            Some(rest) if rest.kind() == "pipeline" || rest.kind() == "command" => {
+                self.walk(rest, src, &Stdin::Text(output))
+            }
+            Some(rest) => self.walk(rest, src, &Stdin::Inherited),
+            None => Ok(output),
+        }
+    }
+
+    /// Apply one redirect: heredocs and herestrings set stdin, `<` reads an
+    /// unknown file, output redirects are recorded.
+    fn redirect(&mut self, node: Node, src: &str, input: &mut Stdin, writes_stdout: &mut bool) -> Result<(), ParseError> {
+        match node.kind() {
+            "heredoc_redirect" => {
+                *input = Stdin::Text(self.heredoc(node, src)?);
+                let mut cursor = node.walk();
+                let nested: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() == "file_redirect").collect();
+                for child in nested {
+                    self.redirect(child, src, input, writes_stdout)?;
+                }
+            }
+            "herestring_redirect" => {
+                let mut cursor = node.walk();
+                let word = node.named_children(&mut cursor).next();
+                *input = Stdin::Text(match word {
+                    Some(word) => self.expand_joined(word, src)?.map(|s| s + "\n"),
+                    None => None,
+                });
+            }
+            "file_redirect" => {
+                let mut cursor = node.walk();
+                let operator = node
+                    .children(&mut cursor)
+                    .find(|c| !c.is_named())
+                    .map(|c| text(c, src).to_string())
+                    .unwrap_or_default();
+                let descriptor = node
+                    .named_children(&mut node.walk())
+                    .find(|c| c.kind() == "file_descriptor")
+                    .map(|c| text(c, src).to_string());
+                let Some(destination) = node.child_by_field_name("destination") else { return Ok(()) };
+                let is_dup = (operator == ">&" || operator == "<&") && destination.kind() == "number";
+                if is_dup || operator == ">&-" || operator == "<&-" {
+                    return Ok(());
+                }
+                let target = self.expand_joined(destination, src)?;
+                match operator.as_str() {
+                    "<" => *input = Stdin::Text(None),
+                    ">" | ">>" | ">|" | "&>" | "&>>" | ">&" | "<>" => {
+                        if descriptor.as_deref().is_none_or(|d| d == "1") || operator.starts_with('&') {
+                            *writes_stdout = true;
+                        }
+                        self.redirects.push(Redirect { at: self.out.len(), target, append: operator.ends_with(">>") });
+                    }
+                    _ => {}
+                }
+            }
+            _ => {
+                self.walk(node, src, &Stdin::Inherited)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The text a heredoc feeds; `None` when it expands something unknown.
+    fn heredoc(&mut self, node: Node, src: &str) -> Result<Option<String>, ParseError> {
+        let mut cursor = node.walk();
+        let children: Vec<Node> = node.children(&mut cursor).collect();
+        let strip_tabs = children.iter().any(|c| !c.is_named() && text(*c, src) == "<<-");
+        let quoted = children
+            .iter()
+            .find(|c| c.kind() == "heredoc_start")
+            .is_some_and(|start| text(*start, src).contains(['\'', '"', '\\']));
+        let Some(body) = children.iter().find(|c| c.kind() == "heredoc_body") else { return Ok(Some(String::new())) };
+        let raw = if quoted {
+            Some(text(*body, src).to_string())
+        } else {
+            let mut parts = Vec::new();
+            self.gaps(*body, src, body.start_byte(), body.end_byte(), true, unescape_heredoc, &mut parts)?;
+            join_parts(parts)
+        };
+        Ok(raw.map(|body| {
+            if strip_tabs {
+                body.lines().map(|l| l.trim_start_matches('\t')).collect::<Vec<_>>().join("\n") + "\n"
+            } else {
+                body
+            }
+        }))
+    }
+
+    /// `$( … )`, `` ` … ` ``, `<( … )`: walk what runs inside. Returns the
+    /// output when it is a literal (echo, printf, cat of a heredoc).
+    fn substitution(&mut self, node: Node, src: &str) -> Result<Option<String>, ParseError> {
+        let start = self.out.len();
+        let redirects = self.redirects.len();
+        let mut cursor = node.walk();
+        let children: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+        let mut output = None;
+        for child in &children {
+            output = self.walk(*child, src, &Stdin::Inherited)?;
+        }
+        if children.len() != 1 || node.kind() == "process_substitution" {
+            return Ok(None);
+        }
+        // A pure text producer whose output became a literal is not an
+        // action of its own: `$(cat <<'EOF' … EOF)` is just the message.
+        if output.is_some()
+            && self.redirects.len() == redirects
+            && self.out[start..].iter().all(|i| matches!(i.binary.as_str(), "echo" | "printf" | "cat"))
+        {
+            self.out.truncate(start);
+        }
+        Ok(output.map(|s| s.trim_end_matches('\n').to_string()))
+    }
+
+    // ---- simple commands ----
+
+    fn command(&mut self, node: Node, src: &str, stdin: &Stdin) -> Result<Option<String>, ParseError> {
+        let mut input = stdin.clone();
+        let mut writes_stdout = false;
+        let mut words: Vec<Word> = Vec::new();
+        let mut prefix: Vec<(String, Word)> = Vec::new();
+        let mut cursor = node.walk();
+        let mut children = Vec::new();
+        if cursor.goto_first_child() {
+            loop {
+                if cursor.node().is_named() {
+                    children.push((cursor.field_name(), cursor.node()));
+                }
+                if !cursor.goto_next_sibling() {
+                    break;
+                }
+            }
+        }
+        // The command is listed first, then the substitutions in its words
+        // (`git push $(cat remote)` -> git, cat). Its redirects are opened
+        // before anything it runs.
+        let start = self.out.len();
+        let redirects_start = self.redirects.len();
+        for (field, child) in children {
+            match (field, child.kind()) {
+                (_, "variable_assignment") => {
+                    let name = child.child_by_field_name("name").map(|n| text(n, src).to_string());
+                    let value = match child.child_by_field_name("value") {
+                        Some(v) => self.expand_joined(v, src)?,
+                        None => Some(String::new()),
+                    };
+                    if let Some(name) = name {
+                        prefix.push((name, value));
+                    }
+                }
+                (Some("redirect"), _) => self.redirect(child, src, &mut input, &mut writes_stdout)?,
+                (Some("name"), _) => words.extend(self.expand_children(child, src)?),
+                (Some("argument"), _) => words.extend(self.expand(child, src)?),
+                _ => {
+                    self.walk(child, src, &Stdin::Inherited)?;
+                }
+            }
+        }
+        for redirect in &mut self.redirects[redirects_start..] {
+            redirect.at = start;
+        }
+        if words.is_empty() {
+            return Ok(None);
+        }
+        let substitutions: Vec<Invocation> = self.out.drain(start..).collect();
+        // `VAR=x cmd`: VAR is set for what cmd runs (bash -c, eval, functions).
+        let saved: Vec<(String, Option<Option<String>>)> =
+            prefix.iter().map(|(name, _)| (name.clone(), self.vars.get(name).cloned())).collect();
+        for (name, value) in prefix {
+            self.vars.insert(name, value);
+        }
+        let result = self.run(words, &input);
+        for (name, old) in saved {
+            match old {
+                Some(value) => self.vars.insert(name, value),
+                None => self.vars.remove(&name),
+            };
+        }
+        let output = result?;
+        self.out.extend(substitutions);
+        Ok(if writes_stdout { None } else { output })
+    }
+
+    /// Record one invocation and follow what it runs: wrappers, shells,
+    /// `eval`, functions. Returns the command's output when it is a literal.
+    fn run(&mut self, words: Vec<Word>, stdin: &Stdin) -> Result<Option<String>, ParseError> {
+        let mut words = words;
+        loop {
+            let Some(first) = words.first() else { return Ok(None) };
+            let Some(raw) = first.clone() else {
+                return Err(ParseError::Unresolvable("the command name is not a literal".into()));
+            };
+            let rest: Vec<Word> = words[1..].to_vec();
+            if !raw.contains('/') {
+                if let Some(body) = self.functions.get(&raw).cloned() {
+                    return self.call(&body, &rest);
+                }
+            }
+            let binary = basename(&raw).to_string();
+            if self.out.len() >= MAX_INVOCATIONS {
+                return Err(ParseError::Limit(format!("command expands to more than {MAX_INVOCATIONS} invocations")));
+            }
+            self.out.push(Invocation {
+                binary: binary.clone(),
+                args: rest.iter().flatten().cloned().collect(),
+                dynamic: rest.iter().any(Option::is_none),
+            });
+            match unwrap(&binary, &rest) {
+                Unwrap::Command(next) => words = next,
+                Unwrap::Commands(groups) => {
+                    for group in groups {
+                        self.run(group, &Stdin::Inherited)?;
+                    }
+                    return Ok(None);
+                }
+                Unwrap::Script(script, positional) => {
+                    let Some(script) = script else {
+                        return Err(ParseError::Unresolvable(format!("{binary} runs a script that is not a literal")));
+                    };
+                    return match positional {
+                        Some(args) => self.with_positional(&args, |w| w.script(&script)),
+                        None => self.script(&script),
+                    };
+                }
+                Unwrap::StdinScript => {
+                    return match stdin {
+                        Stdin::Inherited => Ok(None),
+                        Stdin::Text(Some(script)) => self.script(&script.clone()),
+                        Stdin::Text(None) => Err(ParseError::Unresolvable(format!(
+                            "{binary} reads its script from input gate cannot resolve"
+                        ))),
+                    };
+                }
+                Unwrap::Done => return Ok(output_of(&binary, &rest, stdin)),
+            }
+        }
+    }
+
+    /// Call a function defined earlier in the command with `args` as `$@`.
+    fn call(&mut self, body: &str, args: &[Word]) -> Result<Option<String>, ParseError> {
+        self.with_positional(args, |w| w.script(body))
+    }
+
+    fn with_positional<T>(&mut self, args: &[Word], f: impl FnOnce(&mut Self) -> T) -> T {
+        let positional = Positional { args: args.iter().flatten().cloned().collect(), dynamic: args.iter().any(Option::is_none) };
+        let saved = self.positional.replace(positional);
+        let result = f(self);
+        self.positional = saved;
+        result
+    }
+
+    // ---- words ----
+
+    /// Expand every named child of `node` (a `command_name` wraps one word).
+    fn expand_children(&mut self, node: Node, src: &str) -> Result<Vec<Word>, ParseError> {
+        let mut cursor = node.walk();
+        let children: Vec<Node> = node.named_children(&mut cursor).collect();
+        let mut words = Vec::new();
+        for child in children {
+            words.extend(self.expand(child, src)?);
+        }
+        Ok(words)
+    }
+
+    /// One word -> its fields after expansion and splitting.
+    fn expand(&mut self, node: Node, src: &str) -> Result<Vec<Word>, ParseError> {
+        let mut parts = Vec::new();
+        self.parts(node, src, false, &mut parts)?;
+        if parts.iter().any(|p| matches!(p, Part::Dyn)) {
+            return Ok(vec![None]);
+        }
+        let mut fields = Vec::new();
+        let mut current = String::new();
+        let mut started = false;
+        for part in parts {
+            match part {
+                Part::Lit(s) => {
+                    current.push_str(&s);
+                    started = true;
+                }
+                Part::Split(s) => {
+                    if s.starts_with(char::is_whitespace) && started {
+                        fields.push(std::mem::take(&mut current));
+                        started = false;
+                    }
+                    for (i, piece) in s.split_whitespace().enumerate() {
+                        if i > 0 {
+                            fields.push(std::mem::take(&mut current));
+                        }
+                        current.push_str(piece);
+                        started = true;
+                    }
+                    if s.ends_with(char::is_whitespace) && started {
+                        fields.push(std::mem::take(&mut current));
+                        started = false;
+                    }
+                }
+                Part::Many(items) => {
+                    for (i, item) in items.into_iter().enumerate() {
+                        if i > 0 {
+                            fields.push(std::mem::take(&mut current));
+                        }
+                        current.push_str(&item);
+                        started = true;
+                    }
+                }
+                Part::Dyn => unreachable!("handled above"),
+            }
+            if current.len() > MAX_INPUT {
+                return Err(ParseError::Limit(format!("a word expands past {MAX_INPUT} bytes")));
+            }
+        }
+        if started {
+            fields.push(current);
+        }
+        Ok(fields.into_iter().map(Some).collect())
+    }
+
+    /// A word expanded to one string, as in an assignment value or a
+    /// redirect target (no field splitting).
+    fn expand_joined(&mut self, node: Node, src: &str) -> Result<Option<String>, ParseError> {
+        let mut parts = Vec::new();
+        self.parts(node, src, true, &mut parts)?;
+        Ok(join_parts(parts))
+    }
+
+    fn parts(&mut self, node: Node, src: &str, quoted: bool, parts: &mut Vec<Part>) -> Result<(), ParseError> {
+        self.nesting += 1;
+        let result = if self.nesting > MAX_NESTING {
+            Err(ParseError::Limit(format!("command nests more than {MAX_NESTING} levels deep")))
+        } else {
+            self.parts_of(node, src, quoted, parts)
+        };
+        self.nesting -= 1;
+        result
+    }
+
+    fn parts_of(&mut self, node: Node, src: &str, quoted: bool, parts: &mut Vec<Part>) -> Result<(), ParseError> {
+        let raw = text(node, src);
+        match node.kind() {
+            "word" | "number" | "variable_name" => parts.push(Part::Lit(if quoted { raw.to_string() } else { unescape_word(raw) })),
+            "string_content" | "heredoc_content" => parts.push(Part::Lit(unescape_double(raw))),
+            "raw_string" => parts.push(Part::Lit(raw[1..raw.len() - 1].to_string())),
+            "ansi_c_string" => parts.push(Part::Lit(unescape_ansi_c(&raw[2..raw.len() - 1]))),
+            "string" | "translated_string" => {
+                let open = raw.find('"').map_or(0, |i| i + 1);
+                let (start, end) = (node.start_byte() + open, node.end_byte().saturating_sub(1).max(node.start_byte() + open));
+                self.gaps(node, src, start, end, true, unescape_double, parts)?;
+            }
+            "concatenation" => self.gaps(node, src, node.start_byte(), node.end_byte(), quoted, unescape_word, parts)?,
+            "simple_expansion" => parts.push(self.variable(raw.trim_start_matches('$'), quoted)),
+            "expansion" => {
+                let inner = &raw[2..raw.len() - 1];
+                let plain = !inner.is_empty()
+                    && (inner.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || matches!(inner, "@" | "*"));
+                if plain {
+                    parts.push(self.variable(inner, quoted));
+                } else {
+                    // `${X:-default}`, `${#X}`, `${X/a/b}`: not followed.
+                    self.walk(node, src, &Stdin::Inherited)?;
+                    parts.push(Part::Dyn);
+                }
+            }
+            "command_substitution" => match self.substitution(node, src)? {
+                Some(output) if quoted => parts.push(Part::Lit(output)),
+                Some(output) => parts.push(Part::Split(output)),
+                None => parts.push(Part::Dyn),
+            },
+            _ => {
+                // Process substitution, arithmetic, brace expansion …: walk
+                // what runs inside, the value itself is not a literal.
+                self.walk(node, src, &Stdin::Inherited)?;
+                parts.push(Part::Dyn);
+            }
+        }
+        Ok(())
+    }
+
+    /// The text of `node` between `start` and `end`: named children are
+    /// expanded, the text between them is literal.
+    #[allow(clippy::too_many_arguments)]
+    fn gaps(
+        &mut self,
+        node: Node,
+        src: &str,
+        start: usize,
+        end: usize,
+        quoted: bool,
+        unescape: fn(&str) -> String,
+        parts: &mut Vec<Part>,
+    ) -> Result<(), ParseError> {
+        let mut at = start;
+        let mut cursor = node.walk();
+        let children: Vec<Node> = node.named_children(&mut cursor).collect();
+        for child in children {
+            if child.start_byte() > at {
+                parts.push(Part::Lit(unescape(&src[at..child.start_byte().min(end)])));
+            }
+            self.parts(child, src, quoted, parts)?;
+            at = child.end_byte();
+        }
+        if end > at {
+            parts.push(Part::Lit(unescape(&src[at..end])));
+        }
+        Ok(())
+    }
+
+    fn variable(&self, name: &str, quoted: bool) -> Part {
+        let value = |v: String| if quoted { Part::Lit(v) } else { Part::Split(v) };
+        let positional = self.positional.as_ref().filter(|p| !p.dynamic);
+        match name {
+            "@" => match positional {
+                Some(p) if quoted => Part::Many(p.args.clone()),
+                Some(p) => Part::Split(p.args.join(" ")),
+                None => Part::Dyn,
+            },
+            "*" => positional.map_or(Part::Dyn, |p| value(p.args.join(" "))),
+            "#" => positional.map_or(Part::Dyn, |p| Part::Lit(p.args.len().to_string())),
+            n if n.chars().all(|c| c.is_ascii_digit()) => match (n.parse::<usize>(), positional) {
+                (Ok(i), Some(p)) if i > 0 => value(p.args.get(i - 1).cloned().unwrap_or_default()),
+                _ => Part::Dyn,
+            },
+            n if !n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => Part::Dyn, // $? $$ $! $-
+            n => match self.vars.get(n) {
+                Some(Some(v)) => value(v.clone()),
+                Some(None) => Part::Dyn,
+                None => match self.env {
+                    Some(env) => env.get(n).cloned().map_or(Part::Dyn, value),
+                    None => Part::Lit(format!("${n}")),
+                },
+            },
+        }
+    }
+}
+
+fn join_parts(parts: Vec<Part>) -> Option<String> {
+    let mut joined = String::new();
+    for part in parts {
+        match part {
+            Part::Lit(s) | Part::Split(s) => joined.push_str(&s),
+            Part::Many(items) => joined.push_str(&items.join(" ")),
+            Part::Dyn => return None,
+        }
+    }
+    Some(joined)
+}
+
+// ---- wrappers ----
+
+enum Unwrap {
+    /// A wrapper: these words are the command it runs.
+    Command(Vec<Word>),
+    /// `find -exec …`: several commands.
+    Commands(Vec<Vec<Word>>),
+    /// `bash -c script`, `eval …`: a script to parse (with `$0 $1 …` for -c).
+    Script(Option<String>, Option<Vec<Word>>),
+    /// A shell reading its script from stdin.
+    StdinScript,
+    /// An ordinary command.
+    Done,
+}
+
+/// Skip the options of a wrapper; returns the index of the first operand.
+/// `with_value` lists options that take the next word as their value.
+/// A dynamic word stops the scan: it may be the command.
+fn skip_options(args: &[Word], with_value: &[&str]) -> usize {
+    let mut i = 0;
+    while let Some(Some(arg)) = args.get(i) {
+        if arg == "--" {
+            return i + 1;
+        }
+        if !arg.starts_with('-') || arg.len() == 1 {
+            break;
+        }
+        i += if with_value.contains(&arg.as_str()) { 2 } else { 1 };
+    }
+    i
+}
+
+fn is_assignment(word: &Word) -> bool {
+    word.as_deref().is_some_and(|w| {
+        w.split_once('=').is_some_and(|(name, _)| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+    })
+}
+
+fn has(args: &[Word], flags: &[&str]) -> bool {
+    args.iter().flatten().any(|a| flags.contains(&a.as_str()))
+}
+
+fn unwrap(binary: &str, args: &[Word]) -> Unwrap {
+    let rest = |i: usize| -> Unwrap {
+        if i < args.len() { Unwrap::Command(args[i..].to_vec()) } else { Unwrap::Done }
+    };
+    let skip_assignments = |mut i: usize| {
+        while i < args.len() && is_assignment(&args[i]) {
+            i += 1;
+        }
+        i
+    };
+    match binary {
+        "env" => {
+            // `env -S "cmd args"` splits its value into words.
+            let mut i = 0;
+            let mut split: Vec<Word> = Vec::new();
+            while let Some(Some(arg)) = args.get(i) {
+                if arg == "--" {
+                    i += 1;
+                    break;
+                }
+                if !arg.starts_with('-') || arg.len() == 1 {
+                    break;
+                }
+                if arg == "-S" || arg == "--split-string" {
+                    if let Some(value) = args.get(i + 1) {
+                        split = match value {
+                            Some(v) => v.split_whitespace().map(|s| Some(s.to_string())).collect(),
+                            None => vec![None],
+                        };
+                    }
+                    i += 2;
+                    break;
+                }
+                if let Some(value) = arg.strip_prefix("--split-string=").or(arg.strip_prefix("-S")) {
+                    split = value.split_whitespace().map(|s| Some(s.to_string())).collect();
+                    i += 1;
+                    break;
+                }
+                i += if ["-u", "--unset", "-C", "--chdir", "-P"].contains(&arg.as_str()) { 2 } else { 1 };
+            }
+            let i = skip_assignments(i);
+            let mut words = split;
+            words.extend(args[i.min(args.len())..].iter().cloned());
+            let i = skip_assignments_in(&words);
+            if i < words.len() { Unwrap::Command(words[i..].to_vec()) } else { Unwrap::Done }
+        }
+        "sudo" | "doas" => {
+            if has(args, &["-e", "--edit", "-l", "--list", "-v", "--validate", "-k", "-K", "-V", "--version"]) {
+                return Unwrap::Done;
+            }
+            let i = skip_options(
+                args,
+                &[
+                    "-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from", "-r",
+                    "--role", "-t", "--type", "-U", "--other-user", "-D", "--chdir", "-R", "--chroot", "-T",
+                    "--command-timeout",
+                ],
+            );
+            rest(skip_assignments(i))
+        }
+        "nohup" | "builtin" => rest(skip_options(args, &[])),
+        "time" => rest(skip_options(args, &["-f", "--format", "-o", "--output"])),
+        "timeout" => {
+            let i = skip_options(args, &["-s", "--signal", "-k", "--kill-after"]);
+            rest(i + 1) // the duration
+        }
+        "command" => {
+            if has(args, &["-v", "-V"]) {
+                return Unwrap::Done;
+            }
+            rest(skip_options(args, &[]))
+        }
+        "exec" => rest(skip_options(args, &["-a"])),
+        "nice" => rest(skip_options(args, &["-n", "--adjustment"])),
+        "stdbuf" => rest(skip_options(args, &["-i", "-o", "-e", "--input", "--output", "--error"])),
+        "caffeinate" => rest(skip_options(args, &["-t", "-w"])),
+        "xargs" => {
+            let i = skip_options(
+                args,
+                &[
+                    "-I", "-L", "-n", "-P", "-s", "-E", "-d", "-a", "--arg-file", "--delimiter", "--max-args",
+                    "--max-procs", "--max-chars", "--max-lines", "--eof", "--replace", "--process-slot-var",
+                ],
+            );
+            if i < args.len() { rest(i) } else { Unwrap::Command(vec![Some("echo".into())]) }
+        }
+        "find" => {
+            let mut groups = Vec::new();
+            let mut i = 0;
+            while i < args.len() {
+                if matches!(args[i].as_deref(), Some("-exec" | "-execdir" | "-ok" | "-okdir")) {
+                    let end = args[i + 1..]
+                        .iter()
+                        .position(|a| matches!(a.as_deref(), Some(";" | "+")))
+                        .map_or(args.len(), |p| i + 1 + p);
+                    if end > i + 1 {
+                        groups.push(args[i + 1..end].to_vec());
+                    }
+                    i = end;
+                }
+                i += 1;
+            }
+            if groups.is_empty() { Unwrap::Done } else { Unwrap::Commands(groups) }
+        }
+        "eval" => Unwrap::Script(args.iter().cloned().collect::<Option<Vec<_>>>().map(|a| a.join(" ")), None),
+        shell if SHELLS.contains(&shell) => shell_script(args),
+        _ => Unwrap::Done,
+    }
+}
+
+fn skip_assignments_in(words: &[Word]) -> usize {
+    words.iter().take_while(|w| is_assignment(w)).count()
+}
+
+/// `bash -c 'script' $0 $1 …`, `bash script.sh`, `bash` reading stdin.
+fn shell_script(args: &[Word]) -> Unwrap {
+    let mut command_flag = false;
+    let mut stdin_flag = false;
+    let mut i = 0;
+    while let Some(arg) = args.get(i) {
+        let Some(arg) = arg else {
+            // A dynamic word where the script or an option goes.
+            return Unwrap::Script(None, None);
+        };
+        if arg == "--" || arg == "-" {
+            i += 1;
+            break;
+        }
+        if arg.starts_with("--") {
+            i += if matches!(arg.as_str(), "--rcfile" | "--init-file") { 2 } else { 1 };
+            continue;
+        }
+        if (arg.starts_with('-') || arg.starts_with('+')) && arg.len() > 1 {
+            let flags = &arg[1..];
+            if arg.starts_with('-') {
+                command_flag |= flags.contains('c');
+                stdin_flag |= flags.contains('s');
+            }
+            // -o option / -O shopt take the next word.
+            i += if flags.contains('o') || flags.contains('O') { 2 } else { 1 };
+            continue;
+        }
+        break;
+    }
+    if command_flag {
+        return match args.get(i) {
+            Some(script) => Unwrap::Script(script.clone(), Some(args.get(i + 2..).unwrap_or_default().to_vec())),
+            None => Unwrap::Done,
+        };
+    }
+    if stdin_flag || i >= args.len() { Unwrap::StdinScript } else { Unwrap::Done }
+}
+
+/// What a pure text producer prints, when that is a literal.
+fn output_of(binary: &str, args: &[Word], stdin: &Stdin) -> Option<String> {
+    let args: Vec<String> = args.iter().cloned().collect::<Option<_>>()?;
+    match binary {
+        "echo" => {
+            let mut newline = true;
+            let mut escapes = false;
+            let mut i = 0;
+            while let Some(flag) = args.get(i).filter(|a| a.len() > 1 && a.starts_with('-') && a[1..].chars().all(|c| "neE".contains(c))) {
+                newline &= !flag.contains('n');
+                escapes |= flag.contains('e');
+                i += 1;
+            }
+            let text = args[i..].join(" ");
+            let text = if escapes { unescape_ansi_c(&text) } else { text };
+            Some(if newline { text + "\n" } else { text })
+        }
+        "printf" => {
+            let (format, values) = args.split_first()?;
+            let pieces: Vec<&str> = format.split("%s").collect();
+            if pieces.iter().any(|p| p.replace("%%", "").contains('%')) || values.len() > pieces.len() - 1 {
+                return None;
+            }
+            let mut out = String::new();
+            for (i, piece) in pieces.iter().enumerate() {
+                out.push_str(&piece.replace("%%", "%"));
+                if i + 1 < pieces.len() {
+                    out.push_str(values.get(i).map_or("", String::as_str));
+                }
+            }
+            Some(unescape_ansi_c(&out))
+        }
+        "cat" if args.is_empty() || args == ["-"] => match stdin {
+            Stdin::Text(text) => text.clone(),
+            Stdin::Inherited => None,
+        },
+        _ => None,
+    }
+}
+
+// ---- quoting ----
+
+/// Unquoted text: a backslash quotes the next character; `\<newline>` joins lines.
+fn unescape_word(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('\n') | None => {}
+                Some(next) => out.push(next),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Inside double quotes a backslash only quotes `$ \` " \ newline`.
+fn unescape_double(s: &str) -> String {
+    unescape_some(s, &['$', '`', '"', '\\', '\n'])
+}
+
+/// In an unquoted heredoc a backslash only quotes `$ \` \ newline`.
+fn unescape_heredoc(s: &str) -> String {
+    unescape_some(s, &['$', '`', '\\', '\n'])
+}
+
+fn unescape_some(s: &str, quotable: &[char]) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\' && chars.peek().is_some_and(|n| quotable.contains(n)) {
+            let next = chars.next().expect("peeked");
+            if next != '\n' {
+                out.push(next);
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `$'…'` escapes (also used for `echo -e` and printf formats).
+fn unescape_ansi_c(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('r') => out.push('\r'),
+            Some('a') => out.push('\x07'),
+            Some('b') => out.push('\x08'),
+            Some('e' | 'E') => out.push('\x1b'),
+            Some('f') => out.push('\x0c'),
+            Some('v') => out.push('\x0b'),
+            Some(c @ ('\\' | '\'' | '"' | '?')) => out.push(c),
+            Some(other) => {
+                out.push('\\');
+                out.push(other);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(cmd: &str) -> Vec<Invocation> {
+        parse(cmd, &Env::new()).unwrap_or_else(|e| panic!("{cmd:?}: {e:?}"))
+    }
+
+    fn has_force_push(cmd: &str) -> bool {
+        p(cmd).iter().any(|i| i.binary == "git" && i.args.first().map(String::as_str) == Some("push") && i.args.contains(&"-f".to_string()))
+    }
+
+    fn limit(result: Result<Vec<Invocation>, ParseError>) -> bool {
+        matches!(result, Err(ParseError::Limit(_)))
+    }
+
+    #[test]
+    fn input_over_the_size_limit_is_refused() {
+        let cmd = format!("echo {}", "a".repeat(MAX_INPUT));
+        assert!(limit(parse(&cmd, &Env::new())));
+    }
+
+    #[test]
+    fn deeply_nested_substitutions_hit_the_nesting_limit() {
+        let depth = 400;
+        let cmd = format!("{}git push -f{}", "echo $(".repeat(depth), ")".repeat(depth));
+        assert!(limit(parse(&cmd, &Env::new())));
+    }
+
+    #[test]
+    fn deeply_nested_subshells_hit_the_nesting_limit() {
+        let depth = 2000;
+        let cmd = format!("{}git push -f{}", "( ".repeat(depth), " )".repeat(depth));
+        assert!(limit(parse(&cmd, &Env::new())));
+    }
+
+    /// `a0='git push -f'; a1='<wrapper> "$a0"'; …; <wrapper> "$aN"`: every
+    /// level runs the one below it, and the text stays small.
+    fn chain(wrapper: &str, levels: usize) -> String {
+        let mut cmd = "export a0='git push -f'; ".to_string();
+        for i in 1..levels {
+            cmd += &format!("export a{i}='{wrapper} \"$a{}\"'; ", i - 1);
+        }
+        cmd + &format!("{wrapper} \"$a{}\"", levels - 1)
+    }
+
+    #[test]
+    fn chained_eval_hits_the_script_depth_limit() {
+        assert!(has_force_push(&chain("eval", 8)), "a few levels are followed");
+        assert!(limit(parse(&chain("eval", MAX_SCRIPT_DEPTH + 1), &Env::new())));
+    }
+
+    #[test]
+    fn bash_c_inside_bash_c_hits_the_script_depth_limit() {
+        assert!(has_force_push(&chain("bash -c", 8)), "a few levels are followed");
+        assert!(limit(parse(&chain("bash -c", MAX_SCRIPT_DEPTH + 1), &Env::new())));
+    }
+
+    #[test]
+    fn chained_functions_hit_the_script_depth_limit() {
+        let chain = |n: usize| {
+            let defs: String = (0..n).map(|i| format!("f{i}() {{ f{}; }}; ", i + 1)).collect();
+            format!("{defs}f{n}() {{ git push -f; }}; f0")
+        };
+        assert!(has_force_push(&chain(8)));
+        assert!(limit(parse(&chain(MAX_SCRIPT_DEPTH + 1), &Env::new())));
+    }
+
+    #[test]
+    fn a_few_levels_of_nesting_still_parse() {
+        assert!(has_force_push("bash -c 'eval \"sh -c \\\"git push -f\\\"\"'"));
+        assert!(has_force_push("echo $(echo $(echo $(git push -f)))"));
+    }
+
+    #[test]
+    fn self_calling_function_hits_a_limit() {
+        assert!(limit(parse("f() { f; }; f", &Env::new())));
+    }
+
+    #[test]
+    fn exponential_function_calls_hit_a_limit() {
+        assert!(limit(parse("f() { git status; f; f; }; f", &Env::new())));
+    }
+
+    #[test]
+    fn doubling_a_variable_hits_the_word_limit() {
+        let cmd = format!("a=xxxxxxxx; {} echo $a", "a=$a$a; ".repeat(20));
+        assert!(limit(parse(&cmd, &Env::new())));
+    }
+
+    #[test]
+    fn heredoc_piped_into_a_shell_is_parsed() {
+        assert!(has_force_push("cat <<EOF | sh\ngit push -f\nEOF"));
+        assert!(has_force_push("sh <<< 'git push -f'"));
+    }
+
+    #[test]
+    fn shell_reading_an_unknown_pipe_is_unresolvable() {
+        assert!(matches!(parse("curl -s example.invalid | sh", &Env::new()), Err(ParseError::Unresolvable(_))));
+        assert!(matches!(parse("sh < script.sh", &Env::new()), Err(ParseError::Unresolvable(_))));
+    }
+
+    #[test]
+    fn bash_c_with_an_unknown_script_is_unresolvable() {
+        assert!(matches!(parse("bash -c \"$(curl x)\"", &Env::new()), Err(ParseError::Unresolvable(_))));
+        assert!(matches!(parse("eval $UNKNOWN", &Env::new()), Err(ParseError::Unresolvable(_))));
+    }
+
+    #[test]
+    fn dynamic_word_in_a_wrapper_command_position_is_unresolvable() {
+        assert!(matches!(parse("sudo $(which git) push -f", &Env::new()), Err(ParseError::Unresolvable(_))));
+        assert!(matches!(parse("env $CMD push -f", &Env::new()), Err(ParseError::Unresolvable(_))));
+    }
+
+    #[test]
+    fn more_unwrapping() {
+        for cmd in [
+            "env -i PATH=/bin git push -f",
+            "env -S 'git push -f'",
+            "sudo -E VAR=1 git push -f",
+            "doas -u root git push -f",
+            "timeout -s KILL 5m git push -f",
+            "xargs -0 -n 1 git push -f",
+            "find . -name x -exec git push -f \\;",
+            "for f in -f; do git push $f; done",
+            "bash -lc 'git push \"$1\"' sh -f",
+            "X=-f bash -c 'git push $X'",
+            "if true; then git push -f; fi",
+            "printf 'git push -f\\n' | bash",
+            "echo $(printf %s 'git push -f') | sh",
+        ] {
+            assert!(has_force_push(cmd), "{cmd}: {:?}", p(cmd));
+        }
+    }
+
+    #[test]
+    fn wrappers_are_recorded_too() {
+        let got = p("sudo -u bob git push -f");
+        assert_eq!(got[0].binary, "sudo");
+        assert_eq!(got[1], Invocation { binary: "git".into(), args: vec!["push".into(), "-f".into()], dynamic: false });
+    }
+
+    #[test]
+    fn word_splitting_and_quoting() {
+        assert_eq!(p("F='-f --x'; git push $F")[0].args, ["push", "-f", "--x"]);
+        assert_eq!(p("F='-f --x'; git push \"$F\"")[0].args, ["push", "-f --x"]);
+        assert_eq!(p(r#"echo "a"'b'c\ d $'e\tf'"#)[0].args, ["abc d", "e\tf"]);
+        assert_eq!(p(r#"echo "x\"y\$z\n""#)[0].args, ["x\"y$z\\n"]);
+    }
+
+    #[test]
+    fn redirect_targets_are_reported() {
+        let (invs, redirects) = parse_with_redirects("cd web && echo x > out.txt 2>&1; cat <<EOF >> log\nhi\nEOF", &Env::new()).unwrap();
+        assert_eq!(invs.iter().map(|i| i.binary.as_str()).collect::<Vec<_>>(), ["cd", "echo", "cat"]);
+        assert_eq!(
+            redirects,
+            vec![
+                Redirect { at: 1, target: Some("out.txt".into()), append: false },
+                Redirect { at: 2, target: Some("log".into()), append: true },
+            ]
+        );
+        let (_, redirects) = parse_with_redirects("echo x > \"$(mktemp)\"", &Env::new()).unwrap();
+        assert_eq!(redirects[0].target, None);
+    }
+
+    #[test]
+    fn group_redirect_points_at_its_first_command() {
+        let (_, redirects) = parse_with_redirects("cd a; { echo x; echo y; } > f", &Env::new()).unwrap();
+        assert_eq!(redirects, vec![Redirect { at: 1, target: Some("f".into()), append: false }]);
+    }
+
+    #[test]
+    fn fingerprint_command_keeps_env_names_not_values() {
+        assert_eq!(fingerprint_command("curl -H $T x").unwrap(), fingerprint_command("curl  -H \"$T\" x").unwrap());
+        assert_ne!(fingerprint_command("curl -H $T x").unwrap(), fingerprint_command("curl -H $U x").unwrap());
+        assert!(fingerprint_command("git push $(").is_err());
+    }
+
+    #[test]
+    fn git_aliases_expand() {
+        let aliases: HashMap<String, Vec<String>> = [
+            ("pf".to_string(), vec!["push".to_string(), "--force".to_string()]),
+            ("yolo".to_string(), vec!["!git".to_string(), "push".to_string(), "-f".to_string()]),
+            ("loop".to_string(), vec!["loop".to_string()]),
+            ("push".to_string(), vec!["status".to_string()]),
+        ]
+        .into();
+        let expand = |cmd: &str| expand_git_aliases(p(cmd), &aliases);
+        assert_eq!(expand("git -C x pf origin")[0].args, ["-C", "x", "push", "--force", "origin"]);
+        assert!(expand("git yolo origin").iter().any(|i| i.args == ["push", "-f", "origin"]));
+        assert!(expand("git loop")[0].dynamic, "endless alias chain is marked dynamic");
+        assert_eq!(expand("git push")[0].args, ["push"], "aliases never shadow git commands");
+        assert_eq!(expand("ls pf")[0].args, ["pf"]);
+    }
+
+    #[test]
+    fn best_effort_finds_binaries_behind_wrappers_and_quotes() {
+        let got = binaries_best_effort("sudo -u x git push $( ; bash -c \"rm -rf /\"");
+        for want in ["sudo", "git", "bash", "rm"] {
+            assert!(got.contains(&want.to_string()), "{want}: {got:?}");
+        }
+    }
 }
