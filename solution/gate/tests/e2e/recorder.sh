@@ -12,7 +12,7 @@
 #   pre.tar        the whole project (.git included) before the call
 #   data-pre.tar   $CLAUDE_PLUGIN_DATA/gate before the call, when set
 #   transcript.jsonl   a copy of the payload's transcript_path, when it has one
-#   store.tar      .claude/gate and CLAUDE.md of the project after the call
+#   store.tar      .claude/gate, CLAUDE.md and .gitignore of the project after the call
 #   data-post.tar  $CLAUDE_PLUGIN_DATA/gate after the call, when set
 #   time     seconds since the epoch, at the start of the call
 # Replay restores pre.tar, data-pre.tar and the transcript, runs gate with the
@@ -49,7 +49,7 @@ fi
 status=$?
 echo "$status" >"$d/exit"
 
-(cd "$project" 2>/dev/null && tar -cf "$d/store.tar" .claude/gate CLAUDE.md 2>/dev/null)
+(cd "$project" 2>/dev/null && tar -cf "$d/store.tar" .claude/gate CLAUDE.md .gitignore 2>/dev/null)
 if [ -n "$data" ] && [ -d "$data/gate" ]; then
     (cd "$data" && tar -cf "$d/data-post.tar" gate)
 fi
