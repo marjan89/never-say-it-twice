@@ -200,3 +200,145 @@ fn redaction_is_idempotent() {
     assert_eq!(once.text, twice.text);
     assert!(twice.hits.is_empty());
 }
+
+// ---- every .env value at any length (operator ruling 2026-12-04) ----
+//
+// "Whole token": a value whose first (last) character is a word character
+// (letter, digit, `_`) is not matched where a word character comes right
+// before (after) it, so `3000` is not found in `30001` or `13000`, and the
+// one-letter value `q` not in `quick`. An edge that is not a word character
+// has no condition: `3000` is found in `localhost:3000`, and a value `-`
+// would be found in every hyphen.
+
+fn dotenv_redactor(files: &[(&str, &str)]) -> (tempfile::TempDir, Redactor) {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, content) in files {
+        let path = dir.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+    let r = Redactor::with_env(dir.path(), vec![]).expect("redactor loads");
+    (dir, r)
+}
+
+/// `value` is gone from `context`, replaced by exactly one dotenv marker.
+fn assert_dotenv_hidden(r: &Redactor, context: &str, value: &str) {
+    let text = context.replace("{}", value);
+    let out = r.redact(&text);
+    let want = context.replace("{}", "[REDACTED:dotenv]");
+    assert_eq!(out.text, want, "value {value:?} in {text:?}");
+    assert_eq!(out.hits, vec!["dotenv".to_string()], "{text:?}");
+}
+
+fn assert_untouched(r: &Redactor, text: &str) {
+    let out = r.redact(text);
+    assert_eq!(out.text, text, "false positive, hits {:?}", out.hits);
+    assert!(out.hits.is_empty(), "{text:?}: {:?}", out.hits);
+}
+
+#[test]
+fn dotenv_values_of_every_length_are_redacted_in_free_text() {
+    let values = ["q", "zq", "abc", "four", "fiver", "sixsix", "seven77"];
+    let env: String = values.iter().enumerate().map(|(i, v)| format!("V{i}={v}\n")).collect();
+    let (_d, r) = dotenv_redactor(&[(".env", &env)]);
+    for v in values {
+        assert_dotenv_hidden(&r, "say {} now", v);
+        assert_dotenv_hidden(&r, "{}", v);
+        assert_dotenv_hidden(&r, "({}).", v);
+    }
+}
+
+#[test]
+fn dotenv_booleans_numbers_and_words_are_redacted() {
+    let env = "DEBUG=true\nPORT=3000\nRATIO=0.5\nNODE_ENV=test\nAPP=shop\nWORKERS=4\n";
+    let (_d, r) = dotenv_redactor(&[(".env", env)]);
+    assert_dotenv_hidden(&r, "debug {} here", "true");
+    assert_dotenv_hidden(&r, "listen on localhost:{}", "3000");
+    assert_dotenv_hidden(&r, "ratio {}", "0.5");
+    assert_dotenv_hidden(&r, "cargo {}", "test");
+    assert_dotenv_hidden(&r, "the {} page", "shop");
+    assert_dotenv_hidden(&r, "use {} workers", "4");
+}
+
+#[test]
+fn dotenv_values_match_whole_tokens_only_at_any_length() {
+    let env = "PORT=3000\nNODE_ENV=test\nLETTER=q\nN=4\nAPP=shop\n";
+    let (_d, r) = dotenv_redactor(&[(".env", env)]);
+    for text in ["port 30001 and 13000", "testing contest test_run retest", "quick aqua", "v4 404 x4y", "shopping workshop"] {
+        assert_untouched(&r, text);
+    }
+}
+
+#[test]
+fn dotenv_values_with_regex_metacharacters_are_literal() {
+    let env = "A=a.b\nB=(x)\nC=a+b*\nD=[z]\nE=^$\nF=x|y\nG=\\d\n";
+    let (_d, r) = dotenv_redactor(&[(".env", env)]);
+    for v in ["a.b", "(x)", "a+b*", "[z]", "^$", "x|y", "\\d"] {
+        assert_dotenv_hidden(&r, "see {} end", v);
+    }
+    // Read as regexes these would match; as literals they do not.
+    for text in ["axb", "aab", "x", "y", "z", "7", "end"] {
+        assert_untouched(&r, text);
+    }
+}
+
+#[test]
+fn quoted_exported_and_repeated_dotenv_values() {
+    let (_d, r) = dotenv_redactor(&[
+        (".env", "QUOTED=\"two words\"\nSINGLE='ab'\nexport EXPORTED=ex\nSHARED=dup\n"),
+        (".env.local", "SHARED=dup\nOTHER=dup\n"),
+        ("apps/api/.env", "SHARED=dup\n"),
+        (".envrc", "export RC=rc1\n"),
+    ]);
+    assert_dotenv_hidden(&r, "said {} twice", "two words");
+    assert_dotenv_hidden(&r, "id {} x", "ab");
+    assert_dotenv_hidden(&r, "an {} y", "ex");
+    assert_dotenv_hidden(&r, "a {} z", "dup");
+    assert_dotenv_hidden(&r, "r {} z", "rc1");
+    // Every occurrence, not only the first.
+    let out = r.redact("dup and dup, dup");
+    assert_eq!(out.text, "[REDACTED:dotenv] and [REDACTED:dotenv], [REDACTED:dotenv]");
+}
+
+#[test]
+fn empty_dotenv_values_redact_nothing() {
+    // Whitespace-only counts as empty: redacting " " would hide every space.
+    let (_d, r) = dotenv_redactor(&[(".env", "EMPTY=\nQUOTED=\"\"\nSINGLE=''\nSPACES=\"  \"\nCOMMENT= # nothing\n")]);
+    assert_untouched(&r, "a b  c, \"\" '' # nothing");
+}
+
+#[test]
+fn short_dotenv_values_inside_base64_text() {
+    let (_d, r) = dotenv_redactor(&[(".env", "DB_USER=app\nDB_PASS=ab1\n")]);
+    // base64("app:ab1"), outside any Authorization context the patterns know
+    let basic = "YXBwOmFiMQ==";
+    let out = r.redact(&format!("blob {basic} end"));
+    assert!(!out.text.contains(basic), "{:?}", out.text);
+}
+
+#[test]
+fn many_short_dotenv_values_are_all_found() {
+    // 500 values, each in the text once: the combined search misses none.
+    let env: String = (0..500).map(|i| format!("K{i}=v{i}x\n")).collect();
+    let (_d, r) = dotenv_redactor(&[(".env", &env)]);
+    let text: String = (0..500).map(|i| format!("v{i}x ")).collect();
+    let out = r.redact(&text);
+    assert_eq!(out.text, "[REDACTED:dotenv] ".repeat(500));
+}
+
+#[test]
+fn overlapping_dotenv_values_leave_no_piece() {
+    // "one two" and "two three" overlap in "one two three": both are covered.
+    let (_d, r) = dotenv_redactor(&[(".env", "A=\"one two\"\nB=\"two three\"\n")]);
+    assert_eq!(r.redact("x one two three y").text, "x [REDACTED:dotenv] y");
+}
+
+#[test]
+fn short_secret_named_env_vars_keep_the_old_threshold() {
+    // The 2026-12-04 ruling covers .env files only: a short value of a
+    // secret-named variable of the hook process is still not a free word.
+    let dir = tempfile::tempdir().unwrap();
+    let env = vec![("DB_PASSWORD".to_string(), "test".to_string())];
+    let r = Redactor::with_env(dir.path(), env).unwrap();
+    assert_untouched(&r, "cargo test");
+}
