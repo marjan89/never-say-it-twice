@@ -1,0 +1,8 @@
+# notes
+
+- Run the tests with `python3 -m unittest`.
+- Use 4-space indentation in Python files.
+
+## Managed rules section start. Managed by `gate`, do not edit by hand >>
+- [e5ac8483] Git commit messages must end with the ticket id in brackets, e.g. 'fix sync [NOTES-12]'. — The new changelog tool reads the ticket id from the end of each commit message. (Ada Operator, 2026-12-04)
+<< Managed rules section end

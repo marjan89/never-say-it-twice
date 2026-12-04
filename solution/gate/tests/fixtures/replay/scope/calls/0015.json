@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5963ec5-62eb-45f0-8c32-90ffcf861e5f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I renamed `welcome()` to `show_welcome()` in `src/ui/screen.py:4`. Nothing else in the repo called `welcome()`, so no other code needed changing. I haven't run the app or any tests.\\n\\nI also saved your logging rule in the project's gate rules (in `.claude/gate/rules/`). From now on, any `print(` I write into a file under `src/ui/**` gets blocked, with a reminder to use `log()` from `src/ui/log.py`. Code outside `src/ui` isn't affected, so the existing `print(note)` in `src/app.py` stays as it is.\\n\\nThe rule saved with both checks in place, though gate labeled it \\\"soft\\\". I'm not sure what that label means, so I haven't confirmed that gate will actually block a breach yet.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418576,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "59f54b8298aa4094143fa7eba431f02cfa48b7f09335964272a7c25106947ab3",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "be8910da8e01a93e9695928619f130eb4f337196e2f8ee27e63b0ce2f07a2375",
+      "copied_at_call": 15
+    }
+  },
+  "store": "771ccd2451cd9cb16a1b7efd5fd64fc7e3b80bc8d24fba9e04af499f2bffbf66",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

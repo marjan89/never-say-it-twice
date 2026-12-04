@@ -499,6 +499,7 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
         return Err(format!("{} holds no recorded calls", calls_dir.display()));
     }
     let raw: Vec<RawCall> = dirs.iter().map(|d| read_call(d)).collect::<Result<_, _>>()?;
+    session_start_env(rec, &raw)?;
 
     // The real values behind each placeholder, from what gate was given.
     let one = |key: &str| -> Result<String, String> {
@@ -603,7 +604,8 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
     for c in &raw {
         for (k, v) in &c.env {
             // Tokens, ids and paths; not short words like `medium` or `cli`.
-            let telling = v.len() >= 12 || v.contains('/');
+            // /dev/null (GIT_CONFIG_GLOBAL in e2e runs) names no one.
+            let telling = (v.len() >= 12 || v.contains('/')) && !v.starts_with("/dev/");
             if !ENV_KEEP.contains(&k.as_str()) && telling && !kept_values.contains(v) {
                 extra.push((format!("the value of the dropped variable {k}"), v.clone()));
             }
@@ -770,6 +772,47 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
     ))
 }
 
+/// Claude Code gives SessionStart CLAUDE_ENV_FILE and CLAUDE_PLUGIN_DATA,
+/// and gate writes the env file there. A session-start call without both
+/// variables, or that left no env file, was not recorded the way Claude Code
+/// runs gate: refused, unless `<rec>/../session-start-exempt` says why (one
+/// non-empty line).
+fn session_start_env(rec: &Path, raw: &[RawCall]) -> Result<(), String> {
+    let exempt = rec.join("../session-start-exempt");
+    if let Ok(why) = fs::read_to_string(&exempt) {
+        if why.trim().is_empty() {
+            return Err(format!("{} is empty: say why session-start runs without CLAUDE_ENV_FILE or CLAUDE_PLUGIN_DATA", exempt.display()));
+        }
+        return Ok(());
+    }
+    let mut starts = 0;
+    for c in raw.iter().filter(|c| c.argv.first().map(String::as_str) == Some("hook") && c.argv.get(1).map(String::as_str) == Some("session-start")) {
+        starts += 1;
+        let mut missing = vec![];
+        for var in ["CLAUDE_ENV_FILE", "CLAUDE_PLUGIN_DATA"] {
+            if c.env.get(var).is_none_or(|v| v.is_empty()) {
+                missing.push(format!("{var} is not set"));
+            }
+        }
+        if !c.dir.join("env-file-post").exists() {
+            missing.push("no env file after the call (env-file-post)".to_string());
+        }
+        if !missing.is_empty() {
+            return Err(format!(
+                "{}: a session-start call not as Claude Code runs it: {}; the recording is refused \
+                 (or write the reason into {})",
+                c.dir.display(),
+                missing.join(", "),
+                exempt.display()
+            ));
+        }
+    }
+    if starts == 0 {
+        return Err(format!("{}: no session-start call; every session starts with one", rec.display()));
+    }
+    Ok(())
+}
+
 /// The e2e setup's record of the run, `<rec>/../turns.log`: for every
 /// turn k (NN = k zero-padded, the same string in both lines)
 ///   {"ancestor_check":"clean","project":"<project>","turn":"NN"}
@@ -825,7 +868,7 @@ pub fn ancestor_check(rec: &Path, project: &[String]) -> Result<(), String> {
 }
 
 /// Claude Code memory files in the folders above `project`, up to /:
-/// CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md and .claude/rules/*.md,
+/// CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md and .claude/rules/**/*.md,
 /// names compared without case (macOS file systems ignore it). Anything else,
 /// such as .claude/settings.local.json, is not memory and passes. The project
 /// must still exist and every folder must be readable: a check that cannot
@@ -861,9 +904,15 @@ pub fn parent_claude_md(project: &Path) -> Result<Vec<String>, String> {
                         found.push(inner.to_string_lossy().into_owned());
                     }
                     if inner_name == "rules" && inner.is_dir() {
-                        for (rule, rule_name) in list(&inner)? {
-                            if rule_name.ends_with(".md") {
-                                found.push(rule.to_string_lossy().into_owned());
+                        // rules/**/*.md: Claude Code loads nested rule files too
+                        let mut todo = vec![inner.clone()];
+                        while let Some(folder) = todo.pop() {
+                            for (rule, rule_name) in list(&folder)? {
+                                if rule.is_dir() {
+                                    todo.push(rule);
+                                } else if rule_name.ends_with(".md") {
+                                    found.push(rule.to_string_lossy().into_owned());
+                                }
                             }
                         }
                     }
@@ -895,7 +944,8 @@ pub fn foreign_claude_md(text: &str, project: &[String]) -> Vec<String> {
     for m in bare.find_iter(text) {
         // a path starts the word: `docs/CLAUDE.md` is relative, not `/CLAUDE.md`
         let before = text[..m.start()].chars().next_back();
-        if before.is_some_and(|c| c.is_ascii_alphanumeric() || "._-@+".contains(c)) {
+        // nor is a glob: `**/CLAUDE.md`
+        if before.is_some_and(|c| c.is_ascii_alphanumeric() || "._-@+*?".contains(c)) {
             continue;
         }
         found.push(m.as_str().to_string());

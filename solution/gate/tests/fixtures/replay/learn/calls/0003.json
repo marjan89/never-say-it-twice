@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use-failure"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls; cat package.json 2>/dev/null; ls .claude 2>/dev/null; cat CLAUDE.md 2>/dev/null\",\"description\":\"List project files and config\"},\"tool_use_id\":\"toolu_01U4r6CSFYqt4QSTQtYEG7G5\",\"error\":\"Exit code 1\\n.\\n..\\n.claude\\n.git\\nsrc\\ntests\\n.gitignore\\nREADME.md\\n.\\n..\\ngate\",\"is_interrupt\":false,\"duration_ms\":3999}\n",
+  "time": 1796418560,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "3885a0680802eafe7b2dbcd4d517b3c27155975e3dfe6ab2409964bf02fbcde1",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "bf6cc4b8a61f6093ec7b0b89c9548bb26f887ebec55bd54d8409ab99fcb02130",
+      "copied_at_call": 3
+    }
+  },
+  "store": "41d805e9ca336f3343b712468a4dcbd1785d122d87ab4b9a525b3b8f29419dde",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

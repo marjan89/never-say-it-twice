@@ -1,0 +1,43 @@
+{
+  "argv": [
+    "hook",
+    "session-start"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
+  "time": 1796418593,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000003 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n  [scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n  [[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n  [[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\n  A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n  A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000003`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000003`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stderr": "",
+  "pre": "616fb9104f06d87435087b3f91ac3a596b107b6be66acd0bbfe5d6d6ed3a70c1",
+  "data_pre": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "0cd08775a2dd6da3e698da7713308929fb1094625088aff66f53bd563f08e86a",
+      "copied_at_call": 17
+    }
+  },
+  "store": "fc5ee640e92074dc8a15c644698c052634d2bbbc8e8467ffe46336cea306726c",
+  "data_post": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+}

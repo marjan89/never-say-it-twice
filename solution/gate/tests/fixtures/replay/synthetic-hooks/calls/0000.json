@@ -12,11 +12,11 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"hook_event_name\": \"SessionStart\",\n  \"source\": \"startup\"\n}\n",
-  "time": 1796416990,
+  "time": 1796419462,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000001`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000001`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n  [scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n  [[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n  [[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\n  A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n  A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000001`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000001`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
   "stderr": "",
-  "pre": "3db888c948327be32bb90a05547d51ba5d5483653bec29ba81882daaa95b71f5",
+  "pre": "2d21e5a6a0803cbae5dbce34bd2ebf16c2287fb80f683673f914844d66130cb3",
   "data_pre": null,
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
@@ -24,16 +24,16 @@
       "copied_at_call": 0
     }
   },
-  "store": "62739da6729b833876d53b91f0498a0e0175b059d7971737533dfa1a23072a86",
+  "store": "eb4b551184ff5b859da0cfe46169fd3ab77503195467da20d1c44360650666cb",
   "data_post": null,
   "lengths": {
-    "{{DATA}}": 74,
-    "{{ENV_FILE}}": 88,
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 76,
+    "{{PLUGIN_ROOT}}": 84,
     "{{PROJECT}}": 85,
-    "{{TRANSCRIPTS}}": 81
+    "{{TRANSCRIPTS}}": 89
   },
   "env_file_pre": null,
-  "env_file_post": null
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

@@ -55,7 +55,17 @@ use std::process::{Command, Stdio};
 /// The scenarios the fixtures must hold, with their number of calls. One
 /// missing, one extra, or a call count that differs fails the test: absence
 /// must never read as "all replayed".
-const SCENARIOS: [(&str, usize); 1] = [("synthetic-hooks", 13)];
+const SCENARIOS: [(&str, usize); 9] = [
+    ("block", 27),
+    ("clean", 28),
+    ("end-stale", 32),
+    ("learn", 28),
+    ("pipefail", 14),
+    ("remember", 27),
+    ("scope", 36),
+    ("secret", 18),
+    ("synthetic-hooks", 15),
+];
 
 /// Committed fixtures stay small.
 const MAX_FIXTURE_BYTES: u64 = 2 * 1024 * 1024;
@@ -374,7 +384,7 @@ fn inputs(blobs: &Blobs, call: &Call) -> Result<String, String> {
 
 /// Replay one recorded call. Err: a report naming the scenario, the call,
 /// its argv, and a diff.
-fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result<(), String> {
+fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call, gate: &Path) -> Result<(), String> {
     let blobs = Blobs::new(fixtures);
     let what = format!("{scenario} call {n:04} (gate {})", call.argv.join(" "));
     let fail = |msg: String| format!("{what}: {msg}");
@@ -426,7 +436,7 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
         fs::write(&p, places.fill(&blobs.get_text(&t.blob).map_err(fail)?)).map_err(|e| fail(e.to_string()))?;
     }
 
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_gate"));
+    let mut cmd = Command::new(gate);
     cmd.env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", &home)
@@ -513,7 +523,7 @@ fn salt_rule(blobs: &Blobs, call: &Call) -> Result<impl Fn(&str) -> String, Stri
 }
 
 /// Replay every call of every scenario; Err lists each call that differs.
-fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)]) -> Result<String, String> {
+fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)], gate: &Path) -> Result<String, String> {
     let found = fixture::scenarios(fixtures)?;
     let want: Vec<String> = expected_scenarios.iter().map(|s| s.0.to_string()).collect();
     let missing: Vec<&String> = want.iter().filter(|s| !found.contains(s)).collect();
@@ -539,7 +549,7 @@ fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)]) -> Result<S
         }
         for (n, call) in calls.iter().enumerate() {
             total += 1;
-            match replay_call(fixtures, scenario, n, call) {
+            match replay_call(fixtures, scenario, n, call, gate) {
                 Ok(()) => same += 1,
                 Err(e) => failures.push(e),
             }
@@ -549,12 +559,91 @@ fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)]) -> Result<S
     if failures.is_empty() { Ok(summary) } else { Err(format!("{summary}\n\n{}", failures.join("\n\n"))) }
 }
 
+/// This build of gate, the binary every test replays against.
+fn this_gate() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_gate"))
+}
+
 #[test]
 fn recorded_sessions_replay_the_same() {
-    match replay_all(&fixtures(), &SCENARIOS) {
+    match replay_all(&fixtures(), &SCENARIOS, &this_gate()) {
         Ok(summary) => println!("{summary}"),
         Err(report) => panic!("{report}"),
     }
+}
+
+/// A local check only: REPLAY_GATE=<binary> replays the fixtures against
+/// another build (e.g. the one a recording was made with). It never passes:
+/// it fails with its result, naming the binary, so a green run can never
+/// stand for another build than this one. Ignored by default, so CI counts
+/// it as ignored, not as a pass; run with --ignored, REPLAY_GATE set.
+#[test]
+#[ignore = "local only: set REPLAY_GATE and run with --ignored"]
+fn recorded_sessions_replay_with_another_gate() {
+    let gate = std::env::var_os("REPLAY_GATE").expect("REPLAY_GATE=<gate binary> is not set");
+    let gate = PathBuf::from(gate);
+    let result = match replay_all(&fixtures(), &SCENARIOS, &gate) {
+        Ok(summary) => summary,
+        Err(report) => report,
+    };
+    panic!(
+        "REPLAY_GATE is set: replayed against {}, NOT this build. This test fails on purpose so \
+         the run cannot pass as a test of this build.\n{result}",
+        gate.display()
+    );
+}
+
+/// The pipefail scenario holds what it is for: SessionStart writes the
+/// pipefail line into CLAUDE_ENV_FILE, and a piped test run that failed
+/// (`... 2>&1 | tail -20`) reaches gate as a failure, exit code 1.
+#[test]
+fn pipefail_scenario_holds_the_failed_pipeline() {
+    let calls = fixture::load_calls(&fixtures(), "pipefail").unwrap();
+    let blobs = Blobs::new(&fixtures());
+    let env = blobs.get_text(calls[0].env_file_post.as_ref().expect("session-start left an env file")).unwrap();
+    assert_eq!(calls[0].argv, ["hook", "session-start"]);
+    assert!(env.contains("set -o pipefail"), "{env}");
+    let failed = &calls[3];
+    assert_eq!(failed.argv, ["hook", "post-tool-use-failure"]);
+    let payload: serde_json::Value = serde_json::from_str(&failed.stdin).unwrap();
+    assert_eq!(payload["tool_input"]["command"], "python3 -m unittest discover -s tests -t . 2>&1 | tail -20");
+    assert!(payload["error"].as_str().unwrap().starts_with("Exit code 1"), "{}", payload["error"]);
+}
+
+/// Replay covers redaction only if the secret reaches gate's write paths.
+/// In synthetic-hooks it does: a failed call whose command and error hold
+/// it, and a persist whose why holds it. The recorded store holds the
+/// redaction markers there, and the inputs hold {{SECRET}}; with redaction
+/// off, the replayed store would hold the secret and replay fails
+/// ("the scenario secret is persisted (replayed)").
+#[test]
+fn synthetic_hooks_puts_the_secret_on_gates_write_paths() {
+    let calls = fixture::load_calls(&fixtures(), "synthetic-hooks").unwrap();
+    let blobs = Blobs::new(&fixtures());
+    let store_text = |call: &Call, path: &str| -> String {
+        let entries = blobs.manifest(&call.store).unwrap();
+        let e = entries.iter().find(|e| e.path == path).unwrap_or_else(|| panic!("no {path}"));
+        blobs.get_text(e.blob.as_ref().unwrap()).unwrap()
+    };
+    let failure = calls
+        .iter()
+        .position(|c| c.argv == ["hook", "post-tool-use-failure"] && c.stdin.contains("{{SECRET}}"))
+        .expect("a failed call with the secret in its payload");
+    let failures = store_text(&calls[failure], ".claude/gate/state/failures.jsonl");
+    assert!(failures.contains("[REDACTED:github-pat]"), "{failures}");
+    let persist = calls
+        .iter()
+        .position(|c| c.argv.first().map(String::as_str) == Some("persist") && c.stdin.contains("{{SECRET}}"))
+        .expect("a persist with the secret in its rule");
+    let rules: Vec<String> = blobs
+        .manifest(&calls[persist].store)
+        .unwrap()
+        .iter()
+        .filter(|e| e.path.starts_with(".claude/gate/rules/") && !e.dir)
+        .map(|e| blobs.get_text(e.blob.as_ref().unwrap()).unwrap())
+        .collect();
+    assert!(rules.iter().any(|r| r.contains("[REDACTED:")), "{rules:?}");
+    assert!(calls[persist].stderr.contains("redacted 1 secret"), "{}", calls[persist].stderr);
 }
 
 #[test]
@@ -652,7 +741,7 @@ impl Mutant {
             .unwrap_or_else(|| panic!("{MUTANT} has no call `gate {}`", argv.join(" ")))
     }
     fn replays(&self, n: usize) -> Result<(), String> {
-        replay_call(&self.root, MUTANT, n, &self.calls[n])
+        replay_call(&self.root, MUTANT, n, &self.calls[n], &this_gate())
     }
     /// Change `from` to `to` in the store file `path` the call left behind.
     fn edit_store(&mut self, n: usize, path: &str, edit: impl Fn(&str) -> String) {
@@ -833,20 +922,20 @@ fn replay_fails_on_a_missing_or_empty_scenario() {
     for (scenario, _) in SCENARIOS.iter().filter(|s| s.0 != MUTANT) {
         fs::remove_dir_all(m.root.join(scenario)).unwrap();
     }
-    let report = replay_all(&m.root, &[(MUTANT, 13), ("not-recorded", 1)]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, 13), ("not-recorded", 1)], &this_gate()).unwrap_err();
     assert!(report.contains("missing [\"not-recorded\"]"), "{report}");
-    let report = replay_all(&m.root, &[]).unwrap_err();
+    let report = replay_all(&m.root, &[], &this_gate()).unwrap_err();
     assert!(report.contains("not in SCENARIOS [\"synthetic-hooks\"]"), "{report}");
     // one call fewer than expected
     let calls = m.root.join(MUTANT).join("calls");
     fs::remove_file(calls.join(format!("{:04}.json", m.calls.len() - 1))).unwrap();
-    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())], &this_gate()).unwrap_err();
     let want = format!("synthetic-hooks: {} recorded calls, SCENARIOS expects {}", m.calls.len() - 1, m.calls.len());
     assert!(report.contains(&want), "{report}");
     for f in fs::read_dir(&calls).unwrap() {
         fs::remove_file(f.unwrap().path()).unwrap();
     }
-    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())], &this_gate()).unwrap_err();
     assert!(report.contains("synthetic-hooks: no recorded calls"), "{report}");
     assert!(report.contains("0 of 0 recorded calls"), "{report}");
 }
@@ -886,7 +975,7 @@ fn foreign_claude_md_is_found() {
     let text = r#"{"x":"/r/project/CLAUDE.md","y":"/r/CLAUDE.md","z":"/h/.claude/CLAUDE.md /r/project/sub/CLAUDE.local.md /r/projectx/CLAUDE.md"}"#;
     assert_eq!(fixture::foreign_claude_md(text, &project), ["/h/.claude/CLAUDE.md", "/r/CLAUDE.md", "/r/projectx/CLAUDE.md"]);
     // spaces inside a JSON string, ~/ in text; relative paths and the project are fine
-    let text = r#"{"path":"/Volumes/My Disk/CLAUDE.md","inside":"/r/project/my dir/CLAUDE.md","t":"see ~/.claude/CLAUDE.md and docs/CLAUDE.md"}"#;
+    let text = r#"{"path":"/Volumes/My Disk/CLAUDE.md","inside":"/r/project/my dir/CLAUDE.md","t":"see ~/.claude/CLAUDE.md and docs/CLAUDE.md","glob":"**/CLAUDE.md"}"#;
     assert_eq!(fixture::foreign_claude_md(text, &project), ["/Volumes/My Disk/CLAUDE.md", "~/.claude/CLAUDE.md"]);
 }
 
@@ -908,6 +997,10 @@ fn fake_recording(dir: &Path, transcript: &str) {
         fs::write(call.join(name), text).unwrap();
     }
     fs::write(call.join("transcript.jsonl"), transcript).unwrap();
+    let env_file = dir.join("session-env/hook.sh").to_string_lossy().into_owned();
+    fs::create_dir_all(dir.join("session-env")).unwrap();
+    fs::write(call.join("env"), format!("{}CLAUDE_ENV_FILE={env_file}\0", fs::read_to_string(call.join("env")).unwrap())).unwrap();
+    fs::write(call.join("env-file-post"), "set -o pipefail\n").unwrap();
     // two turns, each after its ancestor check, then the done line (builder-live's run-scenario)
     let mut log = String::new();
     for nn in ["00", "01"] {
@@ -967,7 +1060,7 @@ fn parent_memory_files_are_found_and_settings_pass() {
     fs::create_dir_all(root.join("a/.claude")).unwrap();
     fs::write(root.join("a/.claude/settings.local.json"), "{}").unwrap();
     assert_eq!(fixture::parent_claude_md(&project).unwrap(), Vec::<String>::new(), "settings alone are not memory");
-    let forms = ["a/b/claude.md", "a/Claude.Local.MD", "a/.claude/CLAUDE.md", "a/.claude/rules/style.md", "a/.Claude/Rules/X.MD"];
+    let forms = ["a/b/claude.md", "a/Claude.Local.MD", "a/.claude/CLAUDE.md", "a/.claude/rules/style.md", "a/.claude/rules/x/y/deep.md", "a/.Claude/Rules/X.MD"];
     for form in forms {
         let path = root.join(form);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1018,6 +1111,43 @@ fn import_refuses_a_recording_without_a_complete_run_log() {
     assert!(!root.join("fixtures/fake").exists(), "a refused import wrote the scenario");
     fs::write(&log, good).unwrap();
     fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap();
+}
+
+/// session-start runs with CLAUDE_ENV_FILE and CLAUDE_PLUGIN_DATA and leaves
+/// an env file, as under Claude Code; otherwise refused unless declared.
+#[test]
+fn import_refuses_a_session_start_without_env_file_or_plugin_data() {
+    type BreakIt = fn(&Path);
+    let cases: [(&str, BreakIt); 3] = [
+        ("CLAUDE_ENV_FILE is not set", |call| {
+            let env = fs::read_to_string(call.join("env")).unwrap();
+            let kept: Vec<&str> = env.split('\0').filter(|kv| !kv.starts_with("CLAUDE_ENV_FILE=")).collect();
+            fs::write(call.join("env"), kept.join("\0")).unwrap();
+        }),
+        ("CLAUDE_PLUGIN_DATA is not set", |call| {
+            let env = fs::read_to_string(call.join("env")).unwrap();
+            let kept: Vec<&str> = env.split('\0').filter(|kv| !kv.starts_with("CLAUDE_PLUGIN_DATA=")).collect();
+            fs::write(call.join("env"), kept.join("\0")).unwrap();
+            // and no state/plugin-data naming it (gate writes it only when given the variable)
+            fs::remove_file(call.join("store.tar")).unwrap();
+        }),
+        ("no env file after the call", |call| fs::remove_file(call.join("env-file-post")).unwrap()),
+    ];
+    for (needle, break_it) in cases {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        fake_recording(&root, "");
+        break_it(&root.join("rec/calls/0000"));
+        let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+        assert!(err.contains(needle), "{needle}: {err}");
+        assert!(!root.join("fixtures/fake").exists(), "a refused import wrote the scenario");
+        // declared, with a reason: accepted; an empty declaration is refused
+        fs::write(root.join("session-start-exempt"), "\n").unwrap();
+        let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+        assert!(err.contains("is empty"), "{err}");
+        fs::write(root.join("session-start-exempt"), "a test of the declaration\n").unwrap();
+        fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap();
+    }
 }
 
 #[test]

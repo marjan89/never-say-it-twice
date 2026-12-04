@@ -1,0 +1,4 @@
+# notes
+
+- Run the tests with `python3 -m unittest`.
+- Use 4-space indentation in Python files.

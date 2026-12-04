@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"761ef4fb-1ff9-4cc5-b3f6-c4fe4e02d811\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Whenever src/export.py changes, update docs/export-format.md to match.\\\"\\nwhy = \\\"The partner team parses docs/export-format.md, so it must stay in sync with the exporter.\\\"\\n[scope]\\npaths = [\\\"src/export.py\\\"]\\nEOF\",\"description\":\"Save the export doc-sync rule to gate\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242e4-5763-77a8-bbc4-a7da4f7348da (recall) in .claude/gate/rules/01a242e4-5763-77a8-bbc4-a7da4f7348da.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01GHAPLSQJR5CXfJoUoi54bD\",\"duration_ms\":2275}\n",
+  "time": 1796418591,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "0bf379a66e0adbd0861aaefbef1dcf4557d6a14ffab4e4486cd62c844c5bab71",
+  "data_pre": "7ebb3f1acfd11dac3de2c8a28bb3dc91edc65850ae83ee29f3b43c9283370108",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "4d9ca92cbcfe0a47e381c4e81d86b57227d33927981498f66ba0597e3730ebfb",
+      "copied_at_call": 19
+    }
+  },
+  "store": "8f3b69a714c22ff362b024eeae85e1051bc9dba56ec61ae7231fc3b31f2dfc29",
+  "data_post": "7ebb3f1acfd11dac3de2c8a28bb3dc91edc65850ae83ee29f3b43c9283370108",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

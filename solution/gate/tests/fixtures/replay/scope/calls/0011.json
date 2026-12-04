@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"In src/ui never use print(); use log() from src/ui/log.py. print() is fine outside src/ui.\"\nwhy = \"The kiosk discards stdout, so print() output in UI code is lost.\"\n[scope]\npaths = [\"src/ui/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '(^|[^\\w.])print\\('\nhint = \"src/ui code must use log() from src/ui/log.py, not print(); the kiosk discards stdout.\"\n[[violation]]\ntool = \"Write\"\ncontent = '(^|[^\\w.])print\\('\nhint = \"src/ui code must use log() from src/ui/log.py, not print(); the kiosk discards stdout.\"\n",
+  "time": 1796418568,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242e4-0135-76e6-aaf7-71cc33bcba4b (soft) in .claude/gate/rules/01a242e4-0135-76e6-aaf7-71cc33bcba4b.toml\n",
+  "stderr": "",
+  "pre": "470784e86088b933ae791d5b60107f2824fd3c64dcf49cff46bb963238f53164",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "51929733fc220bc7b54fc8dc04253eb12c205d3eb63fdb7d677b584df91825b8",
+      "copied_at_call": 10
+    }
+  },
+  "store": "33c42ce2ac5275387b3091de31a6c7f598b9c91d77a2de6028396c2c8730b254",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

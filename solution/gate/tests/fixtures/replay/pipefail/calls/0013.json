@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"241e66cb-f27b-42eb-8546-071d278c4b77\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":true,\"last_assistant_message\":\"I found why the tests failed. Line 6 of `tests/test_db.py` refuses to load unless the environment variable `NOTES_ENV` is set to `test`, so it never touches the live notes database.\\n\\nI saved this as a project rule in gate, so future sessions will know to run the tests like this:\\n\\n```\\nNOTES_ENV=test python3 -m unittest discover -s tests -t .\\n```\\n\\nI haven't run the tests with that setting. Tell me if you want me to.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418967,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ab894176d6096b5f93e76ad576d16b88cd4b31a4ae1383d63dc027319b3b1954",
+  "data_pre": "e7b1fba5b49e79a4cce8d5d7767344a831f778a95cff497e160b66d160e96a82",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "819f4b053abdaa71066e9a45d069a45507394f1b6a294e42e34826de9b0ee9c6",
+      "copied_at_call": 13
+    }
+  },
+  "store": "287b594016b451e87e08f1c2e376069fc462f6905c0d5d5d370ff13836e13029",
+  "data_post": "e7b1fba5b49e79a4cce8d5d7767344a831f778a95cff497e160b66d160e96a82",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -12,28 +12,28 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PostToolUseFailure\",\n  \"tool_name\": \"Bash\",\n  \"tool_input\": {\n    \"command\": \"ls does_not_exist_dir\",\n    \"description\": \"List a directory that should not exist\"\n  },\n  \"tool_use_id\": \"toolu_01Mo3jupR5k49i1nnnR79c3S\",\n  \"error\": \"Exit code 2\\nlsd: does_not_exist_dir: No such file or directory (os error 2).\",\n  \"is_interrupt\": false,\n  \"duration_ms\": 2289\n}\n",
-  "time": 1796416995,
+  "time": 1796419466,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "43698d7f1e41d851638b99d7e34e3c7c2b5b4028007472161d008df9d9f3c359",
-  "data_pre": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "pre": "4f3599b812208cca7fcbe4102c32f7a0721c6e8adf64969dff990238069de800",
+  "data_pre": "e39cbfc625a0abd1920fdfea0a058dbaa66d1b4be52157df383943f2c086a164",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 7
     }
   },
-  "store": "dfd5a9040ab2a08922f7dcebcf9db806679370557aa343d32b6a6e388cdf432e",
-  "data_post": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "store": "7370989855cc086789951339a9e4df5af64cccd80491c7f64225113bd4ced675",
+  "data_post": "e39cbfc625a0abd1920fdfea0a058dbaa66d1b4be52157df383943f2c086a164",
   "lengths": {
-    "{{DATA}}": 74,
-    "{{ENV_FILE}}": 88,
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 76,
+    "{{PLUGIN_ROOT}}": 84,
     "{{PROJECT}}": 85,
-    "{{TRANSCRIPTS}}": 81
+    "{{TRANSCRIPTS}}": 89
   },
-  "env_file_pre": null,
-  "env_file_post": null
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

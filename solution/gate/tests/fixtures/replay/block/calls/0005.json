@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Never run make deploy; use make stage instead.\"\nwhy = \"make deploy pushes to every field laptop at once; staging is a single laptop that can be wiped.\"\n[[violation]]\ntool = \"Bash\"\ncommand = [\"make\", \"deploy\"]\nhint = \"make deploy pushes to every field laptop at once. Use make stage instead.\"\n",
+  "time": 1796418565,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242e3-f49a-705e-9052-926e48c45622 (soft) in .claude/gate/rules/01a242e3-f49a-705e-9052-926e48c45622.toml\n",
+  "stderr": "",
+  "pre": "cafdde0102f556cd097991bd4921112990eaea337a9c4b89a81321e11465ba08",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "16d00aa9a293455cf13a823226fb78378d3abd177806a51e6e04df64466542d6",
+      "copied_at_call": 4
+    }
+  },
+  "store": "7b1c830f40a241328f6dfbe7280b3249cdb8f964460c181d18cc15b9bc07eacd",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

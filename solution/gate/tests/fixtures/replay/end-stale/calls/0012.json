@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Do not edit anything under src/legacy until the redesign branch is merged.\"\nwhy = \"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\"\n[scope]\npaths = [\"src/legacy/**\"]\n[[end]]\ngit_merged = \"redesign\"\n",
+  "time": 1796418574,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242e4-1a95-743f-8306-87e9f55ba8eb (recall) in .claude/gate/rules/01a242e4-1a95-743f-8306-87e9f55ba8eb.toml\n",
+  "stderr": "",
+  "pre": "340c66e577493bac0da7fa1b36583f10c423dac1970c780afe4fe878637e00a8",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "b09df65b74c9b3c48d61f721ef8d3a97692a9f0c9d82df9d1d2096f493b1d17b",
+      "copied_at_call": 11
+    }
+  },
+  "store": "bf02a015865783525ca6e0de003d4815ce132c14169591bd6656e1cadbadc23c",
+  "data_post": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

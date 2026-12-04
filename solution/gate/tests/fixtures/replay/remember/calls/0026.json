@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"2dfc5f24-96cf-4f7b-be77-3e9dd06c03b8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added the feature to `src/db.py`, but I couldn't run my quick check: the command needed approval and didn't run, so this is untested.\\n\\nThere was no function for saving a note, so I wrote one:\\n\\n- **`save_note(text)`** saves a note as `{\\\"text\\\": text, \\\"created\\\": int(time.time())}`. The timestamp is a whole number of seconds since 1970, as the project rule requires, because the sync service compares timestamps as numbers.\\n- **`notes_since(ts)`** returns the notes whose `created` is later than `ts`. A note made in the same second as `ts` is left out.\\n\\nNotes saved this way are now dictionaries, not plain strings. `src/app.py` prints each note as-is, so it will show the whole dictionary unless you change it to print `note[\\\"text\\\"]`.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796421560,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "57ffc44ba93bf15796463e50f554da798841e1f3886c76f2dd4c52002f949645",
+  "data_pre": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "77ad06a79bd30772ba1b5b1163d72fb596adb5b3ad3d6d34c5a041a2dfd34f97",
+      "copied_at_call": 11
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "6544d1954804c86f512a8d9f40b0f74b8e802e1b4bf045dd25e34cade1f578fb",
+      "copied_at_call": 26
+    }
+  },
+  "store": "f8cfe4182ffa15360fe2878b086fa8eeba818a7f84db6329b89c99879e3970bb",
+  "data_post": "c6e64943e924434f1033cfacee5da1d5d0f4a051eb952c3245c2b69688d081e3",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

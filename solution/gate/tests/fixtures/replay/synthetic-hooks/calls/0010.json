@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "stop"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
@@ -11,29 +11,29 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
-  "time": 1796416996,
+  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"PreToolUse\",\n  \"tool_name\": \"Write\",\n  \"tool_input\": {\n    \"file_path\": \"{{PROJECT}}/notes.txt\",\n    \"content\": \"hello\"\n  },\n  \"tool_use_id\": \"toolu_014eMSxATtkgTgqYirk2Xfb1\"\n}\n",
+  "time": 1796419468,
   "exit": 0,
-  "stdout": "{\"decision\":\"block\",\"reason\":\"gate: What does this failure teach us? These calls failed this turn:\\n- Bash: `ls does_not_exist_dir`\\n  Exit code 2\\n  lsd: does_not_exist_dir: No such file or directory (os error 2).\\nIf one shows something a future session in this project should know (a command that does not work here, a flag it needs, a path that moved), save it as a rule with source = \\\"failure\\\": `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` with rule = \\\"...\\\", why = \\\"...\\\" and [provenance] source = \\\"failure\\\", then `EOF`. If it teaches nothing lasting, just stop.\"}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "552bde20175f5ffa4798f33ddefbdb0289614f6e38f0bd03d7ffb172c8fc6dc2",
-  "data_pre": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "pre": "f1e9c17b1980809fab569338a4c78b960a4ffb52d936641a22fb83a60cd11de7",
+  "data_pre": "be555d7db8621e39388bb1ded5069290fb2255d5bbe68fab545a91d35b523ad7",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 10
     }
   },
-  "store": "429c68b756d1f8c69a8e672fcf6c6818edece583b2f4ad927d1609b01eb8d199",
-  "data_post": "d67baa6fc49de42ed31abf34c75ec4ebf8825d5dfe7aad5ca861787065e348e2",
+  "store": "15456a96351889efca3d03b38e1df4159ffd73ccff42df5c365c7036bebe27c4",
+  "data_post": "be555d7db8621e39388bb1ded5069290fb2255d5bbe68fab545a91d35b523ad7",
   "lengths": {
-    "{{DATA}}": 74,
-    "{{ENV_FILE}}": 88,
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
     "{{HOME}}": 13,
-    "{{PLUGIN_ROOT}}": 76,
+    "{{PLUGIN_ROOT}}": 84,
     "{{PROJECT}}": 85,
-    "{{TRANSCRIPTS}}": 81
+    "{{TRANSCRIPTS}}": 89
   },
-  "env_file_pre": null,
-  "env_file_post": null
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

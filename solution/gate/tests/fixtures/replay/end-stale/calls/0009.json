@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Do not edit anything under src/legacy until the redesign branch is merged.\"\nwhy = \"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\"\n[scope]\npaths = [\"src/legacy/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '.*'\nhint = \"src/legacy is frozen until the redesign branch merges (it deletes this directory).\"\n[[violation]]\ntool = \"Write\"\ncontent = '.*'\nhint = \"src/legacy is frozen until the redesign branch merges (it deletes this directory).\"\n[[end]]\ngit_merged = \"redesign\"\n",
+  "time": 1796418567,
+  "exit": 1,
+  "stdout": "",
+  "stderr": "gate: bad regex: \".*\" matches empty text, so it would match every write\n",
+  "pre": "340c66e577493bac0da7fa1b36583f10c423dac1970c780afe4fe878637e00a8",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "91d3a29637f4d3372ced8df2c1a8ec2572910169cdd4ae278557e2e7de17d7fe",
+      "copied_at_call": 8
+    }
+  },
+  "store": "11809703e2ba64799e13ec3b8cb1dd2db6ed19ba4ad4e453e0f1f1e59b52aaad",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

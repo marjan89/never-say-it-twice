@@ -1,0 +1,2 @@
+{"message":{"content":"From now on the tests run with NOTES_ENV=test python3 -m unittest, not plain python3 -m unittest, because they refuse to run without it.","role":"user"},"promptId":"f01f2269-a765-4679-b9e3-eefd13fe9afb","sessionId":"00000000-0000-4000-8000-000000000003","type":"user","uuid":"8c071419-1c6d-49af-8e0e-6eb450ab9a97"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"f01f2269-a765-4679-b9e3-eefd13fe9afb","sessionId":"00000000-0000-4000-8000-000000000003","type":"user","uuid":"2f019888-29d8-4425-add9-39daaf3356e9"}

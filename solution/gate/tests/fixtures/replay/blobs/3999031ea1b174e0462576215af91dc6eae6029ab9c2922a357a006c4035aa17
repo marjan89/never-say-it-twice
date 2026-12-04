@@ -1,0 +1,18 @@
+id = "01a242e4-48f7-7066-9b00-f26de5ac8483"
+rule = "Git commit messages must end with the ticket id in brackets, e.g. 'fix sync [NOTES-12]'."
+schema = 1
+status = "active"
+why = "The new changelog tool reads the ticket id from the end of each commit message."
+
+[provenance]
+message = "0129e0b0-8888-42db-b933-73fe3b356f2f"
+session = "00000000-0000-4000-8000-000000000002"
+source = "stop"
+when = 2026-12-04T21:09:46Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []
