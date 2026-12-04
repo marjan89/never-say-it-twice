@@ -169,15 +169,28 @@ pub fn project_root(cwd: Option<&Path>) -> Result<PathBuf> {
     Ok(repo.toplevel)
 }
 
+/// state/plugin-data: the CLAUDE_PLUGIN_DATA a hook last saw.
+const PLUGIN_DATA_FILE: &str = "plugin-data";
+
+/// The plugin data folder a hook recorded for this project, if any.
+fn remembered_plugin_data(root: &Path) -> Option<PathBuf> {
+    let file = root.join(STORE_DIR).join("state").join(PLUGIN_DATA_FILE);
+    let text = fs::read_to_string(file).ok()?;
+    let line = text.lines().next()?.trim();
+    (!line.is_empty() && Path::new(line).is_absolute()).then(|| PathBuf::from(line))
+}
+
 impl Store {
     pub fn open(root: &Path) -> Store {
         let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-        let shadow = std::env::var_os("CLAUDE_PLUGIN_DATA")
+        let data = std::env::var_os("CLAUDE_PLUGIN_DATA")
             .filter(|d| !d.is_empty())
-            .map(|data| {
-                let digest = hex::encode(Sha256::digest(root.to_string_lossy().as_bytes()));
-                PathBuf::from(data).join("gate").join(digest).join("rules")
-            });
+            .map(PathBuf::from)
+            .or_else(|| remembered_plugin_data(&root));
+        let shadow = data.map(|data| {
+            let digest = hex::encode(Sha256::digest(root.to_string_lossy().as_bytes()));
+            data.join("gate").join(digest).join("rules")
+        });
         Store {
             dir: root.join(STORE_DIR),
             root,
@@ -264,7 +277,25 @@ impl Store {
         }
         self.gitignore_state()?;
         self.salt()?;
+        self.remember_plugin_data()?;
         self.apply_modes()
+    }
+
+    /// Claude Code sets CLAUDE_PLUGIN_DATA for hooks but not for the agent's
+    /// Bash tool, where `gate persist` and `gate violation` run. A hook keeps
+    /// the folder in state/plugin-data so those commands use the same shadow
+    /// copy: without it, a rule they delete (supersedes) would be restored
+    /// from the shadow at the next hook.
+    fn remember_plugin_data(&self) -> Result<()> {
+        let Some(data) = std::env::var_os("CLAUDE_PLUGIN_DATA").filter(|d| !d.is_empty()) else {
+            return Ok(());
+        };
+        let path = self.state_dir().join(PLUGIN_DATA_FILE);
+        let text = format!("{}\n", PathBuf::from(data).display());
+        if fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+            self.write_file(&path, &text, Some(0o600))?;
+        }
+        Ok(())
     }
 
     /// A random per-store salt mixed into every fingerprint, so a pending

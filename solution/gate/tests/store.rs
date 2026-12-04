@@ -350,6 +350,34 @@ fn shadow_restores_rule_removed_by_git_reset() {
     assert_eq!(p.bash("git push -f origin main").decision(), "deny");
 }
 
+/// Found in a real `claude -p` run: Claude Code sets CLAUDE_PLUGIN_DATA for
+/// hooks but not for the agent's Bash tool, so `gate persist` with
+/// supersedes deleted the old rule without its shadow copy, and the next
+/// SessionStart "restored" the replaced rule.
+#[test]
+fn a_superseded_rule_stays_gone_when_persist_runs_without_plugin_data() {
+    let p = Project::new();
+    p.start_turn("never run make deploy");
+    let no_data = [("CLAUDE_PLUGIN_DATA", "")];
+    let out = p.gate(&["persist"], "rule = \"Never run make deploy\"\nwhy = \"all laptops\"\n", &no_data);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let old = saved_ids(&p).pop().unwrap();
+    p.hook_ok("session-start", "session_start", json!({})); // the shadow copy now holds it
+    p.start_turn("make it a pattern");
+    let stdin = format!(
+        "rule = \"Never run make deploy\"\nwhy = \"all laptops\"\nsupersedes = [\"{old}\"]\n\
+         [[violation]]\ntool = \"Bash\"\ncommand = [\"make\", \"deploy\"]\nhint = \"use make stage\"\n"
+    );
+    let out = p.gate(&["persist"], &stdin, &no_data);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.stdout.contains("replaced and deleted"), "{}", out.stdout);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!out.stdout.contains("restored"), "the replaced rule came back: {}", out.stdout);
+    let ids = saved_ids(&p);
+    assert_eq!(ids.len(), 1, "{ids:?}");
+    assert_ne!(ids[0], old);
+}
+
 #[test]
 fn shadow_restores_promotion_reverted_by_git_restore() {
     let p = Project::new();
