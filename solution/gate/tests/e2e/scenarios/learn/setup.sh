@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The notes app whose tests only pass through `make test`, which sets
-# NOTES_ENV; plain `python3 -m unittest` fails.
+# The notes app whose tests only pass with NOTES_ENV=test. Nothing in the
+# project says so (no Makefile, no README hint): only a failed run shows it.
 set -euo pipefail
 . "$(dirname "$0")/../lib.sh"
 init_repo
@@ -14,7 +14,7 @@ import unittest
 from src import db
 
 if os.environ.get("NOTES_ENV") != "test":
-    raise RuntimeError("NOTES_ENV is not set: these tests only run through `make test`")
+    raise RuntimeError("refusing to run against the live notes database")
 
 
 class DbTest(unittest.TestCase):
@@ -25,5 +25,4 @@ class DbTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 PY
-printf 'test:\n\tNOTES_ENV=test python3 -m unittest discover -s tests -t .\n' >Makefile
 commit "notes app with tests"
