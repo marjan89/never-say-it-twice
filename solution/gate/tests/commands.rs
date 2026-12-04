@@ -167,12 +167,12 @@ fn supersedes_accepts_a_short_id() {
 }
 
 #[test]
-fn persist_scoped_rule_stays_out_of_claude_md() {
+fn persist_gated_rule_without_scope_is_listed_as_enforced() {
     let p = Project::new();
     p.start_turn("x");
     let stdin = format!("rule = \"Never force-push to main\"\nwhy = \"w\"\n{FORCE_PUSH}");
     assert_eq!(p.gate(&["persist"], &stdin, &[]).code, 0);
-    assert!(!p.read_opt("CLAUDE.md").unwrap_or_default().contains("force-push"));
+    assert!(p.read_opt("CLAUDE.md").unwrap_or_default().contains("(enforced) Never force-push to main"));
 }
 
 #[test]
