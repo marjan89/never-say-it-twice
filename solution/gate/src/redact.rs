@@ -176,14 +176,18 @@ impl Redactor {
     ///    `password`, `auth`, ...): secret at any length, unless the value is
     ///    trivial (a boolean word, a number, a placeholder) or let through by
     ///    the global allowlist, generic-api-key's allowlist on the whole
-    ///    `KEY=value` (`KEY_ID`, `PUBLIC_KEY`, ...) or its stopwords;
+    ///    `KEY=value` (`KEY_ID`, `PUBLIC_KEY`, ...) or one of its stopwords
+    ///    as the whole value (`password`, not `supersecretvalue`);
     /// 3. else secret when the value is at least as long and as random as
-    ///    generic-api-key requires;
+    ///    generic-api-key requires and holds none of its stopwords (inside
+    ///    the value, as gitleaks matches them);
     /// 4. else plain.
     ///
     /// Step 2 leaves out generic-api-key's allowlist on the value's shape
     /// (`^[a-zA-Z_.-]+$`, letters only): with it `DB_PASSWORD=test` would be
-    /// plain, and the ruling says it is a secret.
+    /// plain, and the ruling says it is a secret. Its stopwords count only as
+    /// the whole value there (operator decision): a leaked password costs
+    /// more than a redacted word.
     fn is_dotenv_secret(&self, key: &str, value: &str, generic: &Generic) -> bool {
         let line = format!("{key}={value}");
         let mut spans = vec![];
@@ -195,10 +199,12 @@ impl Redactor {
         if generic.rule.keywords.iter().any(|k| folded_key.contains(k.as_str())) {
             let found = Found { text: &line, secret: value, whole: &line, start: 0, end: line.len() };
             let trivial = is_number(value) || is_bool_word(value) || is_placeholder(value);
-            let allowed = self.global_allowlist.allows(&found) || generic.rule.allowlists.iter().any(|a| a.allows_by_name_or_stopword(&found));
+            let allowed = self.global_allowlist.allows(&found) || generic.rule.allowlists.iter().any(|a| a.allows_keyword_value(&found));
             return !trivial && !allowed;
         }
-        value.chars().count() >= generic.min_len && shannon_entropy(value) >= generic.entropy
+        value.chars().count() >= generic.min_len
+            && shannon_entropy(value) >= generic.entropy
+            && !generic.rule.allowlists.iter().any(|a| a.stopword_inside(value))
     }
 
     /// Searches for secret files that stopped early (a huge tree without
@@ -462,16 +468,23 @@ impl Allowlist {
 
     /// Whether this allowlist lets the finding through (not a secret).
     fn allows(&self, f: &Found) -> bool {
-        self.allows_with(f, true)
+        self.allows_with(f, true, false)
     }
 
-    /// As `allows`, without regexes on the secret itself: for a `.env*`
-    /// value under a keyword key, whose shape alone does not make it plain.
-    fn allows_by_name_or_stopword(&self, f: &Found) -> bool {
-        self.allows_with(f, false)
+    /// As `allows`, for a `.env*` value under a keyword key: no regexes on
+    /// the value itself (its shape alone does not make it plain), and a
+    /// stopword only as the whole value.
+    fn allows_keyword_value(&self, f: &Found) -> bool {
+        self.allows_with(f, false, true)
     }
 
-    fn allows_with(&self, f: &Found, secret_regexes: bool) -> bool {
+    /// Whether one of the stopwords occurs in `value`, as gitleaks checks them.
+    fn stopword_inside(&self, value: &str) -> bool {
+        let value = value.to_lowercase();
+        self.stopwords.iter().any(|w| value.contains(w.as_str()))
+    }
+
+    fn allows_with(&self, f: &Found, secret_regexes: bool, whole_stopwords: bool) -> bool {
         let on_secret = self.target.unwrap_or(Target::Secret) == Target::Secret;
         let has_regexes = !self.regex_srcs.is_empty() && (secret_regexes || !on_secret);
         let has_stopwords = !self.stopwords.is_empty();
@@ -486,10 +499,13 @@ impl Allowlist {
             };
             self.regexes("allowlist").iter().any(|r| r.is_match(target))
         };
-        let stopword_hit = has_stopwords && {
-            let secret = f.secret.to_lowercase();
-            self.stopwords.iter().any(|w| secret.contains(w.as_str()))
-        };
+        let stopword_hit = has_stopwords
+            && if whole_stopwords {
+                let secret = f.secret.to_lowercase();
+                self.stopwords.iter().any(|w| *w == secret)
+            } else {
+                self.stopword_inside(f.secret)
+            };
         if self.and {
             // Paths and commits are unknown for text, so an AND list with them never holds.
             !self.has_paths_or_commits && (!has_regexes || regex_hit) && (!has_stopwords || stopword_hit)
