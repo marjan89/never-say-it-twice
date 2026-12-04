@@ -1076,7 +1076,11 @@ fn unwrap(binary: &str, args: &[Word]) -> Unwrap {
                     "--max-procs", "--max-chars", "--max-lines", "--eof", "--replace", "--process-slot-var",
                 ],
             );
-            if i < args.len() { rest(i) } else { Unwrap::Command(vec![Some("echo".into())]) }
+            // xargs appends words it reads at run time: the command it runs
+            // always has arguments gate cannot see (a trailing dynamic word).
+            let mut command = if i < args.len() { args[i..].to_vec() } else { vec![Some("echo".into())] };
+            command.push(None);
+            Unwrap::Command(command)
         }
         "find" => {
             let mut groups = Vec::new();

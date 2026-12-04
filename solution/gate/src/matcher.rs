@@ -390,6 +390,22 @@ mod tests {
     }
 
     #[test]
+    fn flags_fed_through_xargs_are_uncertain() {
+        let v = Violation {
+            tool: "Bash".into(),
+            command: prefix("git push"),
+            args_any: vec!["--force".into(), "-f".into()],
+            args_all: vec![],
+            content: None,
+            hint: "h".into(),
+        };
+        let invs = crate::shell::parse("echo -f | xargs git push", &crate::shell::Env::new()).unwrap();
+        let git = invs.iter().find(|i| i.binary == "git").expect("xargs runs git");
+        assert!(!bash_violates(&v, git), "no literal -f in the git invocation");
+        assert!(bash_uncertain(&v, git), "the -f arrives through stdin: fail closed");
+    }
+
+    #[test]
     fn writing_tools_are_one_family() {
         assert!(tool_matches("Edit", "NotebookEdit"));
         assert!(tool_matches("Write", "MultiEdit"));
