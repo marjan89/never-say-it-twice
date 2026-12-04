@@ -17,12 +17,13 @@
 //! 3. Literal values the project or the hook process knows: `.env*` files at
 //!    any depth (found with `git ls-files`, or a bounded walk outside git),
 //!    `.npmrc` auth tokens, `.pgpass` passwords, secret-named environment
-//!    variables. Matched as whole tokens, all in one combined search. Every
-//!    non-empty `.env*` value counts at any length (operator ruling
-//!    2026-12-04): `DB_PASSWORD=test` turns "cargo test" into "cargo
-//!    [REDACTED:dotenv]". Values from the environment, `.npmrc` and `.pgpass`
-//!    count only when 8+ characters or random-looking (an assignment of a
-//!    shorter one is still caught by 2).
+//!    variables. Matched as whole tokens, all in one combined search. Which
+//!    `.env*` values count is decided by gitleaks' generic-api-key rule
+//!    (operator ruling 2026-12-04, key list; see `Redactor::is_dotenv_secret`):
+//!    `DB_PASSWORD=test` counts at any length and turns "cargo test" into
+//!    "cargo [REDACTED:dotenv]"; `PORT=3000` does not count. Values from the
+//!    environment, `.npmrc` and `.pgpass` count only when 8+ characters or
+//!    random-looking (an assignment of a shorter one is still caught by 2).
 //! 4. Encoded forms of those values: URL-encoded, JSON-escaped and embedded in
 //!    base64 (every base64-looking token is decoded and checked).
 //!
