@@ -6,7 +6,7 @@
 # It runs the real binary and answers exactly as gate did, and keeps one
 # folder per call under $rec/calls/NNNN/:
 #   argv     the arguments, each ended by a NUL byte
-#   env      CLAUDE_* and GATE_* variables and PWD, each K=V ended by a NUL byte
+#   env      CLAUDE_*, GATE_* and ENABLE_CLAUDEAI_* variables and PWD, each K=V ended by a NUL byte
 #   stdin, stdout, stderr
 #   exit     gate's exit status
 #   pre.tar        the whole project (.git included) before the call
@@ -31,7 +31,7 @@ d="$rec/calls/$(printf %04d "$n")"
 
 date -u +%s >"$d/time"
 printf '%s\0' "$@" >"$d/argv"
-env | grep -E '^(CLAUDE_[A-Z_]*|GATE_[A-Z_]*|PWD)=' | tr '\n' '\0' >"$d/env"
+env | grep -E '^(CLAUDE_[A-Z_]*|GATE_[A-Z_]*|ENABLE_CLAUDEAI_[A-Z_]*|PWD)=' | tr '\n' '\0' >"$d/env"
 cat >"$d/stdin"
 
 project=${CLAUDE_PROJECT_DIR:-$PWD}
