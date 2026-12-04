@@ -120,3 +120,14 @@ Marks: **[V]** verified by me, **[R]** reported verified by the reviewer and not
   usage line, prose end conditions and status-change notices.
 - D8 PR merge detection (R1-3): optional `gh pr view` (a network call, explained in
   the README), or prose + `gate end` only.
+
+## Operator decisions (2026-12-04)
+
+- D1 yes: Stop persist question only when the prompt has a rule cue. Cues (case-insensitive whole words, simple stemming incl. doubled consonants): always, never, don't, do not, use … not, instead, until, because, from now on, stop, again, remember, rule, broke, keep.
+- D2 yes: offer to turn existing CLAUDE.md lines into rules (person accepts); scan for missing backticked paths.
+- D3 yes: `gate end <id>`; status changes of gated rules are proposals the operator confirms; prose ends listed at SessionStart.
+- D4 yes: shadow copy under `$CLAUDE_PLUGIN_DATA/gate/<project hash>/`, restored when git cleanup removes rules or promotions.
+- D5 hints only ("gating, not workflows"): `scope.commands` recall on Bash PreToolUse, exit 0 + additionalContext, no decision. No ledger, no prerequisite check. Verified 2026-12-04 that PreToolUse additionalContext without a decision reaches the model (2.1.311).
+- D6 accept the gap.
+- D7 SessionStart injects usage, prose ends and status notices, not the scoped index.
+- D8 no network calls.
