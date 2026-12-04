@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# show-store <call dir>
+#
+# What one recorded gate call left behind: its env (CLAUDE_*, GATE_*,
+# ENABLE_CLAUDEAI_*), then every file in its store.tar (.claude/gate,
+# CLAUDE.md, .gitignore after the call) with its contents. For reading a
+# recording.
+set -euo pipefail
+[ $# -eq 1 ] && [ -d "$1" ] || { echo "usage: $0 <rec dir>/calls/NNNN" >&2; exit 2; }
+d=$1
+echo "## env"
+tr '\0' '\n' <"$d/env"
+echo "## argv: $(tr '\0' ' ' <"$d/argv")  exit=$(cat "$d/exit")"
+[ -f "$d/store.tar" ] || { echo "## no store.tar"; exit 0; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+tar -xf "$d/store.tar" -C "$tmp"
+(cd "$tmp" && find . -type f | sort) | while read -r f; do
+    echo "## $f"
+    cat "$tmp/$f"
+done

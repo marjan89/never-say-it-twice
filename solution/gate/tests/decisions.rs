@@ -158,9 +158,9 @@ fn claude_md_import_is_offered_once() {
     let p = Project::new();
     p.write("CLAUDE.md", "# Project\n\nAlways use pnpm.\n");
     let first = p.hook("session-start", "session_start", json!({})).context();
-    assert!(first.contains("hand-written"), "{first}");
+    assert!(first.contains("hand-written lines that gate does not manage"), "{first}");
     let second = p.hook("session-start", "session_start", json!({})).context();
-    assert!(!second.contains("hand-written"), "{second}");
+    assert!(!second.contains("hand-written lines that gate does not manage"), "{second}");
     assert_eq!(p.read("CLAUDE.md"), "# Project\n\nAlways use pnpm.\n", "gate never edits lines outside its block");
 }
 

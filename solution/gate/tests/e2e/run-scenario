@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# run-scenario <name> <out dir>
+#
+# Runs one end-to-end scenario against real Claude Code (`claude -p`), with
+# every gate call recorded. Needs GATE_BIN: the gate binary to record with
+# (a copy, so another build cannot swap it mid-run).
+#
+# A scenario is a folder scenarios/<name>/ with:
+#   setup.sh    builds a tiny deterministic project in the folder given as $1
+#   turns.sh    the session, sourced by this script; it calls
+#                 turn new|same "<prompt>"   one `claude -p` call: a new session,
+#                                            or the same one (--resume)
+#                 step "<what>" <command...> a shell step in the project between
+#                                            turns (a merge, a deleted file)
+#   control.sh  optional: the turns of a control run without the plugin
+#               (CONTROL=1), to show what the model does without gate
+#   expect.md   what must happen, and where to read it in the recording
+#
+# The project is rebuilt from scratch on every run in
+# $E2E_PROJECTS/<name>/project (default: /Users/Shared/projects/hackathon/
+# e2e-runs/projects). Claude Code also loads memory files from every parent
+# folder (CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, .claude/rules/), so
+# a project must live where no parent holds one (a stray /tmp/CLAUDE.md once
+# contaminated a whole run). A parent .claude/ folder holding only settings
+# is fine: settings are read from the project itself, never from a parent.
+# The parents are walked before the run and again before every turn. A hit
+# before the run: exit 3, "REFUSED" on stderr, and any earlier recording in
+# <out dir> is moved to <out dir>.refused-<time>. A hit mid-run: the same,
+# and the turns.log has no "done" line.
+#
+# <out dir> gets:
+#   project-dir     the project's path, one line
+#   plugin/         the recording copy of the plugin (not for CONTROL=1)
+#   rec/calls/NNNN  one folder per gate call (see recorder.sh)
+#   turns/NN.*      per claude call: prompt, args, json (claude's answer), stderr
+#   turns.log       JSON lines, for each turn k:
+#                     {"ancestor_check":"clean","project":...,"turn":"NN","claude_dirs":[...]}
+#                     {"turn":"NN","mode":...,"cwd":...,"argv":[...],"env_set":[...],
+#                      "env_unset":[...],"session":...,"exit":N}
+#                   and last {"done":true,"turns":N,"all_exit_zero":true|false}.
+#                   claude_dirs lists the parent .claude folders the walk
+#                   passed (settings only). The argv and env show the
+#                   ./try-plugin isolation, which flags do not leave in the
+#                   recording.
+#   steps.log       the shell steps, in order
+#
+# Claude Code is started the way ./try-plugin does it: only this plugin, the
+# project's own settings, no auto memory, no claude.ai connectors. The
+# variables of a Claude Code session this script may run inside are removed,
+# so the inner claude does not think it is a child session.
+# ALLOWED (default below) is passed as --allowedTools; gate's own commands
+# need no entry (gate allows them from PreToolUse). E2E_CALLS_LOG, when set,
+# gets one line per claude call (to count them across runs).
+#
+# Claude Code sets CLAUDE_PLUGIN_DATA for --plugin-dir too, to
+# <config dir>/plugins/data/<plugin name>-inline: the same folder for every
+# run. gate keeps its shadow copy there per project path, so a re-run at the
+# same path would get the last run's rules restored. This script removes
+# that project's shadow before the run, and stops if the first recorded call
+# shows a different CLAUDE_PLUGIN_DATA than it removed from.
+set -euo pipefail
+
+[ $# -eq 2 ] || { echo "usage: $0 <scenario name> <out dir>" >&2; exit 2; }
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+name=$1
+scenario="$here/scenarios/$name"
+control=${CONTROL:-}
+turns_file="$scenario/turns.sh"
+[ -n "$control" ] && turns_file="$scenario/control.sh"
+[ -f "$scenario/setup.sh" ] && [ -f "$turns_file" ] || {
+    echo "$0: no scenario $1 (need $scenario/setup.sh and $(basename "$turns_file"))" >&2
+    exit 2
+}
+if [ -z "$control" ] && { [ -z "${GATE_BIN:-}" ] || [ ! -x "$GATE_BIN" ]; }; then
+    echo "$0: set GATE_BIN to the gate binary to record with" >&2
+    exit 2
+fi
+
+out_arg=$2
+projects=${E2E_PROJECTS:-/Users/Shared/projects/hackathon/e2e-runs/projects}
+rm -rf "${projects:?}/$name"
+mkdir -p "$projects/$name/project"
+project=$(CDPATH='' cd -- "$projects/$name/project" && pwd -P)
+
+# Move a recording aside so it can never be taken for this run's.
+refuse() {
+    echo "$0: REFUSED: $1" >&2
+    if [ -e "$out_arg" ]; then
+        mv "$out_arg" "$out_arg.refused-$(date -u +%Y%m%dT%H%M%SZ)"
+    fi
+    rm -rf "${projects:?}/$name"
+    exit 3
+}
+
+# Walk the parents for memory files Claude Code would load with the
+# project. Prints the parent .claude folders it passed (settings only).
+claude_dirs=()
+check_parents() {
+    claude_dirs=()
+    local dir f
+    dir=$(dirname -- "$project")
+    while :; do
+        for f in CLAUDE.md claude.md CLAUDE.local.md .claude/CLAUDE.md .claude/rules; do
+            if [ -e "$dir/$f" ]; then
+                refuse "$dir/$f would be loaded with the project; use E2E_PROJECTS to put projects elsewhere"
+            fi
+        done
+        [ -d "$dir/.claude" ] && claude_dirs+=("$dir/.claude")
+        [ "$dir" = / ] && break
+        dir=$(dirname -- "$dir")
+    done
+}
+check_parents
+
+command -v claude >/dev/null || { echo "$0: claude is not installed" >&2; exit 2; }
+command -v jq >/dev/null || { echo "$0: jq is needed to write turns.log" >&2; exit 2; }
+
+mkdir -p "$out_arg"
+out=$(CDPATH='' cd -- "$out_arg" && pwd -P)
+rm -rf "$out/project" "$out/plugin" "$out/rec" "$out/turns" "$out/steps.log" "$out/turns.log"
+mkdir -p "$out/turns" "$out/rec"
+echo "$project" >"$out/project-dir"
+: >"$out/turns.log"
+
+# Fixed identities and dates, so the project is the same on every run.
+export GIT_AUTHOR_NAME="Ada Operator" GIT_AUTHOR_EMAIL="ada@example.invalid"
+export GIT_COMMITTER_NAME="Ada Operator" GIT_COMMITTER_EMAIL="ada@example.invalid"
+export GIT_AUTHOR_DATE="2026-11-30T09:00:00Z" GIT_COMMITTER_DATE="2026-11-30T09:00:00Z"
+export GIT_CONFIG_NOSYSTEM=1
+
+(cd "$project" && bash "$scenario/setup.sh" "$project")
+data=""
+if [ -z "$control" ]; then
+    "$here/make-recording-plugin" "$out/plugin" "$out/rec" "$GATE_BIN"
+    plugin_name=$(jq -r .name "$out/plugin/.claude-plugin/plugin.json")
+    data="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/data/$plugin_name-inline"
+    digest=$(printf %s "$project" | shasum -a 256 | cut -d' ' -f1)
+    rm -rf "${data:?}/gate/$digest"
+fi
+data_checked=""
+
+ALLOWED=${ALLOWED:-"Read Edit Write Glob Grep Bash(ls:*) Bash(cat:*) Bash(git status:*) Bash(git log:*) Bash(git diff:*)"}
+SESSION=""
+n=0
+all_zero=true
+
+# NUL-separated lists to JSON arrays: no argument is read as a jq option.
+jlist() {
+    if [ $# -eq 0 ]; then echo '[]'; return; fi
+    printf '%s\0' "$@" | jq -Rsc 'split("\u0000")[:-1]'
+}
+
+finish() {
+    jq -cn --argjson turns "$n" --argjson ok "$all_zero" \
+        '{done: true, turns: $turns, all_exit_zero: $ok}' >>"$out/turns.log"
+}
+
+# turn new|same "<prompt>": one claude -p call from the project folder.
+turn() {
+    local mode=$1 prompt=$2 base nn
+    nn=$(printf %02d "$n")
+    base="$out/turns/$nn"
+    check_parents
+    jq -cn --arg project "$project" --arg turn "$nn" --argjson dirs "$(jlist ${claude_dirs[@]+"${claude_dirs[@]}"})" \
+        '{ancestor_check: "clean", project: $project, turn: $turn, claude_dirs: $dirs}' >>"$out/turns.log"
+    n=$((n + 1))
+    local args=(--setting-sources project,local)
+    [ -z "$control" ] && args+=(--plugin-dir "$out/plugin")
+    args+=(-p "$prompt" --output-format json --allowedTools "$ALLOWED")
+    case $mode in
+        new) ;;
+        same)
+            [ -n "$SESSION" ] || { echo "$0: turn same before any session" >&2; exit 2; }
+            args+=(--resume "$SESSION")
+            ;;
+        *) echo "$0: turn new|same, got $mode" >&2; exit 2 ;;
+    esac
+    printf '%s\n' "$prompt" >"$base.prompt"
+    printf '%s\0' "${args[@]}" >"$base.args"
+    echo "turn $nn ($mode): $prompt" >&2
+    local unset=(CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_EXECPATH CLAUDE_CODE_SESSION_ID
+        CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_SESSION_ATTENDED CLAUDE_CODE_MESSAGING_SOCKET
+        CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_PID CLAUDE_EFFORT CLAUDE_CODE_PLUGIN_DIRS GATE_BIN E2E_CALLS_LOG)
+    local set=(CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 ENABLE_CLAUDEAI_MCP_SERVERS=false)
+    local envargs=() v
+    for v in "${unset[@]}"; do envargs+=(-u "$v"); done
+    local status=0
+    (cd "$project" && env "${envargs[@]}" "${set[@]}" claude "${args[@]}" \
+        </dev/null >"$base.json" 2>"$base.stderr") || status=$?
+    echo "$status" >"$base.exit"
+    if [ -n "${E2E_CALLS_LOG:-}" ]; then
+        echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $name${control:+ (control)} $nn exit=$status" >>"$E2E_CALLS_LOG"
+    fi
+    if [ -z "$control" ] && [ -z "$data_checked" ] && [ -f "$out/rec/calls/0000/env" ]; then
+        local seen
+        seen=$(tr '\0' '\n' <"$out/rec/calls/0000/env" | sed -n 's/^CLAUDE_PLUGIN_DATA=//p')
+        if [ "$seen" != "$data" ]; then
+            echo "$0: CLAUDE_PLUGIN_DATA is '$seen', not '$data': the old shadow was not cleared" >&2
+            exit 1
+        fi
+        data_checked=1
+    fi
+    SESSION=$(jq -r '.session_id // empty' "$base.json" 2>/dev/null || true)
+    jq -cn --arg turn "$nn" --arg mode "$mode" --arg cwd "$project" \
+        --arg session "$SESSION" --argjson exit "$status" \
+        --argjson argv "$(jlist claude "${args[@]}")" \
+        --argjson env_set "$(jlist "${set[@]}")" --argjson env_unset "$(jlist "${unset[@]}")" \
+        '{turn: $turn, mode: $mode, cwd: $cwd, argv: $argv, env_set: $env_set,
+          env_unset: $env_unset, session: $session, exit: $exit}' >>"$out/turns.log"
+    if [ "$status" -ne 0 ]; then
+        all_zero=false
+        finish
+        echo "$0: claude exited $status on turn $nn; see $base.stderr" >&2
+        exit 1
+    fi
+    [ -n "$SESSION" ] || { all_zero=false; finish; echo "$0: no session_id in $base.json" >&2; exit 1; }
+    jq -r '"  result: " + (.result // "" | .[0:400])' "$base.json" >&2
+}
+
+# step "<what>" <command...>: a shell step in the project between turns.
+step() {
+    local what=$1
+    shift
+    echo "step: $what" | tee -a "$out/steps.log" >&2
+    (cd "$project" && "$@") >>"$out/steps.log" 2>&1
+}
+
+# shellcheck source=/dev/null
+. "$turns_file"
+finish
+echo "done: $n claude calls, $(ls "$out/rec/calls" 2>/dev/null | wc -l | tr -d ' ') gate calls in $out/rec/calls" >&2

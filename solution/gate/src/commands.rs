@@ -104,6 +104,47 @@ fn operator_name(root: &Path, out: &mut Outcome) -> Option<String> {
 
 // ---------------------------------------------------------------- persist
 
+/// Operator ruling 2026-12-04 (key list): a rule matcher (scope paths,
+/// triggers, commands, anchors; violation command, args, content; end path
+/// and command) that holds a .env secret would be stored redacted and never
+/// match again. persist refuses, naming the .env keys, never the value.
+fn refuse_secret_matchers(store: &Store, rule: &Rule) -> Result<()> {
+    let redactor = store.redactor()?;
+    let mut matchers: Vec<&str> = vec![];
+    let s = &rule.scope;
+    matchers.extend(s.paths.iter().chain(&s.triggers).chain(&s.anchors).map(String::as_str));
+    matchers.extend(s.commands.iter().flatten().map(String::as_str));
+    for v in &rule.violation {
+        matchers.extend(v.command.iter().chain(&v.args_any).chain(&v.args_all).map(String::as_str));
+        matchers.extend(v.content.as_deref());
+    }
+    for end in &rule.end {
+        match end {
+            End::Path { path, .. } => matchers.push(path),
+            End::Tool { command, .. } => matchers.extend(command.iter().map(String::as_str)),
+            End::GitMerged { git_merged } => matchers.push(git_merged),
+            End::Prose { .. } => {}
+        }
+    }
+    let mut keys: Vec<String> = vec![];
+    for m in matchers {
+        for key in redactor.dotenv_keys_in(m) {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    if !keys.is_empty() {
+        bail!(
+            "the rule's patterns hold the value of {} from the project's .env files, a secret; gate would store it \
+             redacted and the pattern would never match. Nothing was saved. Write the rule without the secret \
+             (match the command or flag, not the value).",
+            keys.join(", ")
+        );
+    }
+    Ok(())
+}
+
 /// Fields gate sets itself; ignored when the agent sends them (triage 14).
 const GATE_FIELDS: [&str; 6] = [
     "schema",
@@ -203,6 +244,7 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
         }
     }
     let mut rule = Rule::from_toml(&toml::to_string(&table)?).map_err(|e| anyhow!("{e}"))?;
+    refuse_secret_matchers(&store, &rule)?;
 
     // End conditions and anchors are checked against the project as it is now (triage 22).
     for end in &rule.end {
@@ -398,6 +440,12 @@ pub fn prune(dry_run: bool) -> Result<Outcome> {
         state.forget_rule(&rule.id)?;
     }
     let verb = if dry_run { "would prune" } else { "pruned" };
+    if let Some(other) = store.foreign_shadow() {
+        let n = store.clear_foreign_shadow()?;
+        out.out(format!(
+            "gate: {verb} {n} rule copies of another project (repo {other}) from the shadow copy"
+        ));
+    }
     out.out(format!("gate: {verb} {} ended or stale rules", gone.len()));
     for rule in &gone {
         out.out(format!("- [{}] {}", rule.id, rule.rule));
@@ -446,7 +494,8 @@ pub fn doctor() -> Result<Outcome> {
         out.out(format!("{} {line}", if ok { "ok  " } else { "FAIL" }));
     };
     let root = store::project_root(None)?;
-    let store = Store::open(&root);
+    let mut store = Store::open(&root);
+    store.check_identity = true;
     check(&mut out, true, format!("project root {}", root.display()));
 
     match Redactor::new(&root) {
@@ -480,6 +529,22 @@ pub fn doctor() -> Result<Outcome> {
         data.is_some(),
         "CLAUDE_PLUGIN_DATA is set (shadow copy of rules and promotions)".to_string(),
     );
+    match store.repo_identity() {
+        Some(roots) => check(
+            &mut out,
+            true,
+            format!("repo identity: {} root commit(s), for the shadow copy", roots.len()),
+        ),
+        None => out.out(
+            "WARN could not tell which repo this is (`git rev-list --max-parents=0 --all --reflog` failed or timed out); \
+             the shadow copy is trusted as this project's",
+        ),
+    }
+    if let Some(other) = store.foreign_shadow() {
+        out.out(format!(
+            "WARN the shadow copy holds rules from another project at this path (repo {other}); `gate prune` clears them"
+        ));
+    }
 
     if !store.exists() {
         check(

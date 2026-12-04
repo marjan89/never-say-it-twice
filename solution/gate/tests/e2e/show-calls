@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# show-calls <rec dir> [width]
+#
+# One block per recorded gate call: number, argv, exit status, what the hook
+# was about (session, tool and command or file, prompt), and gate's
+# stdout/stderr, cut to [width] characters (default 600). For reading a
+# recording. The recording's own folder (<rec dir>/..) is shown as <out>.
+set -euo pipefail
+[ $# -ge 1 ] || { echo "usage: $0 <rec dir> [width]" >&2; exit 2; }
+width=${2:-600}
+out=$(CDPATH='' cd -- "$1/.." && pwd -P)
+
+show() {
+    for d in "$1"/calls/*/; do
+        n=$(basename "$d")
+        argv=$(tr '\0' ' ' <"$d/argv")
+        code=$(cat "$d/exit" 2>/dev/null || echo "?")
+        about=$(jq -r '[(.session_id // "" | .[0:8]),
+                         (.tool_name // ""),
+                         (.tool_input.command // .tool_input.file_path // ""),
+                         (.prompt // "" | .[0:80])] | map(select(. != "")) | join(" | ")' \
+            "$d/stdin" 2>/dev/null || echo "(stdin is not JSON)")
+        echo "== $n  gate $argv  exit=$code  $about"
+        if [ -s "$d/stdout" ]; then
+            echo "   stdout: $(head -c "$width" "$d/stdout" | tr '\n' ' ')"
+        fi
+        if [ -s "$d/stderr" ]; then
+            echo "   stderr: $(head -c "$width" "$d/stderr" | tr '\n' ' ')"
+        fi
+    done
+}
+
+show "$1" | awk -v out="$out" '{
+    while ((i = index($0, out)) > 0) $0 = substr($0, 1, i - 1) "<out>" substr($0, i + length(out))
+    print
+}'

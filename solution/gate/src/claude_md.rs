@@ -1,5 +1,7 @@
 //! The managed block in the project's CLAUDE.md: general rules (no scope, no
-//! violation) rendered one per line. gate rewrites only its own block.
+//! violation) and project-wide gated rules (a violation, no path or tool
+//! scope; marked "(enforced)") rendered one per line. gate rewrites only
+//! its own block.
 
 use crate::schema::{Level, Rule, Status};
 use crate::store::{Config, Store};
@@ -34,9 +36,15 @@ pub fn line(rule: &Rule) -> String {
         .date
         .map(|d| d.to_string())
         .unwrap_or_default();
+    let enforced = if matches!(rule.level(), Level::Soft | Level::Hard) {
+        "(enforced) "
+    } else {
+        ""
+    };
     format!(
-        "- [{}] {} — {} ({}, {})",
+        "- [{}] {}{} — {} ({}, {})",
         rule.short_id(),
+        enforced,
         flat(&rule.rule),
         flat(&rule.why),
         flat(&rule.provenance.who),
@@ -44,10 +52,18 @@ pub fn line(rule: &Rule) -> String {
     )
 }
 
+/// The rules the managed block lists: general ones, and gated ones that
+/// apply project-wide. Real claude -p runs showed a project-wide gated rule
+/// ("never run make deploy") was otherwise seen only when broken.
 pub fn general_rules(rules: &[Rule]) -> Vec<&Rule> {
     rules
         .iter()
-        .filter(|r| r.status == Status::Active && r.level() == Level::General)
+        .filter(|r| r.status == Status::Active)
+        .filter(|r| match r.level() {
+            Level::General => true,
+            Level::Soft | Level::Hard => r.scope.paths.is_empty() && r.scope.tools.is_empty(),
+            Level::Recall => false,
+        })
         .collect()
 }
 

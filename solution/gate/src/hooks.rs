@@ -295,12 +295,29 @@ fn recall_text(rule: &Rule) -> String {
 
 // ---------------------------------------------------------------- SessionStart
 
+/// Real runs: "never run make deploy" was saved without a violation block,
+/// so gate had nothing to enforce.
+const FORBID: &str = "A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.";
+
+/// Job 5 (operator decision): gate never edits hand-written CLAUDE.md lines
+/// (D2); this tells the model what to do with one a new rule repeats or
+/// contradicts. A real run otherwise left the line and gate's block saying
+/// the same thing twice.
+const HAND_WRITTEN: &str = "A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule \
+                            shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.";
+
 fn usage_line(launcher: &str, session: &str) -> String {
     format!(
         "gate keeps this project's rules in .claude/gate/ and enforces them from hooks. \
 Your commands (always pass this session's id):\n\
 - save a rule the operator set: `{launcher} persist --session {session} <<'EOF'` then TOML lines \
 (rule = \"...\", why = \"...\", optional [scope], [[violation]], [[end]]) and `EOF`\n\
+\x20 [scope] paths = [\"src/ui/**\"] (recalled only when working there)\n\
+\x20 [[violation]] tool = \"Bash\", command = [\"make\", \"deploy\"], optional args_any = [\"--force\"], hint = \"...\"; \
+for file content: tool = \"Edit\", content = 'regex', hint = \"...\"\n\
+\x20 [[end]] one of: git_merged = \"branch\" | path = \"glob\", event = \"deleted\" | prose = \"...\"\n\
+\x20 {FORBID}\n\
+\x20 {HAND_WRITTEN}\n\
 - nothing to save this turn: `{launcher} persist --none --session {session}`\n\
 - the operator corrected a breach of a rule: `{launcher} violation <id> --session {session}`\n\
 - a rule no longer applies: `{launcher} end <id> --reason \"...\"`"
@@ -309,8 +326,31 @@ Your commands (always pass this session's id):\n\
 
 fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
+    ctx.store.check_identity = true;
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
+    if ctx.store.identity_unknown() {
+        let n = "gate: could not tell which repo this is (`git rev-list --max-parents=0 --all --reflog` failed or timed out); \
+                 the shadow copy of the rules is trusted as this project's. `gate doctor` shows why."
+            .to_string();
+        ans.context.push(n.clone());
+        ans.notices.push(n);
+    }
+    if let Err(reason) = turn_on_pipefail() {
+        let n = format!(
+            "gate: could not turn on pipefail ({reason}); a failing command piped into another can look like success."
+        );
+        ans.context.push(n.clone());
+        ans.notices.push(n);
+    }
+    if let Some(other) = ctx.store.foreign_shadow() {
+        let n = format!(
+            "gate: found rules from another project at this path (repo {other}); not restored. \
+             `gate prune` clears them."
+        );
+        ans.context.push(n.clone());
+        ans.notices.push(n);
+    }
     for warning in ctx.store.redactor()?.warnings() {
         let n =
             format!("gate: the secret-file search was incomplete: {warning}. Run `gate doctor`.");
@@ -390,6 +430,41 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     Ok(ans)
 }
 
+/// The line SessionStart adds to CLAUDE_ENV_FILE (operator decision,
+/// revises D6): Claude Code sources that file before each Bash command, so
+/// `cmd | tail` fails when cmd fails and PostToolUseFailure sees it.
+pub const PIPEFAIL_LINE: &str =
+    "set -o pipefail 2>/dev/null || true # gate: failing pipeline stages fail the call";
+
+/// Add PIPEFAIL_LINE to CLAUDE_ENV_FILE once. Err: why it could not.
+fn turn_on_pipefail() -> std::result::Result<(), String> {
+    let Some(path) = std::env::var_os("CLAUDE_ENV_FILE").filter(|p| !p.is_empty()) else {
+        return Err("CLAUDE_ENV_FILE is not set".into());
+    };
+    let path = PathBuf::from(path);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("reading {}: {e}", path.display())),
+    };
+    if text.lines().any(|l| l == PIPEFAIL_LINE) {
+        return Ok(());
+    }
+    let mut line = String::new();
+    if !text.is_empty() && !text.ends_with('\n') {
+        line.push('\n');
+    }
+    line.push_str(PIPEFAIL_LINE);
+    line.push('\n');
+    use std::io::Write as _;
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| f.write_all(line.as_bytes()))
+        .map_err(|e| format!("writing {}: {e}", path.display()))
+}
+
 /// D2: offer once to turn hand-written CLAUDE.md lines into rules; report
 /// backticked paths that no longer exist.
 fn claude_md_notes(ctx: &Ctx, config: &Config) -> Result<Vec<String>> {
@@ -405,7 +480,7 @@ fn claude_md_notes(ctx: &Ctx, config: &Config) -> Result<Vec<String>> {
         notes.push(format!(
             "gate: {} has {} hand-written lines that gate does not manage. When it fits the conversation, \
              propose to the operator which of them are lasting rules; for each one they accept, save it with \
-             `{} persist --session {}` (source = \"operator\"). gate never edits lines outside its block.",
+             `{} persist --session {}` with [provenance] source = \"operator\". gate never edits lines outside its block.",
             ctx.store.rel(&path),
             lines.len(),
             ctx.launcher,
@@ -723,6 +798,15 @@ fn gated(rule: &Rule) -> bool {
     matches!(rule.level(), Level::Soft | Level::Hard)
 }
 
+/// Rules shown once per session when a call's scope matches: recall rules,
+/// and gated rules with a path or tool scope. Real claude -p runs showed a
+/// gated src/ui rule was otherwise seen only when broken. (A project-wide
+/// gated rule is in the CLAUDE.md block instead.)
+fn recalled_by_scope(rule: &Rule) -> bool {
+    rule.level() == Level::Recall
+        || (gated(rule) && !(rule.scope.paths.is_empty() && rule.scope.tools.is_empty()))
+}
+
 fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
     let (config, rules) = if ctx.store.in_use() {
@@ -889,7 +973,7 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
             }
         }
 
-        for rule in active(&rules).filter(|r| r.level() == Level::Recall) {
+        for rule in active(&rules).filter(|r| recalled_by_scope(r)) {
             let by_command = !rule.scope.commands.is_empty()
                 && rule
                     .scope
@@ -971,7 +1055,7 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
                 }
             }
         }
-        for rule in active(&rules).filter(|r| r.level() == Level::Recall) {
+        for rule in active(&rules).filter(|r| recalled_by_scope(r)) {
             let scoped = !(rule.scope.paths.is_empty() && rule.scope.tools.is_empty());
             if scoped
                 && (rule.scope.paths.is_empty() || rel.is_some())
@@ -1280,6 +1364,35 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     }
     let tool = raw["tool_name"].as_str().unwrap_or("").to_string();
     let input = &raw["tool_input"];
+    // Under pipefail (see PIPEFAIL_LINE) two exits are normal, not failures:
+    // 141, a reader such as head closed the pipe early; and 1 from a command
+    // that is one pipeline with a grep-family stage (or a lone grep), which
+    // is grep finding no match. With pipefail
+    // gate cannot tell which stage returned the 1, so a real exit 1 of
+    // another stage in such a pipeline is not recorded either (accepted).
+    let first_line = raw["error"].as_str().and_then(|e| e.lines().next());
+    if tool == "Bash" && first_line == Some("Exit code 141") {
+        return Ok(ans);
+    }
+    if tool == "Bash"
+        && first_line == Some("Exit code 1")
+        && let Some(command) = input["command"].as_str()
+        && has_grep_stage(command)
+    {
+        return Ok(ans);
+    }
+    // gate's own commands (through this plugin's launcher, not any binary
+    // named gate) report their errors themselves, with the fix; they teach
+    // nothing about the project.
+    if tool == "Bash"
+        && let Some(command) = input["command"].as_str()
+        && guard::starts_with_launcher(command, &ctx.launcher)
+        && let Ok(invs) = shell::parse(command, &std::env::vars().collect())
+        && !invs.is_empty()
+        && guard::gate_calls(&invs).len() == invs.len()
+    {
+        return Ok(ans);
+    }
     let call = input["command"]
         .as_str()
         .or(input["file_path"].as_str())
@@ -1301,6 +1414,30 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     };
     ctx.state().add_failure(failure)?;
     Ok(ans)
+}
+
+/// A pipeline stage runs grep, egrep, fgrep, rg or `git grep` (from the
+/// tree-sitter parse, not the text). A command gate cannot parse has none.
+/// A lone grep (`grep x f`) counts too: its exit 1 is "no match" as well.
+fn has_grep_stage(command: &str) -> bool {
+    let env: Env = std::env::vars().collect();
+    let is_grep = |inv: &Invocation| {
+        let name = inv.binary.rsplit('/').next().unwrap_or(&inv.binary);
+        matches!(name, "grep" | "egrep" | "fgrep" | "rg")
+            || (name == "git" && inv.args.iter().find(|a| !a.starts_with('-')).map(String::as_str) == Some("grep"))
+    };
+    if let Ok(invs) = shell::parse(command, &env)
+        && invs.len() == 1
+        && is_grep(&invs[0])
+    {
+        return true;
+    }
+    // Only a command that is one pipeline: in `make build && ls | grep x`
+    // the exit 1 may be make's.
+    matches!(
+        shell::single_pipeline_stages(command, &env),
+        Ok(Some(stages)) if stages.iter().flatten().any(is_grep)
+    )
 }
 
 fn trim(s: &str, max: usize) -> String {
@@ -1368,8 +1505,9 @@ fn stop(ctx: &mut Ctx) -> Result<Answer> {
             "gate: before you stop: Did the operator set a rule or make a decision this turn that should hold \
              beyond it? If so, save it: `{l} persist --session {session} <<'EOF'` with rule = \"...\" and \
              why = \"...\" (add [scope] or [[violation]] when it applies only to some files or commands), then `EOF`. \
+             {FORBID} \
              Before saving, read the whole CLAUDE.md and the rules gate has shown you: if the new rule replaces or \
-             contradicts one, list that rule's id in supersedes = [\"...\"]. If the operator corrected a breach of an \
+             contradicts one, list that rule's id in supersedes = [\"...\"]. {HAND_WRITTEN} If the operator corrected a breach of an \
              existing rule, report it as a gate violation instead: `{l} violation <id> --session {session}`. \
              If there is nothing to keep, run `{l} persist --none --session {session}`."
         ));
