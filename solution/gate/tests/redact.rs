@@ -73,11 +73,11 @@ fn dotenv_values_are_redacted_anywhere() {
     let dir = tempfile::tempdir().unwrap();
     let secret = format!("pw-{}", alnum(12, 7));
     fs::write(dir.path().join(".env"), format!("DB_PASSWORD={secret}\nDEBUG=true\n")).unwrap();
-    fs::write(dir.path().join(".env.local"), "OTHER='quoted-value-123'\n").unwrap();
+    fs::write(dir.path().join(".env.local"), "OTHER='quoted-vqlux-1234'\n").unwrap();
     let r = Redactor::new(dir.path()).unwrap();
-    let out = r.redact(&format!("connect with {secret} and quoted-value-123, debug true"));
+    let out = r.redact(&format!("connect with {secret} and quoted-vqlux-1234, debug true"));
     assert!(!out.text.contains(&secret), "{:?}", out.text);
-    assert!(!out.text.contains("quoted-value-123"), "{:?}", out.text);
+    assert!(!out.text.contains("quoted-vqlux-1234"), "{:?}", out.text);
     assert!(out.hits.iter().any(|h| h == "dotenv"), "{:?}", out.hits);
     // Operator ruling 2026-12-04 (key list): DEBUG=true is plain.
     assert!(out.text.ends_with("debug true"), "plain .env values are not secrets: {:?}", out.text);
