@@ -16,11 +16,12 @@
 #     operator sees; 2 would erase the prompt or loop the Stop hook)
 #   anything else (gate persist, doctor, ...): the binary's own status (with
 #     the message only when it was killed), or 2 when it could not run.
-# When the binary cannot start at all (none for this platform, not
-# executable, exec failure), a hook fails the same way only if the project has
-# rules (.claude/gate/rules/*.toml). With no rules there is nothing to
-# enforce: it exits 0 and tells the operator through a systemMessage, so a
-# missing binary never blocks every tool call in a project without rules.
+# All of this holds for hooks only when the project has rules
+# (.claude/gate/rules/*.toml). With no rules there is nothing to enforce: a
+# binary that cannot start (none for this platform, not executable, exec
+# failure) or that crashes makes the hook exit 0 and tell the operator through
+# a systemMessage, so it never blocks every tool call in a project without
+# rules.
 # stdin, stdout and the binary's own exit codes 0 and 2 pass through unchanged.
 
 self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || {
@@ -29,6 +30,7 @@ self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || {
 }
 GATE_LAUNCHER="$self_dir/$(basename -- "$0")"
 export GATE_LAUNCHER
+hint="run '$GATE_LAUNCHER doctor'"
 
 case "$1:$2" in
     hook:pre-tool-use | hook:post-tool-use | hook:post-tool-use-failure) fail_status=2 ;;
@@ -40,7 +42,7 @@ what="gate $*"
 [ "$1" = hook ] && what="gate hook $2"
 
 fail() {
-    echo "gate: FAILED: $what: $1. gate did not check this step; run '$GATE_LAUNCHER doctor'." >&2
+    echo "gate: FAILED: $what: $1. gate did not check this step; $hint." >&2
     exit "${fail_status:-${2:-2}}"
 }
 
@@ -57,6 +59,7 @@ cannot_start() {
         printf '{"systemMessage":"gate: FAILED: %s; rules are not enforced in this project (none exist yet). See the README."}\n' "$1"
         exit 0
     fi
+    hint="see the README for how to get or build the gate binary" # doctor needs the binary too
     fail "$1"
 }
 
@@ -87,9 +90,14 @@ case $status in
     126 | 127) cannot_start "the binary for $os-$arch could not be started (exit $status)" ;;
 esac
 if [ "$status" -gt 128 ]; then
-    fail "the binary was killed by signal $((status - 128)) (exit $status)" "$status"
-fi
-if [ -z "$fail_status" ]; then
+    reason="the binary was killed by signal $((status - 128)) (exit $status)"
+elif [ -z "$fail_status" ]; then
     exit "$status" # a command's own error, which it has reported itself
+else
+    reason="the binary exited with status $status"
 fi
-fail "the binary exited with status $status" "$status"
+if [ -n "$fail_status" ] && ! rules_exist; then
+    printf '{"systemMessage":"gate: FAILED: %s: %s; rules are not enforced in this project (none exist yet). This is a bug in gate: please report it."}\n' "$what" "$reason"
+    exit 0
+fi
+fail "$reason" "$status"
