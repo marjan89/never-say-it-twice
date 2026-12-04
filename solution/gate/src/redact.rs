@@ -46,6 +46,18 @@ const REGEX_SIZE_LIMIT: usize = 1 << 28;
 /// keyword prefilter would skip a real match: these always run (gitleaks
 /// itself skips them). The unit test `keyword_prefilter_is_sound` derives this
 /// list from the regexes and fails when it is out of date.
+/// The gitleaks rule whose keywords, allowlists, value length and entropy
+/// threshold decide which `.env*` values are secrets (operator ruling
+/// 2026-12-04, key list).
+const GENERIC_RULE: &str = "generic-api-key";
+
+/// See `Redactor::generic_criteria`.
+struct Generic<'a> {
+    rule: &'a Rule,
+    entropy: f64,
+    min_len: usize,
+}
+
 const KEYWORDS_NOT_REQUIRED: &[&str] = &[
     "airtable-personnal-access-token",
     "facebook-access-token",
@@ -92,8 +104,15 @@ impl Redactor {
     /// are redacted wherever they appear.
     pub fn with_env(project_root: &Path, env: impl IntoIterator<Item = (String, String)>) -> anyhow::Result<Redactor> {
         let (rules, global_allowlist) = load_gitleaks()?;
+        let mut redactor = Redactor { rules, global_allowlist, known: vec![], known_search: None, warnings: vec![] };
+        let generic = redactor.generic_criteria()?;
         let mut warnings = vec![];
-        let mut values = secret_file_values(project_root, &mut warnings)?;
+        let mut values = vec![];
+        for (id, key, value) in secret_file_values(project_root, &mut warnings)? {
+            if id != "dotenv" || redactor.is_dotenv_secret(key.as_deref().unwrap_or(""), &value, &generic) {
+                values.push((id, key, value));
+            }
+        }
         for (name, value) in env {
             let keep = match secret_name_strength(&name) {
                 SecretName::Strong => !is_trivial_value(&value) && !looks_like_path(&value),
@@ -101,12 +120,84 @@ impl Redactor {
                 SecretName::No => false,
             };
             if keep {
-                values.push(("env", value));
+                values.push(("env", None, value));
             }
         }
-        let known = known_forms(values);
-        let known_search = KnownSearch::new(&known)?;
-        Ok(Redactor { rules, global_allowlist, known, known_search, warnings })
+        redactor.known = known_forms(values);
+        redactor.known_search = KnownSearch::new(&redactor.known)?;
+        redactor.warnings = warnings;
+        Ok(redactor)
+    }
+
+    /// The keys of the `.env*` secrets that occur in `text` (as `redact`
+    /// finds them, encoded forms included), for callers that must refuse
+    /// rather than redact: a rule matcher holding a secret would silently
+    /// stop matching once redacted.
+    pub fn dotenv_keys_in(&self, text: &str) -> Vec<String> {
+        let mut keys: Vec<String> = vec![];
+        let Some(search) = &self.known_search else { return keys };
+        for (_, _, i) in search.find_all(text) {
+            if let Some(key) = &self.known[i].key
+                && !keys.contains(key)
+            {
+                keys.push(key.clone());
+            }
+        }
+        keys
+    }
+
+    /// What gitleaks' generic-api-key rule says, read from the embedded
+    /// config: its keywords, its allowlists and stopwords, the shortest value
+    /// its regex takes and its entropy threshold. Missing is an error:
+    /// without them no `.env*` value can be judged.
+    fn generic_criteria(&self) -> anyhow::Result<Generic<'_>> {
+        let rule = self
+            .rules
+            .iter()
+            .find(|r| r.id == GENERIC_RULE)
+            .ok_or_else(|| anyhow::anyhow!("rules/gitleaks.toml has no {GENERIC_RULE} rule: cannot judge .env values"))?;
+        let entropy = rule.entropy.ok_or_else(|| anyhow::anyhow!("rules/gitleaks.toml: {GENERIC_RULE} has no entropy: cannot judge .env values"))?;
+        anyhow::ensure!(!rule.keywords.is_empty(), "rules/gitleaks.toml: {GENERIC_RULE} has no keywords: cannot judge .env values");
+        // The value part of the regex: `[\w.=-]{10,150}`.
+        let src = rule.regex_src.as_deref().unwrap_or("");
+        let min_len = Regex::new(r"\[\\w\.=-\]\{(\d+),")
+            .expect("min-length regex compiles")
+            .captures(src)
+            .and_then(|c| c[1].parse().ok())
+            .ok_or_else(|| anyhow::anyhow!("rules/gitleaks.toml: no value length in the {GENERIC_RULE} regex: cannot judge .env values"))?;
+        Ok(Generic { rule, entropy, min_len })
+    }
+
+    /// Operator ruling 2026-12-04 (key list), for one `.env*` line
+    /// `KEY=value`:
+    /// 1. a gitleaks rule matches `KEY=value`: secret;
+    /// 2. else the key holds a generic-api-key keyword (`key`, `token`,
+    ///    `password`, `auth`, ...): secret at any length, unless the value is
+    ///    trivial (a boolean word, a number, a placeholder) or let through by
+    ///    the global allowlist, generic-api-key's allowlist on the whole
+    ///    `KEY=value` (`KEY_ID`, `PUBLIC_KEY`, ...) or its stopwords;
+    /// 3. else secret when the value is at least as long and as random as
+    ///    generic-api-key requires;
+    /// 4. else plain.
+    ///
+    /// Step 2 leaves out generic-api-key's allowlist on the value's shape
+    /// (`^[a-zA-Z_.-]+$`, letters only): with it `DB_PASSWORD=test` would be
+    /// plain, and the ruling says it is a secret.
+    fn is_dotenv_secret(&self, key: &str, value: &str, generic: &Generic) -> bool {
+        let line = format!("{key}={value}");
+        let mut spans = vec![];
+        self.gitleaks_spans(&line, &mut spans);
+        if !spans.is_empty() {
+            return true;
+        }
+        let folded_key = fold(key);
+        if generic.rule.keywords.iter().any(|k| folded_key.contains(k.as_str())) {
+            let found = Found { text: &line, secret: value, whole: &line, start: 0, end: line.len() };
+            let trivial = is_number(value) || is_bool_word(value) || is_placeholder(value);
+            let allowed = self.global_allowlist.allows(&found) || generic.rule.allowlists.iter().any(|a| a.allows_by_name_or_stopword(&found));
+            return !trivial && !allowed;
+        }
+        value.chars().count() >= generic.min_len && shannon_entropy(value) >= generic.entropy
     }
 
     /// Searches for secret files that stopped early (a huge tree without
@@ -190,8 +281,8 @@ impl Redactor {
 
     fn known_spans(&self, text: &str, spans: &mut Vec<Span>) {
         let Some(search) = &self.known_search else { return };
-        for (start, end, id) in search.find_all(text) {
-            spans.push(Span { start, end, id: id.to_string() });
+        for (start, end, i) in search.find_all(text) {
+            spans.push(Span { start, end, id: self.known[i].id.to_string() });
         }
         // A known value hidden inside base64, e.g. `Basic base64(user:pass)`.
         // A long value is looked for in the raw bytes; any value, short ones
@@ -204,7 +295,7 @@ impl Redactor {
             let in_text = || {
                 let decoded = std::str::from_utf8(&decoded).ok()?;
                 let printable = decoded.chars().all(|c| !c.is_control() || c.is_whitespace());
-                if printable { search.find_all(decoded).first().map(|(_, _, id)| *id) } else { None }
+                if printable { search.find_all(decoded).first().map(|(_, _, i)| self.known[*i].id) } else { None }
             };
             if let Some(id) = in_bytes.or_else(in_text) {
                 spans.push(Span { start: token.start(), end: token.end(), id: id.to_string() });
@@ -370,7 +461,18 @@ impl Allowlist {
 
     /// Whether this allowlist lets the finding through (not a secret).
     fn allows(&self, f: &Found) -> bool {
-        let has_regexes = !self.regex_srcs.is_empty();
+        self.allows_with(f, true)
+    }
+
+    /// As `allows`, without regexes on the secret itself: for a `.env*`
+    /// value under a keyword key, whose shape alone does not make it plain.
+    fn allows_by_name_or_stopword(&self, f: &Found) -> bool {
+        self.allows_with(f, false)
+    }
+
+    fn allows_with(&self, f: &Found, secret_regexes: bool) -> bool {
+        let on_secret = self.target.unwrap_or(Target::Secret) == Target::Secret;
+        let has_regexes = !self.regex_srcs.is_empty() && (secret_regexes || !on_secret);
         let has_stopwords = !self.stopwords.is_empty();
         if !has_regexes && !has_stopwords {
             return false;
@@ -1033,6 +1135,8 @@ struct Known {
     glued: bool,
     /// Long enough to look for in the raw bytes of a base64 token.
     long: bool,
+    /// The `.env*` key the value came from.
+    key: Option<String>,
 }
 
 /// Directories never searched for secret files.
@@ -1148,7 +1252,8 @@ fn walk_secret_files(root: &Path, warnings: &mut Vec<String>) -> anyhow::Result<
 
 /// Values from `.env*` files, `.npmrc` auth tokens and `.pgpass` passwords.
 /// A secret file that exists but cannot be read is an error.
-fn secret_file_values(root: &Path, warnings: &mut Vec<String>) -> anyhow::Result<Vec<(&'static str, String)>> {
+/// Each as (source id, `.env*` key, value); `.env*` values are judged by the caller.
+fn secret_file_values(root: &Path, warnings: &mut Vec<String>) -> anyhow::Result<Vec<(&'static str, Option<String>, String)>> {
     let mut values = vec![];
     for path in secret_files(root, warnings)? {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -1160,20 +1265,20 @@ fn secret_file_values(root: &Path, warnings: &mut Vec<String>) -> anyhow::Result
         };
         let content = String::from_utf8_lossy(&content);
         match kind {
-            "dotenv" => values.extend(dotenv_values(&content).into_iter().map(|v| ("dotenv", v))),
-            "npmrc" => values.extend(npmrc_values(&content).into_iter().map(|v| ("npmrc", v))),
-            _ => values.extend(pgpass_values(&content).into_iter().map(|v| ("pgpass", v))),
+            "dotenv" => values.extend(dotenv_values(&content).into_iter().map(|(k, v)| ("dotenv", Some(k), v))),
+            "npmrc" => values.extend(npmrc_values(&content).into_iter().map(|v| ("npmrc", None, v))),
+            _ => values.extend(pgpass_values(&content).into_iter().map(|v| ("pgpass", None, v))),
         }
     }
     Ok(values)
 }
 
 /// `KEY=value` lines (with optional `export`, quotes, multi-line double
-/// quotes and inline comments). Every value counts, whatever its key and
-/// length (operator ruling 2026-12-04): `PORT=3000` makes `3000` a secret.
-/// Only an empty value, or one of spaces only, has nothing to redact.
-/// The lines of a multi-line value (a PEM key) also count one by one.
-fn dotenv_values(content: &str) -> Vec<String> {
+/// quotes and inline comments), as (key, value). Every non-empty value is
+/// returned; which are secrets is decided by `Redactor::is_dotenv_secret`.
+/// The lines of a multi-line value (a PEM key) are also returned one by one,
+/// each under the same key.
+fn dotenv_values(content: &str) -> Vec<(String, String)> {
     let mut out = vec![];
     let mut lines = content.lines();
     while let Some(line) = lines.next() {
@@ -1213,9 +1318,9 @@ fn dotenv_values(content: &str) -> Vec<String> {
         };
         if !key.is_empty() && !value.trim().is_empty() {
             if value.contains('\n') {
-                out.extend(value.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("-----")).map(String::from));
+                out.extend(value.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("-----")).map(|l| (key.to_string(), l.to_string())));
             }
-            out.push(value);
+            out.push((key.to_string(), value));
         }
     }
     out
@@ -1286,28 +1391,29 @@ fn pgpass_values(content: &str) -> Vec<String> {
 }
 
 /// Each value plus its URL-encoded and JSON-escaped forms.
-fn known_forms(values: Vec<(&'static str, String)>) -> Vec<Known> {
+fn known_forms(values: Vec<(&'static str, Option<String>, String)>) -> Vec<Known> {
     let mut out: Vec<Known> = vec![];
     let mut seen = std::collections::HashSet::new();
-    let mut add = |out: &mut Vec<Known>, form: String, id, raw, glued, long| {
+    let mut add = |out: &mut Vec<Known>, form: String, id, raw, glued, long, key: &Option<String>| {
         if !form.is_empty() && seen.insert(form.clone()) {
-            out.push(Known { form, id, raw, glued, long });
+            out.push(Known { form, id, raw, glued, long, key: key.clone() });
         }
     };
-    // `.env*` values count at any length (operator ruling 2026-12-04);
-    // other sources only when long enough (see `worth_matching_anywhere`).
+    // `.env*` values arrive already judged secret (see
+    // `Redactor::is_dotenv_secret`) and count at any length; other sources
+    // only when long enough (see `worth_matching_anywhere`).
     let counts = |id: &str, v: &str| (id == "dotenv" && !v.trim().is_empty()) || worth_matching_anywhere(v);
-    for (id, value) in values.into_iter().filter(|(id, v)| counts(id, v)) {
+    for (id, key, value) in values.into_iter().filter(|(id, _, v)| counts(id, v)) {
         // A real token (12+ random-looking chars) is found even when glued to
         // other text (`tok_<value>`); a word-like value only as its own token.
         let glued = value.chars().count() >= 12 && looks_random(&value);
         let long = worth_matching_anywhere(&value);
         let json = serde_json::to_string(&value).expect("a string serializes");
-        add(&mut out, value.clone(), id, true, glued, long);
-        add(&mut out, json[1..json.len() - 1].to_string(), id, false, glued, long);
-        add(&mut out, percent_encode(&value, false, true), id, false, glued, long);
-        add(&mut out, percent_encode(&value, false, false), id, false, glued, long);
-        add(&mut out, percent_encode(&value, true, true), id, false, glued, long);
+        add(&mut out, value.clone(), id, true, glued, long, &key);
+        add(&mut out, json[1..json.len() - 1].to_string(), id, false, glued, long, &key);
+        add(&mut out, percent_encode(&value, false, true), id, false, glued, long, &key);
+        add(&mut out, percent_encode(&value, false, false), id, false, glued, long, &key);
+        add(&mut out, percent_encode(&value, true, true), id, false, glued, long, &key);
     }
     // Longest forms first; the raw values are what base64 tokens are checked for.
     out.sort_by(|a, b| b.raw.cmp(&a.raw).then(b.form.len().cmp(&a.form.len())));
@@ -1324,7 +1430,8 @@ fn known_forms(values: Vec<(&'static str, String)>) -> Vec<Known> {
 #[derive(Debug)]
 struct KnownSearch {
     regex: Regex,
-    ids: std::collections::HashMap<String, &'static str>,
+    /// Form to its index in `Redactor::known`.
+    ids: std::collections::HashMap<String, usize>,
 }
 
 impl KnownSearch {
@@ -1349,19 +1456,19 @@ impl KnownSearch {
             .size_limit(256 << 20)
             .build()
             .map_err(|e| anyhow::anyhow!("cannot build the search for {} known secret values: {e}", known.len()))?;
-        let ids = known.iter().map(|k| (k.form.clone(), k.id)).collect();
+        let ids = known.iter().enumerate().map(|(i, k)| (k.form.clone(), i)).collect();
         Ok(Some(KnownSearch { regex, ids }))
     }
 
-    /// Every match as (start, end, id), overlapping ones too: the search
+    /// Every match as (start, end, index in `known`), overlapping ones too: the search
     /// starts again one character after each match start, so of "one two"
     /// and "two three" in "one two three" both are found.
-    fn find_all(&self, text: &str) -> Vec<(usize, usize, &'static str)> {
+    fn find_all(&self, text: &str) -> Vec<(usize, usize, usize)> {
         let mut out = vec![];
         let mut at = 0;
         while let Some(m) = self.regex.find_at(text, at) {
-            let id = self.ids.get(m.as_str()).copied().expect("every match is a known form");
-            out.push((m.start(), m.end(), id));
+            let i = self.ids.get(m.as_str()).copied().expect("every match is a known form");
+            out.push((m.start(), m.end(), i));
             at = m.start() + text[m.start()..].chars().next().map_or(1, char::len_utf8);
         }
         out
