@@ -418,3 +418,99 @@ fn broken_config_on_stop_never_loops() {
     assert!(!again.blocked_stop(), "{}", again.stdout);
     assert!(again.stdout.contains("gate failed"), "the operator still sees it: {}", again.stdout);
 }
+
+// ---- review of the engine chunk (reviewer-engine B2, B3, S1, S2, L2) ----
+
+#[test]
+fn a_vanished_store_is_restored_before_enforcing() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude/gate")).unwrap();
+    let out = p.bash("git push --force origin main");
+    assert_eq!(out.decision(), "deny", "{}", out.stdout);
+    assert!(out.system_message().contains("restored"), "{}", out.stdout);
+}
+
+#[test]
+fn short_ids_reach_the_right_state() {
+    let p = Project::new();
+    p.start_turn("you broke it again");
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let short = &R1[R1.len() - 8..];
+    assert_eq!(p.gate(&["violation", short], "", &[]).code, 0);
+    assert!(p.read(".claude/gate/state/counters.toml").contains(R1));
+    assert_eq!(p.gate(&["demote", short], "", &[]).code, 0);
+    assert!(!p.read(".claude/gate/state/counters.toml").contains(R1), "the real counter was cleared");
+}
+
+#[test]
+fn bypass_by_short_id_lets_one_call_through() {
+    let p = Project::new();
+    p.rule(R2, "No force pushes", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    assert_eq!(p.gate(&["bypass", &R2[R2.len() - 8..]], "", &[]).code, 0);
+    p.bash("git push -f origin main").passes();
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+}
+
+#[test]
+fn a_symlinked_claude_md_is_written_through() {
+    let p = Project::new();
+    p.write("AGENTS.md", "# Agents\n");
+    std::os::unix::fs::symlink("AGENTS.md", p.path("CLAUDE.md")).unwrap();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"Use pnpm\"\nwhy = \"lockfile\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.read("AGENTS.md").contains("Use pnpm"));
+    assert!(std::fs::symlink_metadata(p.path("CLAUDE.md")).unwrap().file_type().is_symlink(), "the link stays");
+}
+
+#[test]
+fn a_claude_md_link_out_of_the_project_fails_loud() {
+    let p = Project::new();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("x.md"), "").unwrap();
+    std::os::unix::fs::symlink(outside.path().join("x.md"), p.path("CLAUDE.md")).unwrap();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"Use pnpm\"\nwhy = \"lockfile\"\n", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains("outside the project"), "{}", out.stderr);
+    assert_eq!(std::fs::read_to_string(outside.path().join("x.md")).unwrap(), "");
+}
+
+#[test]
+fn ignored_files_count_as_present() {
+    let p = Project::new();
+    p.write(".gitignore", ".env\nbuild/\n");
+    p.write(".env", "PORT=1\n");
+    p.write("build/out.js", "");
+    p.rule(R1, "Keep .env out of git", "[scope]\ntriggers = [\"env\"]\nanchors = [\"build/**\"]\n[[end]]\npath = \".env\"\nevent = \"deleted\"\n");
+    p.hook_ok("session-start", "session_start", json!({}));
+    let file = p.rule_file(R1);
+    assert!(!file.contains("status = \"ended\"") && !file.contains("status = \"stale\""), "{file}");
+}
+
+#[test]
+fn old_failures_of_other_sessions_are_cleared() {
+    let p = Project::new();
+    p.hook_ok("session-start", "session_start", json!({}));
+    let old = json!({"session": "other", "tool": "Bash", "call": "x", "error": "e", "at": "2020-01-01T00:00:00Z"});
+    let fresh = json!({"session": "other2", "tool": "Bash", "call": "y", "error": "e", "at": chrono::Utc::now().to_rfc3339()});
+    p.write(".claude/gate/state/failures.jsonl", &format!("{old}\n{fresh}\n"));
+    p.hook_ok("stop", "stop", json!({}));
+    let left = p.read(".claude/gate/state/failures.jsonl");
+    assert!(!left.contains("\"other\"") && left.contains("other2"), "{left}");
+}
+
+#[test]
+fn incomplete_secret_search_is_loud() {
+    let p = Project::new();
+    std::fs::remove_dir_all(p.path(".git")).unwrap();
+    p.write("a/b/c/d/e/f/g/h/i.txt", "");
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.context().contains("secret-file search was incomplete"), "{}", out.stdout);
+    assert!(out.system_message().contains("incomplete"), "{}", out.stdout);
+    let doctor = p.gate(&["doctor"], "", &[]);
+    assert!(doctor.stdout.contains("WARN"), "{}", doctor.stdout);
+}

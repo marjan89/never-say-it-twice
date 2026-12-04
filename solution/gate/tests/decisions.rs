@@ -197,3 +197,107 @@ fn hooks_cannot_be_disabled_through_settings() {
     let ok = p.hook("pre-tool-use", "pre_tool_use_write", json!({"tool_input": {"file_path": settings, "content": "{}"}}));
     ok.passes();
 }
+
+// ---- review of the engine chunk (reviewer-engine B1, S3, S4, L1) ----
+
+#[test]
+fn backticks_in_an_unquoted_heredoc_are_never_allowed() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let cmd = format!("{} persist --session {SESSION} <<EOF\nrule = \"r\"\nwhy = \"`rm -rf .claude/gate`\"\nEOF", launcher(&p));
+    let out = p.bash(&cmd);
+    assert_eq!(out.decision(), "deny", "{}", out.stdout);
+}
+
+#[test]
+fn a_quoted_heredoc_persist_is_allowed() {
+    let p = Project::new();
+    let cmd = format!("{} persist --session {SESSION} <<'EOF'\nrule = \"Keep `.claude/gate` committed\"\nwhy = \"$HOME is not ours\"\nEOF", launcher(&p));
+    assert_eq!(p.bash(&cmd).decision(), "allow");
+}
+
+#[test]
+fn interpreters_and_dot_globs_cannot_remove_the_store() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    for cmd in ["python3 -c \"import shutil; shutil.rmtree('.claude/gate')\"", "rm -rf .*", "rm -rf .c*"] {
+        assert_eq!(p.bash(cmd).decision(), "deny", "{cmd}");
+    }
+    p.bash("rm -rf build/*").passes();
+}
+
+#[test]
+fn turning_gate_off_through_enabled_plugins_asks() {
+    let p = Project::new();
+    let settings = p.path(".claude/settings.json");
+    let w = p.hook("pre-tool-use", "pre_tool_use_write", json!({"tool_input": {"file_path": settings, "content": "{\"enabledPlugins\": {\"gate@x\": false}}"}}));
+    assert_eq!(w.decision(), "ask");
+    assert_eq!(p.bash("jq '.enabledPlugins[\"gate@x\"]=false' s > .claude/settings.json").decision(), "ask");
+}
+
+#[test]
+fn broke_and_keep_are_cues_on_their_own() {
+    for prompt in ["that broke the build", "keep files short"] {
+        let p = Project::new();
+        p.start_turn(prompt);
+        assert!(p.hook("stop", "stop", json!({})).blocked_stop(), "{prompt}");
+    }
+}
+
+// ---- operator decisions on uncertain calls and loudness ----
+
+fn uncertain_push(mode: &str) -> Out {
+    let p = Project::new();
+    p.hook_ok("session-start", "session_start", json!({}));
+    let cfg = p.read(".claude/gate/config.toml").replace("fail_mode = \"closed\"", &format!("fail_mode = \"{mode}\""));
+    p.write(".claude/gate/config.toml", &cfg);
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.bash("git push $(cat flags) origin")
+}
+
+#[test]
+fn uncertain_argument_fails_closed_with_the_hint_and_tells_the_operator() {
+    let out = uncertain_push("closed");
+    assert_eq!(out.decision(), "deny");
+    assert!(out.reason().contains("Push to a branch") && out.reason().contains("write it literally"), "{}", out.reason());
+    assert!(out.system_message().contains("could not tell"), "{}", out.stdout);
+}
+
+#[test]
+fn uncertain_argument_fails_open_loudly() {
+    let out = uncertain_push("open");
+    out.passes();
+    assert!(out.context().contains("write it literally"), "{}", out.stdout);
+    assert!(out.system_message().contains("fail open") && out.system_message().contains(R1), "{}", out.stdout);
+}
+
+#[test]
+fn soft_deny_and_promotion_reach_the_operator() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let deny = p.bash("git push -f origin main");
+    assert!(deny.system_message().contains(R1), "{}", deny.stdout);
+    p.bash("git push -f origin main").passes();
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+    let promoted = p.bash("git push -f origin main");
+    assert!(promoted.system_message().contains("hard"), "{}", promoted.stdout);
+}
+
+#[test]
+fn unknown_program_is_loud_to_the_operator() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let out = p.bash("$(which git) push -f origin main");
+    assert!(out.system_message().contains("could not tell which program"), "{}", out.stdout);
+}
+
+// ---- read-only substitutions (operator steer: resolved from git's files) ----
+
+#[test]
+fn current_branch_substitution_is_checked_as_its_value() {
+    let p = Project::new();
+    p.rule(R1, "Never push to main", "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\", \"push\"]\nargs_any = [\"main\"]\nhint = \"Push a branch\"\n");
+    assert_eq!(p.bash("git push origin \"$(git branch --show-current)\"").decision(), "deny");
+    p.git(&["checkout", "-qb", "feature"]);
+    p.bash("git push origin \"$(git branch --show-current)\"").passes();
+}
