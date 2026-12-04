@@ -63,9 +63,7 @@ fn require_session(session: Option<&str>, store: &Store) -> Result<(String, stat
 }
 
 fn rule_or_fail<'a>(rules: &'a store::Rules, id: &str) -> Result<&'a Rule> {
-    rules
-        .get(id)
-        .ok_or_else(|| anyhow!("no active rule file with id {id} in .claude/gate/rules/"))
+    rules.find(id)
 }
 
 fn report_planned(store: &Store, out: &mut Outcome) {
@@ -190,6 +188,16 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
     );
     provenance.insert("source".into(), toml::Value::String(source));
     table.insert("provenance".into(), toml::Value::Table(provenance));
+    // supersedes may name rules by the short id CLAUDE.md shows.
+    let rules = store.load_rules()?;
+    if let Some(toml::Value::Array(old)) = table.get_mut("supersedes") {
+        for entry in old.iter_mut() {
+            let toml::Value::String(given) = entry else {
+                bail!("supersedes holds rule ids as strings");
+            };
+            *given = rules.find(given)?.id.clone();
+        }
+    }
     let mut rule = Rule::from_toml(&toml::to_string(&table)?).map_err(|e| anyhow!("{e}"))?;
 
     // End conditions and anchors are checked against the project as it is now (triage 22).
@@ -230,7 +238,6 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
         }
     }
 
-    let rules = store.load_rules()?;
     let mut replaced = vec![];
     for old in &rule.supersedes {
         let old_rule = rule_or_fail(&rules, old)?;

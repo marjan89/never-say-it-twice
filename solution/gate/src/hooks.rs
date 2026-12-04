@@ -732,7 +732,7 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
                 call.args
                     .iter()
                     .find(|a| !a.starts_with('-'))
-                    .is_none_or(|id| rules.get(id).is_none_or(gated))
+                    .is_none_or(|id| rules.find(id).map_or(true, gated))
             };
             if OPERATOR_COMMANDS.contains(&call.subcommand.as_str())
                 || (call.subcommand == "end" && gated_target())

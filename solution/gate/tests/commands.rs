@@ -90,7 +90,52 @@ fn persist_general_rule_renders_claude_md_block() {
     assert!(md.contains("## Managed rules section start. Managed by `gate`, do not edit by hand >>"), "{md}");
     assert!(md.contains("<< Managed rules section end"), "{md}");
     let id = &saved_ids(&p)[0];
-    assert!(md.contains(&format!("[{id}] Use pnpm, not npm — lockfile")), "{md}");
+    let short = &id[id.len() - 8..];
+    assert!(md.contains(&format!("[{short}] Use pnpm, not npm — lockfile")), "{md}");
+}
+
+#[test]
+fn short_ids_are_distinct_and_resolve() {
+    let p = Project::new();
+    p.start_turn("x");
+    for rule in ["Use pnpm", "Use node 22"] {
+        assert_eq!(p.gate(&["persist"], &format!("rule = \"{rule}\"\nwhy = \"w\"\n"), &[]).code, 0);
+    }
+    let ids = saved_ids(&p);
+    let shorts: Vec<&str> = ids.iter().map(|id| &id[id.len() - 8..]).collect();
+    assert_ne!(shorts[0], shorts[1], "saved within one second: {ids:?}");
+    let md = p.read("CLAUDE.md");
+    assert!(md.contains(&format!("[{}]", shorts[0])) && md.contains(&format!("[{}]", shorts[1])), "{md}");
+    let out = p.gate(&["end", shorts[0], "--reason", "moved to bun"], "", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.rule_file(&ids[0]).contains("status = \"ended\""));
+    assert!(!p.rule_file(&ids[1]).contains("status = \"ended\""));
+}
+
+#[test]
+fn ambiguous_or_short_id_suffix_fails_loud() {
+    let p = Project::new();
+    let (a, b) = ("0193a2f4-0000-7000-8000-aaaa22223333", "0193a2f4-0000-7000-8000-bbbb22223333");
+    p.rule(a, "a", "");
+    p.rule(b, "b", "");
+    let out = p.gate(&["stale", "22223333"], "", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains(a) && out.stderr.contains(b), "lists the candidates: {}", out.stderr);
+    assert!(!p.rule_file(a).contains("stale") && !p.rule_file(b).contains("stale"));
+    let out = p.gate(&["stale", "0001"], "", &[]);
+    assert_ne!(out.code, 0);
+    assert!(out.stderr.contains("8"), "{}", out.stderr);
+}
+
+#[test]
+fn supersedes_accepts_a_short_id() {
+    let p = Project::new();
+    p.start_turn("x");
+    p.rule(R1, "Use npm", "");
+    let short = &R1[R1.len() - 8..];
+    let out = p.gate(&["persist"], &format!("rule = \"Use pnpm\"\nwhy = \"w\"\nsupersedes = [\"{short}\"]\n"), &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(!p.exists(&p.rule_path(R1)));
 }
 
 #[test]

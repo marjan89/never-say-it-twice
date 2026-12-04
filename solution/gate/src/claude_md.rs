@@ -25,7 +25,7 @@ pub fn path(root: &Path, config: &Config) -> PathBuf {
     }
 }
 
-/// `- [id] rule — why (who, date)`; newlines folded so one rule is one line.
+/// `- [short id] rule — why (who, date)`; newlines folded so one rule is one line.
 pub fn line(rule: &Rule) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
     let date = rule
@@ -36,7 +36,7 @@ pub fn line(rule: &Rule) -> String {
         .unwrap_or_default();
     format!(
         "- [{}] {} — {} ({}, {})",
-        rule.id,
+        rule.short_id(),
         flat(&rule.rule),
         flat(&rule.why),
         flat(&rule.provenance.who),

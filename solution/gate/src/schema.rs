@@ -286,9 +286,11 @@ impl Rule {
             && s.commands.is_empty())
     }
 
-    /// The first 8 characters of the id, as shown in CLAUDE.md.
+    /// The last 8 hex digits of the id, as shown in CLAUDE.md. Not the first
+    /// 8: in a uuid v7 those are timestamp bits shared by every rule saved
+    /// within about a minute; the last 8 are random.
     pub fn short_id(&self) -> &str {
-        self.id.get(..8).unwrap_or(&self.id)
+        &self.id[self.id.len().saturating_sub(8)..]
     }
 }
 

@@ -86,6 +86,30 @@ impl Rules {
         self.rules.iter().find(|r| r.id == id)
     }
 
+    /// The rule a command names: its full id, or a unique suffix of at least
+    /// 8 hex digits (the short id CLAUDE.md shows). Fails loud otherwise,
+    /// listing the candidates of an ambiguous suffix.
+    pub fn find(&self, given: &str) -> Result<&Rule> {
+        let given = given.trim().to_lowercase();
+        if let Some(rule) = self.get(&given) {
+            return Ok(rule);
+        }
+        let digits = given.chars().filter(|c| c.is_ascii_hexdigit()).count();
+        if digits < 8 || !given.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            bail!("no rule with id {given} in .claude/gate/rules/ (give the full id or its last 8 or more hex digits)");
+        }
+        let found: Vec<&Rule> = self.rules.iter().filter(|r| r.id.ends_with(&given)).collect();
+        match found.as_slice() {
+            [one] => Ok(one),
+            [] => bail!("no rule with id {given} in .claude/gate/rules/"),
+            many => bail!(
+                "{given} matches {} rules; give more of the id: {}",
+                many.len(),
+                many.iter().map(|r| r.id.as_str()).collect::<Vec<_>>().join(", ")
+            ),
+        }
+    }
+
     /// One line per broken file, for loud messages.
     pub fn broken_report(&self) -> String {
         self.broken
