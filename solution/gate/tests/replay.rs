@@ -573,12 +573,12 @@ fn recorded_sessions_replay_the_same() {
 /// A local check only: REPLAY_GATE=<binary> replays the fixtures against
 /// another build (e.g. the one a recording was made with). It never passes:
 /// it fails with its result, naming the binary, so a green run can never
-/// stand for another build than this one. Without REPLAY_GATE it does nothing.
+/// stand for another build than this one. Ignored by default, so CI counts
+/// it as ignored, not as a pass; run with --ignored, REPLAY_GATE set.
 #[test]
+#[ignore = "local only: set REPLAY_GATE and run with --ignored"]
 fn recorded_sessions_replay_with_another_gate() {
-    let Some(gate) = std::env::var_os("REPLAY_GATE") else {
-        return;
-    };
+    let gate = std::env::var_os("REPLAY_GATE").expect("REPLAY_GATE=<gate binary> is not set");
     let gate = PathBuf::from(gate);
     let result = match replay_all(&fixtures(), &SCENARIOS, &gate) {
         Ok(summary) => summary,
