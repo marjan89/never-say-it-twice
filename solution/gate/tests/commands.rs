@@ -94,6 +94,34 @@ fn persist_general_rule_renders_claude_md_block() {
     assert!(md.contains(&format!("[{short}] Use pnpm, not npm — lockfile")), "{md}");
 }
 
+/// Real `claude -p` runs: "never run make deploy" saved with a violation
+/// block appeared nowhere until it was broken, so a new session learned of
+/// it only by reading .claude/gate. A project-wide gated rule is listed in
+/// the managed block, marked "(enforced)".
+#[test]
+fn a_project_wide_gated_rule_is_listed_as_enforced() {
+    let p = Project::new();
+    p.start_turn("never run make deploy");
+    let stdin = "rule = \"Never run make deploy\"\nwhy = \"all laptops at once\"\n\
+                 [[violation]]\ntool = \"Bash\"\ncommand = [\"make\", \"deploy\"]\nhint = \"use make stage\"\n";
+    assert_eq!(p.gate(&["persist"], stdin, &[]).code, 0);
+    let md = p.read("CLAUDE.md");
+    let id = &saved_ids(&p)[0];
+    let short = &id[id.len() - 8..];
+    assert!(md.contains(&format!("[{short}] (enforced) Never run make deploy — all laptops at once")), "{md}");
+    assert_eq!(md.matches("\n- [").count(), 1, "one line: {md}");
+}
+
+#[test]
+fn a_scoped_gated_rule_stays_out_of_claude_md() {
+    let p = Project::new();
+    p.start_turn("in src/ui never print");
+    let stdin = "rule = \"In src/ui never print\"\nwhy = \"kiosk\"\n[scope]\npaths = [\"src/ui/**\"]\n\
+                 [[violation]]\ntool = \"Edit\"\ncontent = 'print\\('\nhint = \"use log()\"\n";
+    assert_eq!(p.gate(&["persist"], stdin, &[]).code, 0);
+    assert!(!p.read_opt("CLAUDE.md").unwrap_or_default().contains("never print"));
+}
+
 #[test]
 fn short_ids_are_distinct_and_resolve() {
     let p = Project::new();

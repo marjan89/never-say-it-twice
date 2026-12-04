@@ -782,6 +782,15 @@ fn gated(rule: &Rule) -> bool {
     matches!(rule.level(), Level::Soft | Level::Hard)
 }
 
+/// Rules shown once per session when a call's scope matches: recall rules,
+/// and gated rules with a path or tool scope. Real claude -p runs showed a
+/// gated src/ui rule was otherwise seen only when broken. (A project-wide
+/// gated rule is in the CLAUDE.md block instead.)
+fn recalled_by_scope(rule: &Rule) -> bool {
+    rule.level() == Level::Recall
+        || (gated(rule) && !(rule.scope.paths.is_empty() && rule.scope.tools.is_empty()))
+}
+
 fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
     let (config, rules) = if ctx.store.in_use() {
@@ -948,7 +957,7 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
             }
         }
 
-        for rule in active(&rules).filter(|r| r.level() == Level::Recall) {
+        for rule in active(&rules).filter(|r| recalled_by_scope(r)) {
             let by_command = !rule.scope.commands.is_empty()
                 && rule
                     .scope
@@ -1030,7 +1039,7 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
                 }
             }
         }
-        for rule in active(&rules).filter(|r| r.level() == Level::Recall) {
+        for rule in active(&rules).filter(|r| recalled_by_scope(r)) {
             let scoped = !(rule.scope.paths.is_empty() && rule.scope.tools.is_empty());
             if scoped
                 && (rule.scope.paths.is_empty() || rel.is_some())
