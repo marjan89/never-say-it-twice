@@ -378,6 +378,70 @@ fn a_superseded_rule_stays_gone_when_persist_runs_without_plugin_data() {
     assert_ne!(ids[0], old);
 }
 
+/// The shadow is keyed by the project's path. A different repo at a reused
+/// path (a fresh clone of something else) must not get the old rules.
+#[test]
+fn rules_of_another_repo_at_the_same_path_are_not_restored() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".git")).unwrap();
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    p.git(&["init", "-q", "-b", "main"]);
+    p.write("README.md", "a different project\n");
+    p.git(&["add", "README.md"]);
+    p.git(&["commit", "-qm", "other init"]);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(!p.exists(&p.rule_path(R1)), "restored into another repo: {}", out.stdout);
+    assert!(out.system_message().contains("found rules from another project at this path"), "loud: {}", out.stdout);
+    assert!(out.context().contains("found rules from another project at this path"), "agent told: {}", out.stdout);
+    assert!(out.system_message().contains("gate prune"), "{}", out.stdout);
+    let prune = p.gate(&["prune"], "", &[]);
+    assert_eq!(prune.code, 0, "{}", prune.stderr);
+    assert!(prune.stdout.contains("of another project"), "{}", prune.stdout);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!out.stdout.contains("another project"), "cleared: {}", out.stdout);
+    assert!(!p.exists(&p.rule_path(R1)));
+}
+
+/// A shadow written by an older gate has no `repo` file: with the store
+/// gone gate cannot tell whose rules they are, so it restores nothing, loudly;
+/// with the store present a missing rule is restored as before.
+#[test]
+fn a_shadow_without_repo_file_is_trusted_only_while_the_store_has_rules() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.rule(R2, "Legacy needs care", "[scope]\ntriggers = [\"legacy\"]\n");
+    p.hook_ok("session-start", "session_start", json!({}));
+    let projects: Vec<_> = std::fs::read_dir(p.plugin_data().join("gate")).unwrap().flatten().collect();
+    assert_eq!(projects.len(), 1);
+    let meta = projects[0].path().join("repo");
+    assert!(meta.exists(), "gate writes the repo file");
+    std::fs::remove_file(&meta).unwrap();
+    std::fs::remove_file(p.path(&p.rule_path(R2))).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R2)), "store present: restored: {}", out.stdout);
+    std::fs::remove_file(&meta).unwrap();
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!p.exists(&p.rule_path(R1)), "store gone, owner unknown: {}", out.stdout);
+    assert!(out.system_message().contains("found rules from another project at this path (repo unknown)"), "{}", out.stdout);
+}
+
+/// The same repo with its store deleted (git clean -fdx) still gets it back.
+#[test]
+fn rules_of_the_same_repo_are_restored_after_the_store_is_deleted() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "{}", out.stdout);
+    assert!(out.system_message().contains("restored rule"), "{}", out.stdout);
+    assert!(!out.stdout.contains("another project"), "{}", out.stdout);
+}
+
 #[test]
 fn shadow_restores_promotion_reverted_by_git_restore() {
     let p = Project::new();

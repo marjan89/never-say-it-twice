@@ -311,6 +311,14 @@ fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
+    if let Some(other) = ctx.store.foreign_shadow() {
+        let n = format!(
+            "gate: found rules from another project at this path (repo {other}); not restored. \
+             `gate prune` clears them."
+        );
+        ans.context.push(n.clone());
+        ans.notices.push(n);
+    }
     for warning in ctx.store.redactor()?.warnings() {
         let n =
             format!("gate: the secret-file search was incomplete: {warning}. Run `gate doctor`.");

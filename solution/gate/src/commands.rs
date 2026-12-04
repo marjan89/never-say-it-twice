@@ -398,6 +398,12 @@ pub fn prune(dry_run: bool) -> Result<Outcome> {
         state.forget_rule(&rule.id)?;
     }
     let verb = if dry_run { "would prune" } else { "pruned" };
+    if let Some(other) = store.foreign_shadow() {
+        let n = store.clear_foreign_shadow()?;
+        out.out(format!(
+            "gate: {verb} {n} rule copies of another project (repo {other}) from the shadow copy"
+        ));
+    }
     out.out(format!("gate: {verb} {} ended or stale rules", gone.len()));
     for rule in &gone {
         out.out(format!("- [{}] {}", rule.id, rule.rule));

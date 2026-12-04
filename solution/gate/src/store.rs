@@ -141,6 +141,11 @@ pub struct Store {
     pub dry_run: bool,
     redactor: OnceCell<Redactor>,
     shadow: Option<PathBuf>,
+    /// Whose rules the shadow holds: None = this repo's, Some(repo) = another
+    /// repo's that once lived at this path (computed once, see shadow_owner).
+    foreign: OnceCell<Option<String>>,
+    /// The repo's root commit ids (repo_identity), read once.
+    identity: OnceCell<String>,
     lock: Option<File>,
     planned: std::cell::RefCell<Vec<Planned>>,
 }
@@ -167,6 +172,22 @@ pub fn project_root(cwd: Option<&Path>) -> Result<PathBuf> {
         )
     })?;
     Ok(repo.toplevel)
+}
+
+/// Does `dir` hold a .toml file?
+fn has_toml(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .any(|e| e.path().extension().is_some_and(|x| x == "toml"))
+        })
+        .unwrap_or(false)
+}
+
+/// The file next to the shadow's rules that names the repo they belong to.
+fn shadow_meta(shadow: &Path) -> PathBuf {
+    shadow.parent().unwrap_or(shadow).join("repo")
 }
 
 /// state/plugin-data: the CLAUDE_PLUGIN_DATA a hook last saw.
@@ -197,6 +218,8 @@ impl Store {
             dry_run: false,
             redactor: OnceCell::new(),
             shadow,
+            foreign: OnceCell::new(),
+            identity: OnceCell::new(),
             lock: None,
             planned: Default::default(),
         }
@@ -209,17 +232,87 @@ impl Store {
     /// Does the shadow copy (D4) hold rules? Then a missing store was
     /// removed outside gate (`git clean -fdx`, `git stash -u`) and must be
     /// restored before anything is let through.
+    /// Rules of another repo (see shadow_owner) do not count.
     pub fn shadow_has_rules(&self) -> bool {
-        let Some(shadow) = &self.shadow else {
-            return false;
-        };
-        fs::read_dir(shadow)
-            .map(|entries| {
-                entries
-                    .filter_map(|e| e.ok())
-                    .any(|e| e.path().extension().is_some_and(|x| x == "toml"))
+        self.live_shadow().is_some_and(|shadow| has_toml(shadow))
+    }
+
+    /// The shadow copy, when it holds this repo's rules. A shadow of another
+    /// repo is neither restored from nor written to until `gate prune`.
+    fn live_shadow(&self) -> Option<&PathBuf> {
+        self.shadow
+            .as_ref()
+            .filter(|_| self.foreign_shadow().is_none())
+    }
+
+    /// The shadow is keyed by the project's path, so a different repo at a
+    /// reused path would find the old one's rules. Next to the rules gate
+    /// keeps `repo`: the root commit ids of the repo that wrote them ("none"
+    /// before the first commit). Returns the other repo's id (short) when
+    /// the shadow belongs to another repo. A shadow without that file (an
+    /// older gate) or written before the first commit counts as this repo's
+    /// while the project still has rule files, and as another's when it has none.
+    pub fn foreign_shadow(&self) -> Option<String> {
+        self.foreign
+            .get_or_init(|| {
+                let shadow = self.shadow.as_ref()?;
+                if !has_toml(shadow) {
+                    return None;
+                }
+                let saved = fs::read_to_string(shadow_meta(shadow))
+                    .ok()
+                    .map(|t| t.trim().to_string())
+                    .filter(|t| !t.is_empty());
+                if saved.as_deref() == Some(self.repo_identity().as_str()) {
+                    return None;
+                }
+                match saved {
+                    Some(other) if other != "none" => Some(other.chars().take(8).collect()),
+                    _ if has_toml(&self.rules_dir()) => None,
+                    other => Some(other.unwrap_or_else(|| "unknown".into())),
+                }
             })
-            .unwrap_or(false)
+            .clone()
+    }
+
+    /// The repo's root commit ids, sorted and comma-joined, or "none" (no
+    /// commit yet, or git could not tell).
+    fn repo_identity(&self) -> String {
+        self.identity.get_or_init(|| self.read_repo_identity()).clone()
+    }
+
+    fn read_repo_identity(&self) -> String {
+        let args = ["rev-list", "--max-parents=0", "HEAD"];
+        match crate::gitexec::run(&self.root, &args, crate::hooks::GIT_TIMEOUT) {
+            Ok(out) if out.status.success() => {
+                let mut ids: Vec<String> = String::from_utf8_lossy(&out.stdout)
+                    .lines()
+                    .map(|l| l.trim().to_string())
+                    .filter(|l| !l.is_empty())
+                    .collect();
+                ids.sort();
+                if ids.is_empty() { "none".into() } else { ids.join(",") }
+            }
+            _ => "none".into(),
+        }
+    }
+
+    /// Operator (`gate prune`): forget another repo's rules in the shadow.
+    /// Returns how many rule copies were removed.
+    pub fn clear_foreign_shadow(&self) -> Result<usize> {
+        let (Some(shadow), Some(_)) = (&self.shadow, self.foreign_shadow()) else {
+            return Ok(0);
+        };
+        let mut removed = 0;
+        for entry in fs::read_dir(shadow).with_context(|| format!("reading {}", shadow.display()))? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|x| x == "toml") {
+                self.remove_file(&path)?;
+                removed += 1;
+            }
+        }
+        self.remove_file(&shadow_meta(shadow))?;
+        Ok(removed)
     }
 
     /// The project uses gate: the store exists, or the shadow says it did.
@@ -501,12 +594,13 @@ impl Store {
     pub fn save_rule(&self, rule: &Rule) -> Result<Vec<String>> {
         let (text, hits) = self.redacted_rule(rule)?;
         self.write_file(&self.rule_path(&rule.id), &text, Some(0o600))?;
-        if let Some(shadow) = &self.shadow {
+        if let Some(shadow) = self.live_shadow() {
             self.write_file(
                 &shadow.join(format!("{}.toml", rule.id)),
                 &text,
                 Some(0o600),
             )?;
+            self.mark_shadow_ours(shadow)?;
         }
         Ok(hits)
     }
@@ -557,16 +651,27 @@ impl Store {
 
     /// Delete a rule file and its shadow copy (a gate-made removal sticks).
     pub fn delete_rule(&self, id: &str) -> Result<()> {
-        if let Some(shadow) = &self.shadow {
+        if let Some(shadow) = self.live_shadow() {
             self.remove_file(&shadow.join(format!("{id}.toml")))?;
         }
         self.remove_file(&self.rule_path(id))
     }
 
+    /// Record this repo as the owner of the shadow's rules (see foreign_shadow).
+    fn mark_shadow_ours(&self, shadow: &Path) -> Result<()> {
+        let meta = shadow_meta(shadow);
+        let text = format!("{}\n", self.repo_identity());
+        if fs::read_to_string(&meta).ok().as_deref() != Some(text.as_str()) {
+            self.write_file(&meta, &text, Some(0o600))?;
+        }
+        Ok(())
+    }
+
     /// D4: restore rules and promotions that disappeared outside gate, and
     /// bring the shadow up to date with every other change. Returns notices.
+    /// A shadow of another repo is left alone (SessionStart reports it).
     pub fn sync_shadow(&self) -> Result<Vec<String>> {
-        let Some(shadow) = &self.shadow else {
+        let Some(shadow) = self.live_shadow() else {
             return Ok(vec![]);
         };
         if self.dry_run {
@@ -631,6 +736,9 @@ impl Store {
                 let (text, _) = self.redacted_rule(&rule)?;
                 self.write_file(&copy, &text, Some(0o600))?;
             }
+        }
+        if has_toml(shadow) {
+            self.mark_shadow_ours(shadow)?;
         }
         Ok(notices)
     }
