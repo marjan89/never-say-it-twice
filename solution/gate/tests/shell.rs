@@ -65,7 +65,11 @@ fn bash_c_is_parsed_again() {
 
 #[test]
 fn xargs_runs_its_command() {
-    assert!(p("echo main | xargs git push -f origin").contains(&inv("git", &["push", "-f", "origin"])));
+    let got = p("echo main | xargs git push -f origin");
+    assert!(
+        got.iter().any(|i| i.binary == "git" && i.args == ["push", "-f", "origin"] && i.dynamic),
+        "xargs appends words read from stdin, so its command is dynamic: {got:?}"
+    );
 }
 
 #[test]
