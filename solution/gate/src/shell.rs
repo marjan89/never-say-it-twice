@@ -812,14 +812,15 @@ impl<'e> Walker<'e> {
             Some(text(*body, src).to_string())
         } else {
             let body_text = text(*body, src);
-            if body_text.contains('`') || body_text.contains("$(") {
+            let scripts = substitution_scripts(body_text)?;
+            if !scripts.is_empty() {
                 // bash runs `…` and $(…) in an unquoted body, but
                 // tree-sitter-bash leaves backticks (and, in <<- bodies,
-                // $(…)) as plain text. An unquoted heredoc expands like a
-                // double-quoted string, so walk the body as one; it is then
-                // not a literal.
-                let script = format!("__gate_heredoc=\"{}\"", heredoc_as_double_quoted(body_text));
-                self.in_subshell(|w| w.script(&script))?;
+                // $(…)) as plain text. Walk each one as the script it is;
+                // the body is then not a literal.
+                for script in scripts {
+                    self.in_subshell(|w| w.script(&script))?;
+                }
                 None
             } else {
                 let mut parts = Vec::new();
@@ -1723,27 +1724,91 @@ fn output_of(binary: &str, args: &[Word], stdin: &Stdin) -> Option<String> {
 
 // ---- quoting ----
 
-/// An unquoted heredoc body written as the inside of a double-quoted string
-/// with the same meaning: a backslash before a dollar sign, backtick,
-/// backslash or newline keeps its escape, a double quote gets one, and a
-/// backslash before anything else stays a literal backslash.
-fn heredoc_as_double_quoted(body: &str) -> String {
-    let mut out = String::with_capacity(body.len() + 8);
-    let mut chars = body.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => match chars.peek() {
-                Some('$' | '`' | '\\' | '\n') => {
-                    out.push('\\');
-                    out.push(chars.next().expect("peeked"));
+/// The scripts bash runs while expanding an unquoted heredoc body: the
+/// inside of every `$(…)` and `` `…` `` (with `` \` ``, `\\` and `\$`
+/// unescaped, as bash does inside backticks), nested ones included through
+/// the walk of each script. `$((…))` is arithmetic: only the substitutions
+/// inside it run. An escaped `\$` or `` \` `` is text. An unterminated
+/// span is a syntax error.
+fn substitution_scripts(body: &str) -> Result<Vec<String>, ParseError> {
+    let unterminated = || ParseError::Syntax("unterminated substitution in a heredoc".into());
+    let chars: Vec<char> = body.chars().collect();
+    let mut scripts = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        match chars[i] {
+            '\\' => i += 2,
+            '`' => {
+                let mut script = String::new();
+                i += 1;
+                loop {
+                    match chars.get(i) {
+                        None => return Err(unterminated()),
+                        Some('`') => break,
+                        Some('\\') => {
+                            match chars.get(i + 1) {
+                                Some(next @ ('`' | '\\' | '$')) => script.push(*next),
+                                Some(next) => {
+                                    script.push('\\');
+                                    script.push(*next);
+                                }
+                                None => return Err(unterminated()),
+                            }
+                            i += 1;
+                        }
+                        Some(other) => script.push(*other),
+                    }
+                    i += 1;
                 }
-                _ => out.push_str("\\\\"),
-            },
-            '"' => out.push_str("\\\""),
-            other => out.push(other),
+                scripts.push(script);
+                i += 1;
+            }
+            '$' if chars.get(i + 1) == Some(&'(') => {
+                let end = closing_paren(&chars, i + 1).ok_or_else(unterminated)?;
+                let inner: String = chars[i + 2..end].iter().collect();
+                match inner.strip_prefix('(').and_then(|a| a.strip_suffix(')')) {
+                    // $((…)): arithmetic, look inside for substitutions.
+                    Some(arithmetic) => scripts.extend(substitution_scripts(arithmetic)?),
+                    None => scripts.push(inner),
+                }
+                i = end + 1;
+            }
+            _ => i += 1,
         }
     }
-    out
+    Ok(scripts)
+}
+
+/// The index of the `)` closing the `(` at `open`, skipping quoted text,
+/// escapes and nested parentheses.
+fn closing_paren(chars: &[char], open: usize) -> Option<usize> {
+    let mut depth = 0;
+    let mut i = open;
+    while i < chars.len() {
+        match chars[i] {
+            '\\' => i += 1,
+            '\'' => i += chars[i + 1..].iter().position(|&c| c == '\'')? + 1,
+            '"' => {
+                i += 1;
+                while chars.get(i)? != &'"' {
+                    if chars[i] == '\\' {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+            }
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 /// Unquoted text: a backslash quotes the next character; `\<newline>` joins lines.
@@ -2184,8 +2249,19 @@ mod tests {
     }
 
     #[test]
-    fn heredoc_bodies_convert_to_double_quoted_text() {
-        assert_eq!(heredoc_as_double_quoted("a \"b\" \\\" \\` \\$ \\x"), "a \\\"b\\\" \\\\\\\" \\` \\$ \\\\x");
+    fn heredoc_substitutions_keep_their_own_quoting() {
+        for cmd in [
+            "cat <<EOF\n$(git push \"-f\")\nEOF",
+            "cat <<EOF\n`git push \"-f\"`\nEOF",
+            "cat <<EOF\n$(echo \"a\" | sh -c \"git push -f\")\nEOF",
+            "cat <<EOF\nSay \"hi\" and $(git push '-f') (done) \"bye\"\nEOF",
+            "cat <<EOF\n$((1 + $(git push -f)))\nEOF",
+            "cat <<EOF\n$(echo \")\" ; git push -f)\nEOF",
+        ] {
+            assert!(has_force_push(cmd), "{cmd:?}: {:?}", parse(cmd, &Env::new()));
+        }
+        assert!(!has_force_push("cat <<EOF\nprice: \\$(git push -f)\nEOF"), "escaped");
+        assert!(matches!(parse("cat <<EOF\n$(git push -f\nEOF", &Env::new()), Err(ParseError::Syntax(_))));
     }
 
     #[test]
