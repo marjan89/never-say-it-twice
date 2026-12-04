@@ -9,7 +9,7 @@ const PUSH_F: &str = "git push --force origin main";
 
 fn violate_once(p: &Project) {
     assert_eq!(p.bash(PUSH_F).decision(), "deny", "soft denies first");
-    assert_ne!(p.bash(PUSH_F).decision(), "deny", "identical retry passes while soft");
+    p.bash(PUSH_F).passes(); // identical retry passes while soft
 }
 
 // ---- no rules ----
@@ -50,8 +50,8 @@ fn self_correction_is_not_a_violation() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     assert_eq!(p.bash(PUSH_F).decision(), "deny");
-    assert_ne!(p.bash("git push origin feature").decision(), "deny");
-    assert!(!p.read(".claude/gate/state/counters.toml").contains("violations = 1"));
+    p.bash("git push origin feature").passes();
+    assert!(!p.read_opt(".claude/gate/state/counters.toml").unwrap_or_default().contains("violations = 1"));
     assert_eq!(p.bash(PUSH_F).decision(), "deny", "pending was cleared, so this is a first attempt again");
 }
 
@@ -70,7 +70,7 @@ fn wrapped_and_bundled_forms_are_caught() {
     for cmd in ["cd repo && sudo git push --force", r#"bash -c "git push -f""#, "git push -uf origin main", "F=--force; git push $F"] {
         assert_eq!(p.bash(cmd).decision(), "deny", "{cmd}");
     }
-    assert_ne!(p.bash("git push --force-with-lease origin feature").decision(), "deny");
+    p.bash("git push --force-with-lease origin feature").passes();
 }
 
 #[test]
@@ -79,8 +79,8 @@ fn content_violation_on_edit_and_write() {
     p.write("src/ui/a.rs", "");
     p.rule(R1, "UI colours come from theme tokens", "[scope]\npaths = [\"src/ui/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '#[0-9a-fA-F]{6}\\b'\nhint = \"Use theme.accent\"\n[[violation]]\ntool = \"Write\"\ncontent = '#[0-9a-fA-F]{6}\\b'\nhint = \"Use theme.accent\"\n");
     assert_eq!(p.edit("src/ui/a.rs", "color: #ff00aa").decision(), "deny");
-    assert_ne!(p.edit("src/ui/a.rs", "color: theme.accent").decision(), "deny");
-    assert_ne!(p.edit("src/core/b.rs", "color: #ff00aa").decision(), "deny", "out of scope");
+    p.edit("src/ui/a.rs", "color: theme.accent").passes();
+    p.edit("src/core/b.rs", "color: #ff00aa").passes(); // out of scope
     let w = p.hook("pre-tool-use", "pre_tool_use_write", json!({"tool_input": {"file_path": p.path("src/ui/c.rs"), "content": "#00ff00"}}));
     assert_eq!(w.decision(), "deny");
 }
@@ -125,13 +125,13 @@ fn hard_survives_losing_state() {
 fn hard_lets_a_compliant_call_through() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
-    assert_ne!(p.bash("git push origin feature").decision(), "deny");
+    p.bash("git push origin feature").passes();
 }
 
 #[test]
 fn promote_after_is_configurable() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     let cfg = p.read(".claude/gate/config.toml").replace("promote_after = 2", "promote_after = 1");
     p.write(".claude/gate/config.toml", &cfg);
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
@@ -146,7 +146,7 @@ fn recall_once_per_session_in_scope_only() {
     let p = Project::new();
     p.rule(R1, "UI components take props, never read global state", "[scope]\npaths = [\"src/ui/**\"]\n");
     let first = p.edit("src/ui/a.rs", "x");
-    assert_ne!(first.decision(), "deny", "recall never denies");
+    first.passes(); // recall never denies
     assert!(first.context().contains("never read global state"), "{}", first.stdout);
     assert!(!p.edit("src/ui/b.rs", "x").context().contains("global state"), "once per session");
     assert!(!p.edit("src/core/c.rs", "x").context().contains("global state"), "out of scope");
@@ -166,7 +166,7 @@ fn ended_and_stale_rules_are_not_enforced() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", &format!("status = \"ended\"\n{FORCE_PUSH}"));
     p.rule(R2, "Never force-push to main either", &format!("status = \"stale\"\n{FORCE_PUSH}"));
-    assert_ne!(p.bash(PUSH_F).decision(), "deny");
+    p.bash(PUSH_F).passes();
 }
 
 #[test]
@@ -194,18 +194,18 @@ fn unparsable_call_to_ruled_binary_fails_closed() {
 fn unparsable_call_to_unruled_binary_passes() {
     let p = Project::new();
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
-    assert_ne!(p.bash("ls $(").decision(), "deny");
+    p.bash("ls $(").passes();
 }
 
 #[test]
 fn fail_open_lets_unparsable_through_loudly() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     let cfg = p.read(".claude/gate/config.toml").replace("fail_mode = \"closed\"", "fail_mode = \"open\"");
     p.write(".claude/gate/config.toml", &cfg);
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
     let out = p.bash("git push $(");
-    assert_ne!(out.decision(), "deny");
+    out.passes();
     assert!(out.context().contains("could not parse"), "still loud: {}", out.stdout);
 }
 
@@ -238,6 +238,43 @@ fn agent_commands_pass() {
     for cmd in ["gate persist < rule.toml", "gate persist --none", "gate doctor"] {
         assert_ne!(p.bash(cmd).decision(), "deny", "{cmd}");
         assert_ne!(p.bash(cmd).decision(), "ask", "{cmd}");
+    }
+}
+
+#[test]
+fn own_agent_commands_through_the_launcher_are_allowed() {
+    let p = Project::new();
+    let launcher = p.launcher();
+    let launcher = launcher.to_str().unwrap();
+    for cmd in [format!("{launcher} persist --none --session {SESSION}"), format!("{launcher} doctor")] {
+        assert_eq!(p.bash(&cmd).decision(), "allow", "triage 17, no permission prompt every turn: {cmd}");
+    }
+}
+
+#[test]
+fn allow_never_covers_a_second_command() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let launcher = p.launcher();
+    let launcher = launcher.to_str().unwrap();
+    let out = p.bash(&format!("{launcher} persist --none; rm -rf .claude/gate"));
+    assert_eq!(out.decision(), "deny", "the store guard still applies: {}", out.stdout);
+    let out = p.bash(&format!("{launcher} persist --none && git push -f origin main"));
+    assert_eq!(out.decision(), "deny", "{}", out.stdout);
+    let out = p.bash(&format!("{launcher} doctor && ls"));
+    assert_ne!(out.decision(), "allow", "{}", out.stdout);
+}
+
+#[test]
+fn operator_commands_ask_through_any_gate_binary() {
+    let p = Project::new();
+    let launcher = p.launcher();
+    let launcher = launcher.to_str().unwrap();
+    for gate in [launcher, "gate", "./solution/bin/darwin-arm64/gate", "/opt/x/bin/linux-x86_64/gate"] {
+        for sub in [format!("demote {R1}"), format!("--dry-run bypass {R1}"), "prune".into(), format!("stale {R1}")] {
+            let cmd = format!("{gate} {sub}");
+            assert_eq!(p.bash(&cmd).decision(), "ask", "{cmd}");
+        }
     }
 }
 

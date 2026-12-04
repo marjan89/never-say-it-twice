@@ -164,3 +164,141 @@ fn promotion_without_violation_is_rejected() {
     let body = "[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n";
     assert!(parse(body).is_err(), "a rule with nothing to match cannot be hard");
 }
+
+// ---- added with the implementation (triage 22, 27, R1-17) ----
+
+#[test]
+fn modified_end_event_is_rejected() {
+    let err = parse("[[end]]\npath = \"src/**\"\nevent = \"modified\"\n").unwrap_err();
+    assert!(matches!(err, SchemaError::BadEnd(_)), "{err:?}");
+    assert!(err.to_string().contains("modified"), "{err}");
+}
+
+#[test]
+fn mixed_end_block_names_the_allowed_shapes() {
+    let err = parse("[[end]]\npath = \"src/**\"\ntool = \"Bash\"\n").unwrap_err();
+    assert!(matches!(err, SchemaError::Toml(_)), "{err:?}");
+    assert!(err.to_string().contains("git_merged") && err.to_string().contains("prose"), "{err}");
+}
+
+#[test]
+fn bash_violation_with_content_is_rejected() {
+    let body = "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\"]\ncontent = \"x\"\nhint = \"h\"\n";
+    assert!(matches!(parse(body), Err(SchemaError::BadViolation(_))));
+}
+
+#[test]
+fn edit_violation_with_command_is_rejected() {
+    let body = "[[violation]]\ntool = \"Write\"\ncontent = \"x\"\ncommand = [\"git\"]\nhint = \"h\"\n";
+    assert!(matches!(parse(body), Err(SchemaError::BadViolation(_))));
+}
+
+#[test]
+fn empty_hint_is_rejected() {
+    let body = "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\"]\nhint = \" \"\n";
+    assert_eq!(parse(body), Err(SchemaError::Empty("violation.hint")));
+}
+
+#[test]
+fn bad_supersedes_id_is_rejected() {
+    assert!(matches!(parse("supersedes = [\"nope\"]\n"), Err(SchemaError::BadId(_))));
+}
+
+#[test]
+fn bad_anchor_glob_and_end_glob_are_rejected() {
+    assert!(matches!(parse("[scope]\nanchors = [\"a/[\"]\n"), Err(SchemaError::BadGlob(_))));
+    assert!(matches!(parse("[[end]]\npath = \"a/[\"\nevent = \"deleted\"\n"), Err(SchemaError::BadEnd(_))));
+}
+
+#[test]
+fn empty_end_values_are_rejected() {
+    assert!(matches!(parse("[[end]]\ngit_merged = \"\"\n"), Err(SchemaError::BadEnd(_))));
+    assert!(matches!(parse("[[end]]\nprose = \" \"\n"), Err(SchemaError::BadEnd(_))));
+    assert!(matches!(parse("[[end]]\ntool = \"Bash\"\ncommand = []\non = \"success\"\n"), Err(SchemaError::BadEnd(_))));
+    assert!(matches!(parse("[[end]]\ntool = \"Edit\"\ncommand = [\"x\"]\non = \"success\"\n"), Err(SchemaError::BadEnd(_))));
+}
+
+#[test]
+fn scope_commands_make_a_recall_rule() {
+    let rule = parse("[scope]\ncommands = [[\"npm\", \"test\"]]\n").unwrap();
+    assert_eq!(rule.level(), Level::Recall);
+    assert_eq!(Rule::from_toml(&rule.to_toml()).unwrap(), rule, "round trip");
+}
+
+#[test]
+fn empty_scope_command_is_rejected() {
+    assert_eq!(parse("[scope]\ncommands = [[]]\n"), Err(SchemaError::Empty("scope.commands entry")));
+    assert_eq!(parse("[scope]\ncommands = [[\"npm\", \"\"]]\n"), Err(SchemaError::Empty("scope.commands entry")));
+}
+
+#[test]
+fn only_the_canonical_uuid_spelling_is_accepted() {
+    for id in [
+        "{0193a2f4-0000-7000-8000-000000000001}",
+        "urn:uuid:0193a2f4-0000-7000-8000-000000000001",
+        "0193a2f400007000800000000000000a",
+        "0193A2F4-0000-7000-8000-00000000000A",
+    ] {
+        assert!(matches!(Rule::from_toml(&rule_toml(id, "x", "")), Err(SchemaError::BadId(_))), "{id}");
+        let body = format!("supersedes = [\"{id}\"]\n");
+        assert!(matches!(parse(&body), Err(SchemaError::BadId(_))), "supersedes {id}");
+    }
+}
+
+#[test]
+fn empty_list_entries_are_rejected() {
+    assert_eq!(parse("[scope]\ntriggers = [\" \"]\n"), Err(SchemaError::Empty("scope.triggers entry")));
+    assert_eq!(parse("[scope]\ntools = [\"\"]\n"), Err(SchemaError::Empty("scope.tools entry")));
+    let any = "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\"]\nargs_any = [\"\"]\nhint = \"h\"\n";
+    assert_eq!(parse(any), Err(SchemaError::Empty("violation.args_any entry")));
+    let all = "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\"]\nargs_all = [\" \"]\nhint = \"h\"\n";
+    assert_eq!(parse(all), Err(SchemaError::Empty("violation.args_all entry")));
+}
+
+#[test]
+fn content_that_matches_everything_is_rejected() {
+    let empty = "[[violation]]\ntool = \"Edit\"\ncontent = \"\"\nhint = \"h\"\n";
+    assert_eq!(parse(empty), Err(SchemaError::Empty("violation.content")));
+    let star = "[[violation]]\ntool = \"Edit\"\ncontent = \"x*\"\nhint = \"h\"\n";
+    assert!(matches!(parse(star), Err(SchemaError::BadRegex(_))));
+}
+
+#[test]
+fn unknown_or_miscased_scope_tool_is_rejected() {
+    let err = parse("[scope]\ntools = [\"bash\"]\n").unwrap_err();
+    assert!(matches!(err, SchemaError::BadTool(_)), "{err:?}");
+    assert!(err.to_string().contains("\"Bash\""), "suggests the right name: {err}");
+    assert!(matches!(parse("[scope]\ntools = [\"Shell\"]\n"), Err(SchemaError::BadTool(_))));
+    assert!(parse("[scope]\ntools = [\"mcp__github__create_pr\", \"Read\"]\n").is_ok());
+}
+
+#[test]
+fn globs_outside_the_project_are_rejected() {
+    assert!(matches!(parse("[scope]\npaths = [\"/etc/**\"]\n"), Err(SchemaError::BadGlob(_))));
+    assert!(matches!(parse("[scope]\nanchors = [\"../other/**\"]\n"), Err(SchemaError::BadGlob(_))));
+    assert!(matches!(parse("[[end]]\npath = \"src/../../x\"\nevent = \"deleted\"\n"), Err(SchemaError::BadEnd(_))));
+}
+
+#[test]
+fn anchors_alone_leave_a_rule_general() {
+    assert_eq!(parse("[scope]\nanchors = [\"src/a.rs\"]\n").unwrap().level(), Level::General);
+}
+
+#[test]
+fn error_messages_are_plain_words() {
+    let text = rule_toml(R1, "x", "").replace("schema = 1", "schema = 2");
+    let msg = Rule::from_toml(&text).unwrap_err().to_string();
+    assert!(msg.contains("schema = 2") && !msg.contains("Version("), "{msg}");
+}
+
+/// The rule example in solution/docs/schema.md is a valid rule.
+#[test]
+fn doc_example_parses() {
+    let doc = include_str!("../../docs/schema.md");
+    let start = doc.find("## rules/<id>.toml").expect("section in schema.md");
+    let block = &doc[start..];
+    let body_start = block.find("```toml\n").unwrap() + "```toml\n".len();
+    let body_end = block[body_start..].find("```").unwrap();
+    let rule = Rule::from_toml(&block[body_start..body_start + body_end]).expect("doc example is valid");
+    assert_eq!(rule.level(), Level::Hard);
+}
