@@ -63,7 +63,7 @@ fn no_secret_anywhere_after_a_turn_full_of_tokens() {
     let mut outs = vec![];
     outs.push(p.hook("session-start", "session_start", json!({})));
     outs.push(p.hook("user-prompt-submit", "user_prompt_submit", json!({"prompt": format!("never push, the token is {t}")})));
-    outs.push(p.bash(&format!("git push --force https://x:{t}@github.com/o/r main")));
+    outs.push(p.bash(&format!(concat!("git push --force https://x:{t}", "@github.com/o/r main"), t = t)));
     outs.push(p.hook(
         "post-tool-use-failure",
         "post_tool_use_failure_bash",

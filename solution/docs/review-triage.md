@@ -137,3 +137,4 @@ Marks: **[V]** verified by me, **[R]** reported verified by the reviewer and not
 - Secret-named keys (coordinator): password class (PASS, PASSWORD, PWD, SECRET, PRIVATE, DSN, CREDENTIAL, URL userinfo, -p/--password, netrc, prose) redacts any value; token class (TOKEN, KEY, AUTH, API) skips numeric and boolean values.
 - Loud in both modes (operator): every fail-closed and fail-open outcome reaches the agent (deny reason or additionalContext) and the operator (`systemMessage`). To verify interactively that systemMessage is shown.
 - gate's own read-only git calls (coordinator ruling, operator may override): allowed in hooks, always hardened (core.fsmonitor=false, core.untrackedCache=false, core.hooksPath=/dev/null, protocol.allow=never, no shell, timeout). The no-exec rule covers the agent's command text. No cached secret-file list (stale cache = leak).
+- Operator, 2026-12-04: hardened git calls confirmed (yes); coordinator pushes and runs CI; MIT LICENSE.

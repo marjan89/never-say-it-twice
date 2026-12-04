@@ -56,7 +56,7 @@ fn sample(rule: &Rule, rng: &mut rand::rngs::StdRng) -> Option<String> {
     if let Some(s) = hand_sample(&rule.id) {
         return real.is_match(&s).then_some(s);
     }
-    let src = rule.regex.replace(r"\b", "").replace(r"\z", "").replace('$', "").replace('^', "");
+    let src = rule.regex.replace(r"\b", "").replace(r"\z", "").replace(['$', '^'], "");
     let generator = rand_regex::Regex::compile(&src, 8).ok()?;
     (0..50).map(|_| format!(" {} ", rng.sample::<String, _>(&generator))).find(|s| real.is_match(s))
 }

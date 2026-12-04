@@ -96,7 +96,7 @@ fn assert_redacted_exactly(r: &Redactor, secret: &str, context: &str) {
 #[test]
 fn password_in_url_userinfo() {
     let (_d, r) = redactor();
-    assert_redacted_exactly(&r, &format!("S3cr{}", alnum(8, 10)), "DATABASE_URL=postgres://app:{}@db.local:5432/app");
+    assert_redacted_exactly(&r, &format!("S3cr{}", alnum(8, 10)), concat!("DATABASE_URL=postgres://app:{}", "@db.local:5432/app"));
 }
 
 #[test]

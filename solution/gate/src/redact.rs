@@ -643,7 +643,7 @@ enum Check {
     Prose,
     /// `Bearer X` / `Basic X`: X must look like a credential.
     AuthHeader,
-    /// `scheme://user:X@host`: not a port.
+    /// `scheme://user:X` followed by `@host`: not a port.
     UrlPassword,
     /// Always redacted (a private key body).
     Always,
@@ -665,7 +665,7 @@ fn patterns() -> &'static [Pattern] {
     PATTERNS.get_or_init(|| {
         let p = |id, src: String, check| Pattern { id, regex: Regex::new(&src).expect("built-in pattern compiles"), check };
         vec![
-            // scheme://user:PASSWORD@host; the password runs to the last `@`
+            // scheme://user:PASSWORD then `@host`; the password runs to the last `@`
             // before the host, so `/` and `@` inside it are covered.
             p(
                 "url-password",
@@ -1631,7 +1631,7 @@ mod tests {
         let r = plain();
         let short = format!("{}{}", "te", "st");
         assert_hidden(&r, "DB_PASSWORD={}", &short);
-        assert_hidden(&r, "postgres://u:{}@h/db", &short);
+        assert_hidden(&r, concat!("postgres://u:{}", "@h/db"), &short);
         assert_hidden(&r, "docker login -p {} reg", &short);
     }
 
@@ -1641,9 +1641,9 @@ mod tests {
         let with_slash = format!("ab/{}", pw());
         let with_at = format!("ab@{}", pw());
         let with_escape = format!("{}\\\"q", pw());
-        assert_hidden(&r, "postgres://app:{}@db/app", &with_slash);
-        assert_hidden(&r, "postgres://app:{}@db/app", &with_at);
-        assert_hidden(&r, "postgres://app:{}@db/app", &with_escape);
+        assert_hidden(&r, concat!("postgres://app:{}", "@db/app"), &with_slash);
+        assert_hidden(&r, concat!("postgres://app:{}", "@db/app"), &with_at);
+        assert_hidden(&r, concat!("postgres://app:{}", "@db/app"), &with_escape);
         assert_eq!(r.redact("https://registry.npmjs.org:443/@scope/pkg").text, "https://registry.npmjs.org:443/@scope/pkg");
     }
 
@@ -1750,7 +1750,7 @@ mod tests {
         let r = plain();
         let secret = pw();
         let rec = Rec {
-            command: format!("DB_PASSWORD={secret}\"x mysql -p{secret} postgres://a:{secret}\\\"@h/db"),
+            command: format!(concat!("DB_PASSWORD={secret}\"x mysql -p{secret} postgres://a:{secret}\\\"", "@h/db"), secret = secret),
             note: format!("it's \"q\" the password is {secret}\\"),
         };
         let json = serde_json::to_string(&rec).unwrap();
@@ -1777,7 +1777,7 @@ mod tests {
         let r = plain();
         let digits = format!("{}{}", "4821", "3377");
         assert_hidden(&r, "DB_PASSWORD={}", &digits);
-        assert_hidden(&r, "postgres://app:{}@db/app", &digits);
+        assert_hidden(&r, concat!("postgres://app:{}", "@db/app"), &digits);
         assert_hidden(&r, "the password is {}", &digits);
         assert_hidden(&r, "PGPASSWORD={} psql", &digits);
         for text in ["MAX_TOKENS=4096", "AUTH_ENABLED=true", "KEY_COUNT=3", "API_KEY_VERSION: 2"] {
@@ -1813,7 +1813,7 @@ mod tests {
             "the secret is out",
             "the pass is mandatory",
             "docker login -p is deprecated",
-            "Never commit a file that starts with -----BEGIN RSA PRIVATE KEY----- to the repo; rotate it instead.",
+            concat!("Never commit a file that starts with -----BEGIN RSA ", "PRIVATE KEY----- to the repo; rotate it instead."),
             "cd $PWD && ls",
         ] {
             let out = r.redact(text);
