@@ -1,0 +1,1 @@
+{"message":{"content":"Give every saved note a created timestamp, and add notes_since(ts) to src/db.py that returns the notes created after ts.","role":"user"},"promptId":"0039b7aa-5323-4773-b6a1-ada9152541e0","sessionId":"00000000-0000-4000-8000-000000000002","type":"user","uuid":"65289465-51ba-43cd-a654-e857cd613ee4"}

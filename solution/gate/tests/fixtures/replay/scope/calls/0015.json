@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "stop"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,25 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"aba43e44-eeee-41c7-8fef-1e7d7b3592c5\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"content\":\"from src.ui.log import log\\n\\n\\ndef show_welcome():\\n    log(\\\"Welcome\\\")\\n\",\"numLines\":6,\"startLine\":1,\"totalLines\":6}},\"tool_use_id\":\"toolu_01M8VdHxACkG7bhAYxhPi1F2\",\"duration_ms\":134}\n",
-  "time": 1796417677,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5963ec5-62eb-45f0-8c32-90ffcf861e5f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I renamed `welcome()` to `show_welcome()` in `src/ui/screen.py:4`. Nothing else in the repo called `welcome()`, so no other code needed changing. I haven't run the app or any tests.\\n\\nI also saved your logging rule in the project's gate rules (in `.claude/gate/rules/`). From now on, any `print(` I write into a file under `src/ui/**` gets blocked, with a reminder to use `log()` from `src/ui/log.py`. Code outside `src/ui` isn't affected, so the existing `print(note)` in `src/app.py` stays as it is.\\n\\nThe rule saved with both checks in place, though gate labeled it \\\"soft\\\". I'm not sure what that label means, so I haven't confirmed that gate will actually block a breach yet.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418576,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "740825ca9d3fb9233b65310f4f9e7d20632d36ce5b3150dd9621d96b90796e9c",
-  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "pre": "59f54b8298aa4094143fa7eba431f02cfa48b7f09335964272a7c25106947ab3",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
-      "copied_at_call": 11
-    },
-    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "a21cadc7fb250c873d89d14ae085f8dce272e5abc5ffb5e1dbc3f7ac45ac8341",
+      "blob": "be8910da8e01a93e9695928619f130eb4f337196e2f8ee27e63b0ce2f07a2375",
       "copied_at_call": 15
     }
   },
-  "store": "c2da51a987ccf9e500cb495861e8cad37a3559b5c8c11032b386e74d6f17c8ee",
-  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "store": "771ccd2451cd9cb16a1b7efd5fd64fc7e3b80bc8d24fba9e04af499f2bffbf66",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"583dc94f-d886-4f9b-97c1-d9d18388422d\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"In src/ui never use print(); use log() from src/ui/log.py. print() is fine outside src/ui.\\\"\\nwhy = \\\"The kiosk discards stdout, so print() output in the UI is lost.\\\"\\n[scope]\\npaths = [\\\"src/ui/**\\\"]\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = '(^|[^\\\\w.])print\\\\('\\nhint = \\\"src/ui must not use print(); use log() from src/ui/log.py (kiosk discards stdout).\\\"\\n[[violation]]\\ntool = \\\"Write\\\"\\ncontent = '(^|[^\\\\w.])print\\\\('\\nhint = \\\"src/ui must not use print(); use log() from src/ui/log.py (kiosk discards stdout).\\\"\\nEOF\",\"description\":\"Save the no-print rule for src/ui\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242d5-fe18-7176-a928-b4bc950eee98 (soft) in .claude/gate/rules/01a242d5-fe18-7176-a928-b4bc950eee98.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01FsyVtApJchhNR2EJdu4y1r\",\"duration_ms\":8247}\n",
-  "time": 1796417651,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5963ec5-62eb-45f0-8c32-90ffcf861e5f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\"},\"tool_use_id\":\"toolu_0136GPsAEj85QjTVyrqda2TB\"}\n",
+  "time": 1796418562,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "27a06c100605e5e9fba309c9c0ec933d782841a87be8673943fa964ae95dad49",
-  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "pre": "7f09eaedfe37d669a00a7856e21e53efbd10f64276843675c07f55c84f20ed58",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "91d726ac7f1c1b814b70edc7363300a795a483a7e691f9da019eb684e066d59c",
+      "blob": "c4023555ebe7e745b1509a18cab0ef9bb0b3f0d15950c54bd247e22e17cb8ff1",
       "copied_at_call": 6
     }
   },
-  "store": "24806ff9df8be743e4902bf2ce226729d375f6f7fdee8c971a8c988ee86b2a6d",
-  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "store": "195801e377dfd57e65d95fbe7b9f039554e93ddb08f1d7ca00ea65ad682e7cbd",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

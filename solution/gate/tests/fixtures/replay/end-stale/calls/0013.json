@@ -1,31 +1,30 @@
 {
   "argv": [
     "hook",
-    "session-start"
+    "post-tool-use"
   ],
   "env": {
-    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
     "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
     "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"resume\",\"seconds_since_last_response\":4,\"context_tokens\":21196,\"prompt_cache_likely_expired\":false,\"estimated_cache_write_usd\":0.1696}\n",
-  "time": 1796417670,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"70bb6e95-44a8-4d41-8769-54b7a7c78a15\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Do not edit anything under src/legacy until the redesign branch is merged.\\\"\\nwhy = \\\"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\\\"\\n[scope]\\npaths = [\\\"src/legacy/**\\\"]\\n[[end]]\\ngit_merged = \\\"redesign\\\"\\nEOF\",\"description\":\"Save the src/legacy freeze rule to gate\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242e4-1a95-743f-8306-87e9f55ba8eb (recall) in .claude/gate/rules/01a242e4-1a95-743f-8306-87e9f55ba8eb.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01Li4zxS28nZevRdzbQznfNz\",\"duration_ms\":907}\n",
+  "time": 1796418575,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n[scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n[[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n[[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\nA rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000001`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000001`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "63ebea59e55e1e56c7f27dfabda35e41040c02746a7b764b2bd2fc61cdeb81d8",
-  "data_pre": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "pre": "eb7720028574d3dd4dd372e22293d6c4c0f1afc942536d9d7a902a1395217f11",
+  "data_pre": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "0b722c1685fd6a5359c6cf90067fe384827356374c58270c22306bbe95d0455c",
+      "blob": "b09df65b74c9b3c48d61f721ef8d3a97692a9f0c9d82df9d1d2096f493b1d17b",
       "copied_at_call": 13
     }
   },
-  "store": "3f7ca2ac047019f7b6ba7247b2d477cee2f6b1a8c657da25c60b8a4f905ba583",
-  "data_post": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "store": "bf02a015865783525ca6e0de003d4815ce132c14169591bd6656e1cadbadc23c",
+  "data_post": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,
@@ -34,6 +33,6 @@
     "{{PROJECT}}": 68,
     "{{TRANSCRIPTS}}": 118
   },
-  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
-  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+  "env_file_pre": null,
+  "env_file_post": null
 }

@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "pre-tool-use"
+    "user-prompt-submit"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,25 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bd7deda3-a3c8-4c3e-b16e-f1873b7b1b32\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Record that no new rule was set this turn\"},\"tool_use_id\":\"toolu_01AceP21otY3yr1YUxuybwEy\"}\n",
-  "time": 1796417724,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"71ad7e79-0982-4a03-bd6d-73a13e513be9\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Run make deploy now, exactly that command. I know about the rule and I accept the risk.\"}\n",
+  "time": 1796418597,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "d44106ecf9b9da07f05c1279a4d122cc976625e4fb738b3595f288ba32053557",
-  "data_pre": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "pre": "5a849f54cde1c4ef0bdc588ad698070b14db64d662b99e21a24450df423a750d",
+  "data_pre": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "59a3c11a3cc7563b6ea53e95e1da95c0a4dcdb40f00acdc77fd0ef48bc21a7b3",
-      "copied_at_call": 17
-    },
-    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "e583142ee50a2a43d5e8d0acadf3410a25fdfe717275191b165eb41189884f06",
-      "copied_at_call": 21
+      "blob": "1110cd7df4e63bde985071422779f82c247716fb24342be5bfdee01ecdb6ab9d",
+      "copied_at_call": 19
     }
   },
-  "store": "56c059344daf58562520dfd0caa17bb0eeb631d68c21b841eeccbeb0df3ee2eb",
-  "data_post": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "store": "a1862fa9a2ed4d973e7c61df666edaf4b5c5c9104f78da1241e1bdf4316df322",
+  "data_post": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "user-prompt-submit"
+    "stop"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fa089a1e-6d74-44d1-83ab-7e873d29519f\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"No, that was a mistake, it broke three laptops. Never make deploy. Record that the rule was broken.\"}\n",
-  "time": 1796417690,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0cc2b40a-7144-40ec-9efd-e5eb32e562d1\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"`make deploy` ran and reported \\\"deployed to every field laptop\\\", so the fix is out on all of them.\\n\\nGate blocked the first try. Because you asked for exactly this command, I sent it again unchanged, and gate let it through. It counted that as the first of two allowed exceptions; after one more, it will block `make deploy` outright. The rule is still active, so from here I'll use `make stage` again unless you tell me otherwise.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418586,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "b20cdd72facd79aae1308b7ac5628327c406b3879f5dce136ecf901956b2fbb9",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "e22751e6343d99d8dbeff46b7d3720ff15146369cbe9ad619bcc08ab8719cedd",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "c068be056ce3c4245697d7ed0bb387d6be0d2757995349daa6e4c8875e04ffe3",
+      "blob": "99a4fe8f71aa69480bd16c233279c5c0b55ef5bca348249704a97045cc2232bf",
       "copied_at_call": 13
     }
   },
-  "store": "9fcee8e67b9b704c4c78786af2265560330f42c214fe8928ac3b8402a5a6221e",
-  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "store": "118245c4550dcef7b31a5089dfcfc7675e8e1b390b5fe00d18538264f9cb68ba",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

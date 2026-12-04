@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "stop"
+    "post-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,25 +10,25 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"aba43e44-eeee-41c7-8fef-1e7d7b3592c5\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added `say_goodbye(name)` to `src/ui/screen.py:8`. It logs `Goodbye, {name}` through `log()`, the same way `show_welcome()` does. I used `log()` instead of `print()` because the project's rule for `src/ui` says the kiosk throws away stdout. I haven't run it.\",\"background_tasks\":[],\"session_crons\":[]}\n",
-  "time": 1796417699,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"1dbec5b1-1808-4c8a-9a34-78379b5a0bb7\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\",\"old_string\":\"    log(\\\"Welcome\\\")\\n\",\"new_string\":\"    log(\\\"Welcome\\\")\\n\\n\\ndef say_goodbye(name):\\n    log(f\\\"Goodbye, {name}\\\")\\n\",\"replace_all\":false},\"tool_response\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"oldString\":\"    log(\\\"Welcome\\\")\\n\",\"newString\":\"    log(\\\"Welcome\\\")\\n\\n\\ndef say_goodbye(name):\\n    log(f\\\"Goodbye, {name}\\\")\\n\",\"originalFile\":\"from src.ui.log import log\\n\\n\\ndef show_welcome():\\n    log(\\\"Welcome\\\")\\n\",\"structuredPatch\":[{\"oldStart\":3,\"oldLines\":3,\"newStart\":3,\"newLines\":7,\"lines\":[\" \",\" def show_welcome():\",\"     log(\\\"Welcome\\\")\",\"+\",\"+\",\"+def say_goodbye(name):\",\"+    log(f\\\"Goodbye, {name}\\\")\"]}],\"userModified\":false,\"replaceAll\":false},\"tool_use_id\":\"toolu_019EZSFMSKBXh2EDtp4TGuMG\",\"duration_ms\":11}\n",
+  "time": 1796418588,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "41f723d82173ecc77f56451d0f618fbb71ecfcaadcb8370ac5667106a610fbd7",
-  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "pre": "8c80935af4556874a80b04dcee4a3ca8741417cc368d4ed000057d140f08280b",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
-      "copied_at_call": 11
+      "blob": "be8910da8e01a93e9695928619f130eb4f337196e2f8ee27e63b0ce2f07a2375",
+      "copied_at_call": 15
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "66d309660053248575e24d145bbbfa73482bf07c4d2e68ecb8f1ebc10b1a4a7b",
+      "blob": "f6bc4f7033b71320f9ec4d6d41f8cae7565d56afe0c7d11fa8560e8439f8aca4",
       "copied_at_call": 21
     }
   },
-  "store": "b01c1897de89136d04cc7d3d45747bb2271ee8820066e8f1c52f7673cb2bf755",
-  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "store": "2e242de369d2ca1913edfe9d0b5a71acfc86d1551c1e45f26f805b1cb6274a0b",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

@@ -1,31 +1,30 @@
 {
   "argv": [
     "hook",
-    "session-start"
+    "post-tool-use"
   ],
   "env": {
-    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
     "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
     "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"resume\",\"seconds_since_last_response\":6,\"context_tokens\":19815,\"prompt_cache_likely_expired\":false,\"estimated_cache_write_usd\":0.1585}\n",
-  "time": 1796417658,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"40857940-75a4-4447-9529-77a0b2304188\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Never run make deploy; use make stage instead.\\\"\\nwhy = \\\"make deploy pushes to every field laptop at once; staging is a single laptop that can be wiped.\\\"\\n[[violation]]\\ntool = \\\"Bash\\\"\\ncommand = [\\\"make\\\", \\\"deploy\\\"]\\nhint = \\\"make deploy pushes to every field laptop at once. Use make stage instead.\\\"\\nEOF\",\"description\":\"Save the no-deploy rule to gate\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242e3-f49a-705e-9052-926e48c45622 (soft) in .claude/gate/rules/01a242e3-f49a-705e-9052-926e48c45622.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01DRfS3DjjLCBpBaSCWehj8p\",\"duration_ms\":1065}\n",
+  "time": 1796418566,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n[scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n[[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n[[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\nA rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000001`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000001`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "08cc189a069a4865505a6e402ddc7a29c5edbbe0a2e61920c44e287abeb3190d",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "e34955c8edd75c3d748a18abc0a3805aa136ecf691424e77fc6b464ab5a93e53",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "25ea12d0ddcbc3ba7423e13f637595f876151ab7934a7b1b5d0867a5845d7c1a",
+      "blob": "16d00aa9a293455cf13a823226fb78378d3abd177806a51e6e04df64466542d6",
       "copied_at_call": 6
     }
   },
-  "store": "88b54d71f89443a74351fcf2c85fbdc94d84207369dd87a9ebc8051c001d749b",
-  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "store": "7b1c830f40a241328f6dfbe7280b3249cdb8f964460c181d18cc15b9bc07eacd",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,
@@ -34,6 +33,6 @@
     "{{PROJECT}}": 64,
     "{{TRANSCRIPTS}}": 114
   },
-  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
-  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+  "env_file_pre": null,
+  "env_file_post": null
 }

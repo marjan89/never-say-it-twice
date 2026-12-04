@@ -1,29 +1,30 @@
 {
   "argv": [
-    "violation",
-    "01a242d5-f4d3-77a7-b0ad-88145ffca0d8",
-    "--session",
-    "00000000-0000-4000-8000-000000000001"
+    "hook",
+    "user-prompt-submit"
   ],
   "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "",
-  "time": 1796417702,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"252317ab-9c47-4226-922e-0e006e9ceb01\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"No, that was a mistake, it broke three laptops. Never make deploy. Record that the rule was broken.\"}\n",
+  "time": 1796418588,
   "exit": 0,
-  "stdout": "gate: violation 2 of rule 01a242d5-f4d3-77a7-b0ad-88145ffca0d8; the rule is now hard and every breach will be denied.\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "51d81c359e45d00a27f3f52eee39ce886b8942d412c5d842d6d8ab15d73b9531",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "4c24d32b5f33687f90ec15c2dd5a91c207a2f03f478914163b4ed54ea771146c",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "4d1a624fbf8207ca8abfdaea5ffef3f569de2dc8d1ac44675997fb21a104a4ee",
-      "copied_at_call": 14
+      "blob": "99a4fe8f71aa69480bd16c233279c5c0b55ef5bca348249704a97045cc2232bf",
+      "copied_at_call": 15
     }
   },
-  "store": "14b0a737c095ddc5299db630b7da03a2590466a42eaaccd9083641539399cb4e",
-  "data_post": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "store": "0ecdb863eef80eaf08fb9477d60da5948f058ffdc233291afccb2e878efb985c",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

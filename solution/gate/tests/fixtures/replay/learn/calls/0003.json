@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls; cat package.json 2>/dev/null; ls tests test 2>/dev/null\",\"description\":\"List project files and test setup\"},\"tool_use_id\":\"toolu_01VPTFFdTPsCBtQfzbcMBHJv\",\"error\":\"Exit code 2\\n.\\n..\\n.claude\\n.git\\nsrc\\ntests\\n.gitignore\\nREADME.md\\n.\\n..\\n__init__.py\\ntest_db.py\",\"is_interrupt\":false,\"duration_ms\":4960}\n",
-  "time": 1796417645,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls; cat package.json 2>/dev/null; ls .claude 2>/dev/null; cat CLAUDE.md 2>/dev/null\",\"description\":\"List project files and config\"},\"tool_use_id\":\"toolu_01U4r6CSFYqt4QSTQtYEG7G5\",\"error\":\"Exit code 1\\n.\\n..\\n.claude\\n.git\\nsrc\\ntests\\n.gitignore\\nREADME.md\\n.\\n..\\ngate\",\"is_interrupt\":false,\"duration_ms\":3999}\n",
+  "time": 1796418560,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "f116eb0485da82e2c218cb455778bacb1e041666e7b59c2476314bfb9404d548",
+  "pre": "3885a0680802eafe7b2dbcd4d517b3c27155975e3dfe6ab2409964bf02fbcde1",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "8b6c46327d8b5ee659e718bf5e3a9ee87fa120b472cee58f8c4b13d0d6f3f610",
+      "blob": "bf6cc4b8a61f6093ec7b0b89c9548bb26f887ebec55bd54d8409ab99fcb02130",
       "copied_at_call": 3
     }
   },
-  "store": "5b19d959e7052caa097e8f0ad982e61e295882deac1d084f23d8b7da65919388",
+  "store": "41d805e9ca336f3343b712468a4dcbd1785d122d87ab4b9a525b3b8f29419dde",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

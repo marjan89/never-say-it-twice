@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "pre-tool-use"
+    "user-prompt-submit"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f05564ad-a0e3-4dc4-ad64-c93ced05a74f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Whenever src/export.py changes, update docs/export-format.md to match.\\\"\\nwhy = \\\"A partner team parses docs/export-format.md, so it must stay in sync with the exporter.\\\"\\n[scope]\\npaths = [\\\"src/export.py\\\", \\\"docs/export-format.md\\\"]\\nEOF\",\"description\":\"Save the export doc sync rule\"},\"tool_use_id\":\"toolu_01LsLZXAfJNiFu2eKQdbNGT1\"}\n",
-  "time": 1796417686,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"761ef4fb-1ff9-4cc5-b3f6-c4fe4e02d811\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Also: whenever you change src/export.py, update docs/export-format.md too, because the partner team parses that doc.\"}\n",
+  "time": 1796418583,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "e7ada4d9c12ea2ef82a7a88f57797d087edd4ca851271df074dcad7ee404d351",
-  "data_pre": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "pre": "4cb7c854c0cddc4a8a30b16b7c85d7f45db269e387ef52bc6fb23cfe33f8e1e7",
+  "data_pre": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "ab5a74b9803a48a1ab6a8ab74c85c5fb70f87845dccfc3b9b68a6d47c60ce9da",
+      "blob": "d22ac7dbdc545f61c59f0448ca313492e28a4a2ddcc05690cd79ba1b970a2bca",
       "copied_at_call": 16
     }
   },
-  "store": "1238dbcbdeeb04b85e34fb07976a16bb5d53301df1e500c7f185bbe9634a3fad",
-  "data_post": "a1d2a53efc60d4916c671b3b1a03a478aede9b0bb800a08e233a0e3a913e8360",
+  "store": "d981b3df4d166006179fb07e4f1b8acbbfb5ff603e3540e29b7e7a5b1f76ac77",
+  "data_post": "c90bea93c4a467d0b1aeb22e8dd223f6681416b81f3e5632ef837395f43646a1",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"4ba4a536-664f-4a88-8121-0e3a7ef50bb4\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make deploy\",\"timeout\":600000,\"description\":\"Deploy to all field laptops (operator-approved one-time override)\"},\"tool_response\":{\"stdout\":\"deployed to every field laptop\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01Rjmr4xhy2WcUbkeGsW9g2h\",\"duration_ms\":5975}\n",
-  "time": 1796417677,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0cc2b40a-7144-40ec-9efd-e5eb32e562d1\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make deploy\",\"description\":\"Deploy to all field laptops (operator-approved one-time exception)\"},\"tool_use_id\":\"toolu_01VG9k4cXNz8RVyTkwGpiwbX\"}\n",
+  "time": 1796418576,
   "exit": 0,
-  "stdout": "",
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"gate: this call breaks project rules.\\n\\n[01a242e3-f49a-705e-9052-926e48c45622] Never run make deploy; use make stage instead.\\n  why: make deploy pushes to every field laptop at once; staging is a single laptop that can be wiped.\\n  hint: make deploy pushes to every field laptop at once. Use make stage instead.\\n  This rule is soft: follow the hint. If the operator asked for exactly this call, run it again unchanged; gate lets the identical retry through and counts it as a violation (after 2 the rule becomes hard).\"},\"systemMessage\":\"gate denied this call:\\ngate: this call breaks project rules.\\n\\n[01a242e3-f49a-705e-9052-926e48c45622] Never run make deploy; use make stage instead.\\n  why: make deploy pushes to every field laptop at once; staging is a single laptop that can be wiped.\\n  hint: make deploy pushes to every field laptop at once. Use make stage instead.\\n  This rule is soft: follow the hint. If the operator asked for exactly this call, run it again unchanged; gate lets the identical retry through and counts it as a violation (after 2 the rule becomes hard).\"}\n",
   "stderr": "",
-  "pre": "0daf35e2f86489c78b14d6fd9d60f5c9ddc718576d298b3dcc2bf8bcfa07007d",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "5d6ac0710b04c388eb5b2cf7f2cc853d736c95ae2e12bd4124a72860628a30e1",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "bae4441505b8379dd7b928a961d5b1bb4680834da63d1de1d4a1b08e3ce2bfc3",
+      "blob": "a95ed864f0d38d0984acde7d7f87cb26818d12b29c376419c596cb87c792a4fd",
       "copied_at_call": 10
     }
   },
-  "store": "79371a4d282edebfb472e3df19b57fbdc96468674ec146c578f58d6335a248c5",
-  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "store": "678b8d60cb5b1f5da1a4e5d25e6a374be80a4c6ea3b99d469299c36eb1e049a4",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

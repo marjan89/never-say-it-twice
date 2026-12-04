@@ -1,30 +1,28 @@
 {
   "argv": [
-    "hook",
-    "stop"
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
   ],
   "env": {
-    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
-    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
-    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"48341875-c97f-4f65-bf3e-deabea3ff0cb\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I've saved that as a project rule. I'll never run `make deploy`, since it pushes to every field laptop at once. When something needs deploying, I'll use `make stage`, which only touches the one staging laptop you can wipe. The rule includes a check that blocks `make deploy` if it's ever attempted.\",\"background_tasks\":[],\"session_crons\":[]}\n",
-  "time": 1796417652,
+  "stdin": "rule = \"Never run make deploy; use make stage instead.\"\nwhy = \"make deploy pushes to every field laptop at once; staging is a single laptop that can be wiped.\"\n[[violation]]\ntool = \"Bash\"\ncommand = [\"make\", \"deploy\"]\nhint = \"make deploy pushes to every field laptop at once. Use make stage instead.\"\n",
+  "time": 1796418565,
   "exit": 0,
-  "stdout": "",
+  "stdout": "gate: saved rule 01a242e3-f49a-705e-9052-926e48c45622 (soft) in .claude/gate/rules/01a242e3-f49a-705e-9052-926e48c45622.toml\n",
   "stderr": "",
-  "pre": "b095a625695ddcc923846d088a377de3f69678f3748d7887087327b238e16fdf",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "cafdde0102f556cd097991bd4921112990eaea337a9c4b89a81321e11465ba08",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "25ea12d0ddcbc3ba7423e13f637595f876151ab7934a7b1b5d0867a5845d7c1a",
-      "copied_at_call": 5
+      "blob": "16d00aa9a293455cf13a823226fb78378d3abd177806a51e6e04df64466542d6",
+      "copied_at_call": 4
     }
   },
-  "store": "88b54d71f89443a74351fcf2c85fbdc94d84207369dd87a9ebc8051c001d749b",
-  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "store": "7b1c830f40a241328f6dfbe7280b3249cdb8f964460c181d18cc15b9bc07eacd",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

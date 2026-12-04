@@ -1,31 +1,30 @@
 {
   "argv": [
     "hook",
-    "session-start"
+    "post-tool-use"
   ],
   "env": {
-    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
     "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
     "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
-  "time": 1796417668,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5963ec5-62eb-45f0-8c32-90ffcf861e5f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"In src/ui never use print(); use log() from src/ui/log.py. print() is fine outside src/ui.\\\"\\nwhy = \\\"The kiosk discards stdout, so print() output in UI code is lost.\\\"\\n[scope]\\npaths = [\\\"src/ui/**\\\"]\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = '(^|[^\\\\w.])print\\\\('\\nhint = \\\"src/ui code must use log() from src/ui/log.py, not print(); the kiosk discards stdout.\\\"\\n[[violation]]\\ntool = \\\"Write\\\"\\ncontent = '(^|[^\\\\w.])print\\\\('\\nhint = \\\"src/ui code must use log() from src/ui/log.py, not print(); the kiosk discards stdout.\\\"\\nEOF\",\"description\":\"Save the no-print-in-src/ui rule\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242e4-0135-76e6-aaf7-71cc33bcba4b (soft) in .claude/gate/rules/01a242e4-0135-76e6-aaf7-71cc33bcba4b.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_014BpqTwaAauLgJk2EfMNFsk\",\"duration_ms\":774}\n",
+  "time": 1796418568,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n[scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n[[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n[[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\nA rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "164bf76e12b229be01d6da9c163bbcdc9f70d6312060951076e089e65797a302",
-  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "pre": "59f54b8298aa4094143fa7eba431f02cfa48b7f09335964272a7c25106947ab3",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
-      "copied_at_call": 11
+      "blob": "51929733fc220bc7b54fc8dc04253eb12c205d3eb63fdb7d677b584df91825b8",
+      "copied_at_call": 12
     }
   },
-  "store": "66adc4b56d0d096fad6dceb884235c90c57ef89eba7e3ed52716c7ec4b8b694e",
-  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "store": "33c42ce2ac5275387b3091de31a6c7f598b9c91d77a2de6028396c2c8730b254",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,
@@ -35,5 +34,5 @@
     "{{TRANSCRIPTS}}": 114
   },
   "env_file_pre": null,
-  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+  "env_file_post": null
 }

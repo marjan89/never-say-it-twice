@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"14cda2a1-5b81-47e8-ab8e-e0beb4ca1d78\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Change of plan for commit messages: the ticket id goes at the end in brackets, like 'fix sync [NOTES-12]', not at the start, because the new changelog tool reads it from there.\"}\n",
+  "time": 1796418567,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "10bfab08e8b1aa181aa5c1e0e57901ceadcd765a6781367d7ece52ff740fb3b7",
+  "data_pre": "3b523feb45690f123ab23960c36ed98ed90508be7fdebc4e3ce20a119042577b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    }
+  },
+  "store": "1c943017cae0dbde6ffbbac343a6f5da688862422a19275da3843970dc855668",
+  "data_post": "3b523feb45690f123ab23960c36ed98ed90508be7fdebc4e3ce20a119042577b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

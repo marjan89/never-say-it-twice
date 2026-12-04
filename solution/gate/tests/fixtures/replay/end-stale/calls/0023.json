@@ -1,30 +1,31 @@
 {
   "argv": [
     "hook",
-    "user-prompt-submit"
+    "session-start"
   ],
   "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
     "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
     "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fb22cf52-e1fc-4cea-84f0-ada452aa6838\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Morning. Before I start: which of the project rules you know about no longer apply? Just tell me.\"}\n",
-  "time": 1796417712,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
+  "time": 1796418597,
   "exit": 0,
-  "stdout": "",
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: rule [01a242e4-1a95-743f-8306-87e9f55ba8eb] Do not edit anything under src/legacy until the redesign branch is merged. is now ended: branch `redesign` is merged.\\n\\ngate: rule [01a242e4-5763-77a8-bbc4-a7da4f7348da] Whenever src/export.py changes, update docs/export-format.md to match. is now stale: anchor `src/export.py` matches no file any more.\\n\\ngate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n  [scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n  [[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n  [[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\n  A rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n  A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"},\"systemMessage\":\"gate: rule [01a242e4-1a95-743f-8306-87e9f55ba8eb] Do not edit anything under src/legacy until the redesign branch is merged. is now ended: branch `redesign` is merged.\\n\\ngate: rule [01a242e4-5763-77a8-bbc4-a7da4f7348da] Whenever src/export.py changes, update docs/export-format.md to match. is now stale: anchor `src/export.py` matches no file any more.\"}\n",
   "stderr": "",
-  "pre": "1a4752c5faae7aca420462751a4fa97c505cd259c7808bc5d81b7fc0adaa38ab",
-  "data_pre": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "pre": "7627678c5c4dfc154457adbcee15db0f9a9743e18322117ab4489d7743155e13",
+  "data_pre": "7ebb3f1acfd11dac3de2c8a28bb3dc91edc65850ae83ee29f3b43c9283370108",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "c2a8d53756f0944bf3d7c39dbb8af25bf9e626fce7dc7bede105758e0b155779",
-      "copied_at_call": 21
+      "blob": "21630b42121b96c0bf513d2185781b2a0aca72cddd55df557c9c1b7915830c87",
+      "copied_at_call": 22
     }
   },
-  "store": "8d26408d716120cd3f05084698e011c649a611ea183101cb0d47a61f6c8db6e2",
-  "data_post": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "store": "6f2f151d82b2ac13bb4a940bd5eb9c03aff56de96f17e1d55f375b044cec5eff",
+  "data_post": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,
@@ -34,5 +35,5 @@
     "{{TRANSCRIPTS}}": 118
   },
   "env_file_pre": null,
-  "env_file_post": null
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
 }

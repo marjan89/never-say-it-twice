@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f01f2269-a765-4679-b9e3-eefd13fe9afb\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"From now on I'll run the tests with `NOTES_ENV=test python3 -m unittest`.\\n\\n- **Saved as a project rule:** gate now lists it in the managed section of `CLAUDE.md` (rule `0095ab08`).\\n- **Removed the old line:** I deleted \\\"Run the tests with `python3 -m unittest`\\\" from `CLAUDE.md` because it contradicted the new rule.\\n\\nGate won't block the plain `python3 -m unittest` command, so the rule is guidance only. That should be fine, since the tests won't run without `NOTES_ENV=test` anyway.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418613,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "dc8c04171bfab51628acfdea821ebd4b084c5a156a27dbd8e8f3fde9d6205305",
+  "data_pre": "28a49464db230ed5bd7fbbc9a0901ff76e5a62dcb458f5281458e51909e9253d",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "0cd08775a2dd6da3e698da7713308929fb1094625088aff66f53bd563f08e86a",
+      "copied_at_call": 17
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl": {
+      "blob": "07ced15c098a5ede623619001ec73d50103b7c2dd8d69d9c9b6776dcdb9ca387",
+      "copied_at_call": 27
+    }
+  },
+  "store": "6c771edd2f01cf8eaafdfb7e960bc723f4eaf5652bf98ab5265c7e9699cac885",
+  "data_post": "28a49464db230ed5bd7fbbc9a0901ff76e5a62dcb458f5281458e51909e9253d",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

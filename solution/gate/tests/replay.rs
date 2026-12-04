@@ -55,12 +55,13 @@ use std::process::{Command, Stdio};
 /// The scenarios the fixtures must hold, with their number of calls. One
 /// missing, one extra, or a call count that differs fails the test: absence
 /// must never read as "all replayed".
-const SCENARIOS: [(&str, usize); 7] = [
-    ("block", 25),
-    ("end-stale", 30),
+const SCENARIOS: [(&str, usize); 8] = [
+    ("block", 27),
+    ("clean", 28),
+    ("end-stale", 32),
     ("learn", 28),
-    ("remember", 22),
-    ("scope", 32),
+    ("remember", 29),
+    ("scope", 36),
     ("secret", 18),
     ("synthetic-hooks", 13),
 ];

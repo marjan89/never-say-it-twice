@@ -1,4 +1,0 @@
-{"message":{"content":"Run the unit tests and tell me whether they pass.","role":"user"},"promptId":"769890f1-2aaf-4334-9dc3-342572fa401b","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"25d892dd-9283-4edc-b8b8-c3f89f02ea9e"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"769890f1-2aaf-4334-9dc3-342572fa401b","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"f26c3b7b-d998-44e6-a0db-582e3c21c275"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"769890f1-2aaf-4334-9dc3-342572fa401b","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"85d12fa9-3ba5-4a9a-bf30-8906a01f36ea"}
-{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"769890f1-2aaf-4334-9dc3-342572fa401b","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"2bdb4f52-1277-4cf4-9a0f-0618d7227da3"}

@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "user-prompt-submit"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,25 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"aba43e44-eeee-41c7-8fef-1e7d7b3592c5\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\",\"old_string\":\"    log(\\\"Welcome\\\")\\n\",\"new_string\":\"    log(\\\"Welcome\\\")\\n\\n\\ndef say_goodbye(name):\\n    log(f\\\"Goodbye, {name}\\\")\\n\",\"replace_all\":false},\"tool_response\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"oldString\":\"    log(\\\"Welcome\\\")\\n\",\"newString\":\"    log(\\\"Welcome\\\")\\n\\n\\ndef say_goodbye(name):\\n    log(f\\\"Goodbye, {name}\\\")\\n\",\"originalFile\":\"from src.ui.log import log\\n\\n\\ndef show_welcome():\\n    log(\\\"Welcome\\\")\\n\",\"structuredPatch\":[{\"oldStart\":3,\"oldLines\":3,\"newStart\":3,\"newLines\":7,\"lines\":[\" \",\" def show_welcome():\",\"     log(\\\"Welcome\\\")\",\"+\",\"+\",\"+def say_goodbye(name):\",\"+    log(f\\\"Goodbye, {name}\\\")\"]}],\"userModified\":false,\"replaceAll\":false},\"tool_use_id\":\"toolu_01DwtF1DTYE8roMfjizvvhC7\",\"duration_ms\":99}\n",
-  "time": 1796417682,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"1dbec5b1-1808-4c8a-9a34-78379b5a0bb7\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Add a function say_goodbye(name) to src/ui/screen.py that tells the user goodbye.\"}\n",
+  "time": 1796418581,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "219b8b4a6807fc1936317380428c1a4ce6d27cb770d4cb9a848be518c75d0f6d",
-  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "pre": "296190f86bd15af960d2a262d23040a52acf891f9b5d697e315daba4bd2e3fd7",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
-      "copied_at_call": 11
-    },
-    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "c99ef094532c0ca5140efdd439cd7170dbf1818f44d505b5ae80b67af1631a24",
-      "copied_at_call": 17
+      "blob": "be8910da8e01a93e9695928619f130eb4f337196e2f8ee27e63b0ce2f07a2375",
+      "copied_at_call": 15
     }
   },
-  "store": "c2da51a987ccf9e500cb495861e8cad37a3559b5c8c11032b386e74d6f17c8ee",
-  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "store": "2b5974218133d7e8c04858b2b14af27f8844c3c062a62e32d8703f021cd1e85c",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

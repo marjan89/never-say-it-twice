@@ -12,20 +12,20 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
-  "time": 1796418147,
+  "time": 1796418639,
   "exit": 0,
   "stdout": "{\"decision\":\"block\",\"reason\":\"gate: What does this failure teach us? These calls failed this turn:\\n- Bash: `ls does_not_exist_dir`\\n  Exit code 2\\n  lsd: does_not_exist_dir: No such file or directory (os error 2).\\nIf one shows something a future session in this project should know (a command that does not work here, a flag it needs, a path that moved), save it as a rule with source = \\\"failure\\\": `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` with rule = \\\"...\\\", why = \\\"...\\\" and [provenance] source = \\\"failure\\\", then `EOF`. If it teaches nothing lasting, just stop.\"}\n",
   "stderr": "",
-  "pre": "008fed2c86e6485b9da484c4ff9471c1644e04f124d9d466a7751b1b4d40210a",
-  "data_pre": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
+  "pre": "8afdda723c53301602ac5c179c0207fa26ab4684da6a737e3594690bb79e519d",
+  "data_pre": "c814ec1a06a5048a9b56465ec7318e181b3f9f0d63a219445a77626208790483",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
       "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
       "copied_at_call": 10
     }
   },
-  "store": "b59d01026d1ce5d05cddc2cfd389e06fbc2c629796747ce81ad31eb96275699f",
-  "data_post": "c5fdb892d0a7595b26bdcb1065eff68e566d9d27a3ffbaf0df9e04eec3e77846",
+  "store": "8af2af6fb6048d223b36a5b4eb4a6ec4914a2419f6269b5e42451295c411b438",
+  "data_post": "c814ec1a06a5048a9b56465ec7318e181b3f9f0d63a219445a77626208790483",
   "lengths": {
     "{{DATA}}": 82,
     "{{ENV_FILE}}": 96,

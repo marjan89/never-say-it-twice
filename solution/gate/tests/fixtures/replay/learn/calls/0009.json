@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat src/db.py\",\"description\":\"Inspect database module\"},\"tool_response\":{\"stdout\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01DWPe6ujn7G8Az1rUBH66FA\",\"duration_ms\":125}\n",
-  "time": 1796417662,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat tests/test_db.py; cat src/db.py\",\"description\":\"Show test file and db module\"},\"tool_response\":{\"stdout\":\"import os\\nimport unittest\\n\\nfrom src import db\\n\\nif os.environ.get(\\\"NOTES_ENV\\\") != \\\"test\\\":\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\n\\n\\nclass DbTest(unittest.TestCase):\\n    def test_starts_empty(self):\\n        self.assertEqual(db.all_notes(), [])\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    unittest.main()\\nNOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01TPukj2fEMSiwnoLRQtGK2t\",\"duration_ms\":71}\n",
+  "time": 1796418569,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "3e87132628d0bf46f4581e94c13caebb9da7b218ab0b21970cbd0a9110c34459",
+  "pre": "8b0a43e9e05220a452daccafc6c5f27fadfc7d863191f33c4e82e57662753467",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "2903890fc9755800d5ff65dfc788d9326be16eb92c3febfc2d3f2ee624300bc5",
+      "blob": "444f51993fb9790eef23ee646122b659b57f70fbf87b15f8b9f5372de048ebb7",
       "copied_at_call": 9
     }
   },
-  "store": "49632f1b3fd7ef2ac2df3bc985f8e3e76f1698fcf79760185c1ad7c57bd41e1f",
+  "store": "094663e70670cd40b0fa0a48219d2d1976923af50294fe736b287cd21cf00382",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

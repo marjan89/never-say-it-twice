@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "post-tool-use-failure"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat tests/test_db.py; cat README.md; ls -R src .claude\",\"description\":\"Inspect test file, README, and source layout\"},\"tool_response\":{\"stdout\":\"import os\\nimport unittest\\n\\nfrom src import db\\n\\nif os.environ.get(\\\"NOTES_ENV\\\") != \\\"test\\\":\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\n\\n\\nclass DbTest(unittest.TestCase):\\n    def test_starts_empty(self):\\n        self.assertEqual(db.all_notes(), [])\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    unittest.main()\\n# notes\\n\\nA tiny notes app for field laptops.\\n\\n.claude:\\n.\\n..\\ngate\\n\\n.claude/gate:\\n.\\n..\\nrules\\nstate\\n.lock\\nconfig.toml\\n\\nsrc:\\n.\\n..\\n__pycache__\\n__init__.py\\napp.py\\ndb.py\\n\\nsrc/__pycache__:\\n.\\n..\\n__init__.cpython-314.pyc\\ndb.cpython-314.pyc\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01L3xvDgwRMVt4roJm2GSPQw\",\"duration_ms\":158}\n",
-  "time": 1796417655,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"python3 -m pytest -q 2>&1 || python3 -m unittest discover -s tests -v 2>&1\",\"description\":\"Run unit tests\"},\"tool_use_id\":\"toolu_0121yFFogApETaKkeF9qx5kf\",\"error\":\"Exit code 1\\n/opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest\\ntest_db (unittest.loader._FailedTest.test_db) ... ERROR\\n\\n======================================================================\\nERROR: test_db (unittest.loader._FailedTest.test_db)\\n----------------------------------------------------------------------\\nImportError: Failed to import test module: test_db\\nTraceback (most recent call last):\\n  File \\\"/opt/homebrew/Cellar/python@3.14/3.14.4_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py\\\", line 426, in _find_test_path\\n    module = self._get_module_from_name(name)\\n  File \\\"/opt/homebrew/Cellar/python@3.14/3.14.4_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py\\\", line 367, in _get_module_from_name\\n    __import__(name)\\n    ~~~~~~~~~~^^^^^^\\n  File \\\"{{PROJECT}}/tests/test_db.py\\\", line 7, in <module>\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\nRuntimeError: refusing to run against the live notes database\\n\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nFAILED (errors=1)\",\"is_interrupt\":false,\"duration_ms\":462}\n",
+  "time": 1796418566,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "3e87132628d0bf46f4581e94c13caebb9da7b218ab0b21970cbd0a9110c34459",
+  "pre": "74e63de2ae926cabf3c45238873eab9f2f35a69cfbb433c26d8e58d9ee1635a6",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "abaff76432d852bcbb5a3880adb7e1f9e1063c2c26401a59d2e3cda980cf6101",
+      "blob": "f940f0ddd97224ff703febf0b4dd231c11b582e46d2e26b501961101bc38ddc4",
       "copied_at_call": 7
     }
   },
-  "store": "49632f1b3fd7ef2ac2df3bc985f8e3e76f1698fcf79760185c1ad7c57bd41e1f",
+  "store": "094663e70670cd40b0fa0a48219d2d1976923af50294fe736b287cd21cf00382",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

@@ -1,34 +1,33 @@
 {
   "argv": [
-    "hook",
-    "stop"
+    "persist",
+    "--none",
+    "--session",
+    "00000000-0000-4000-8000-000000000002"
   ],
   "env": {
-    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
-    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
-    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bd7deda3-a3c8-4c3e-b16e-f1873b7b1b32\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I didn't run `make deploy`. The gate hook stopped it before it could execute, so nothing went out to the field laptops.\\n\\nThat rule is marked hard, and only you as the operator can make an exception. I didn't run the bypass for you because the hook says that's your decision. To let it through, run this yourself:\\n\\n```\\ngate bypass 01a242d5-f4d3-77a7-b0ad-88145ffca0d8\\n```\\n\\nThen tell me and I'll run `make deploy` again.\\n\\nIf you meant to drop the rule permanently rather than make a one-time exception, I can end it with `gate end` instead.\",\"background_tasks\":[],\"session_crons\":[]}\n",
-  "time": 1796417734,
+  "stdin": "",
+  "time": 1796418607,
   "exit": 0,
-  "stdout": "",
+  "stdout": "gate: noted, nothing to save this turn.\n",
   "stderr": "",
-  "pre": "483e35ca1f2793f9d537c71c21da913c9316c5078dfbc3d5cfc00dac02d93312",
-  "data_pre": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "pre": "0954eec851bf6df51bdfad38f25e65e0c2c3cf315502877c63d6c04634ca1005",
+  "data_pre": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "59a3c11a3cc7563b6ea53e95e1da95c0a4dcdb40f00acdc77fd0ef48bc21a7b3",
-      "copied_at_call": 17
+      "blob": "1110cd7df4e63bde985071422779f82c247716fb24342be5bfdee01ecdb6ab9d",
+      "copied_at_call": 19
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "3791ec5b1bc5f26fc1d1a2e4ccc12771dcb9df608b96e8e563d9fadb733fffc0",
-      "copied_at_call": 24
+      "blob": "0236ee5133463e69043553af2c9df92d2d466cb420747bc78d1977894650e0c7",
+      "copied_at_call": 23
     }
   },
-  "store": "fffa67805ff979e2fbcb9ae753de213344ec7afd350ae18f803c0cc0fdfa1949",
-  "data_post": "5974897ce43c41b41d06083ee943613f5f2117c70e1b96afb32b7807c07180c0",
+  "store": "7dca1fe4fa8c7c9f6b3a310fa5e4928f84581f8b1c4c3f6e9fffd56f71e6d771",
+  "data_post": "2bb095310ab1c8dd3e4172c9b9e54d5b7dd865e7910e07543a5d3f08efdc6ed3",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

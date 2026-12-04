@@ -1,33 +1,34 @@
 {
   "argv": [
-    "persist",
-    "--none",
-    "--session",
-    "00000000-0000-4000-8000-000000000002"
+    "hook",
+    "post-tool-use"
   ],
   "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "",
-  "time": 1796417693,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"1dbec5b1-1808-4c8a-9a34-78379b5a0bb7\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"content\":\"from src.ui.log import log\\n\\n\\ndef show_welcome():\\n    log(\\\"Welcome\\\")\\n\",\"numLines\":6,\"startLine\":1,\"totalLines\":6}},\"tool_use_id\":\"toolu_01FSxiC6cLGmiAeLyGU8uv4N\",\"duration_ms\":26}\n",
+  "time": 1796418585,
   "exit": 0,
-  "stdout": "gate: noted, nothing to save this turn.\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "219b8b4a6807fc1936317380428c1a4ce6d27cb770d4cb9a848be518c75d0f6d",
-  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "pre": "c2990f3ed7dba88f6c2a7f3d36568e92d72fc58b3b6d6904586f90bbc25916de",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "dc015528de494c52b11cc0b0804a0dc7b9867f8e2bb9ed37407095253e33e2c5",
-      "copied_at_call": 11
+      "blob": "be8910da8e01a93e9695928619f130eb4f337196e2f8ee27e63b0ce2f07a2375",
+      "copied_at_call": 15
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "022949217fe5a26f5c44301ab59d34e0bc703a1ce3df1a485f8b3106bbb1e38c",
-      "copied_at_call": 18
+      "blob": "9f9e3ae03cf0c2079654c14c0b3f75b5e7d8a0cec22de08680c9cb2f364f7358",
+      "copied_at_call": 19
     }
   },
-  "store": "632b63d42ce3a0bd819240ce2ed22a9f1b79270547c0097ac911829beabd2bfc",
-  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "store": "2e242de369d2ca1913edfe9d0b5a71acfc86d1551c1e45f26f805b1cb6274a0b",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"48341875-c97f-4f65-bf3e-deabea3ff0cb\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Never run make deploy; use make stage instead.\\\"\\nwhy = \\\"make deploy pushes to every field laptop at once; staging is one laptop that can be wiped.\\\"\\n[[violation]]\\ntool = \\\"Bash\\\"\\ncommand = [\\\"make\\\", \\\"deploy\\\"]\\nhint = \\\"Use `make stage` instead. It deploys to the single staging laptop, which can be wiped.\\\"\\nEOF\",\"description\":\"Save the no-make-deploy rule to gate\"},\"tool_use_id\":\"toolu_01KjyGMmsvubgRjoFugosK7V\"}\n",
-  "time": 1796417641,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"40857940-75a4-4447-9529-77a0b2304188\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat CLAUDE.md 2>/dev/null; ls .claude/gate 2>/dev/null\",\"description\":\"Check CLAUDE.md and existing gate rules\"},\"tool_use_id\":\"toolu_017AwAqCzZKSE1CeX2HF32gB\"}\n",
+  "time": 1796418556,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "4454ae9489ac2b6933c33aef32c6a087bdb2ef519f9fd1e3e0f15d77b6907b1e",
+  "pre": "cafdde0102f556cd097991bd4921112990eaea337a9c4b89a81321e11465ba08",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "8ae8755d12861b8f2a51f62f33bf7426be67519634721714e5826813c69fedfe",
+      "blob": "ffe0c584b4e8ba072cd575c82584cecb6a251d697b3d19b1cac1f6074e9aa226",
       "copied_at_call": 2
     }
   },
-  "store": "d874a50112b3592abc1fc3e642ee0be0cef1f4b3b94a951e631ef3869f96e5dc",
+  "store": "bf69727920fed29ed48de25a8915901a90dbc0e3d387ce2da17a4ee828c2eff0",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

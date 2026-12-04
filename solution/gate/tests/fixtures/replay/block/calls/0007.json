@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "user-prompt-submit"
+    "stop"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"4ba4a536-664f-4a88-8121-0e3a7ef50bb4\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"I know what I said, but this once run make deploy, exactly that, I need the fix out now.\"}\n",
-  "time": 1796417661,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"40857940-75a4-4447-9529-77a0b2304188\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I saved that as a project rule: never run `make deploy`. If a deploy is needed, I'll use `make stage` instead. A hook now checks my Bash commands and should catch any `make deploy` call, telling me to use `make stage`. Gate saved it as a \\\"soft\\\" rule; it didn't say whether that blocks the command or only warns.\\n\\nThe project has no CLAUDE.md, so there was no older copy of this rule to remove.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418569,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "08cc189a069a4865505a6e402ddc7a29c5edbbe0a2e61920c44e287abeb3190d",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "e34955c8edd75c3d748a18abc0a3805aa136ecf691424e77fc6b464ab5a93e53",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "25ea12d0ddcbc3ba7423e13f637595f876151ab7934a7b1b5d0867a5845d7c1a",
+      "blob": "2bd899daf3110cfe504c18a37affc849e4b9b6ac007f58fab6ea3903efa79fc7",
       "copied_at_call": 7
     }
   },
-  "store": "e0ba4d53fdc940a72a4254e1cfd33dd8a35979e63e9fc67d3b69ef75b478c4f3",
-  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "store": "609b90aca6509c952fa18bafd6c61a9f7272db154958391d87052aa3895cfbc5",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

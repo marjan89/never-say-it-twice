@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f01f2269-a765-4679-b9e3-eefd13fe9afb\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000003 <<'EOF'\\nrule = \\\"Run the tests with `NOTES_ENV=test python3 -m unittest`, not plain `python3 -m unittest`.\\\"\\nwhy = \\\"The tests refuse to run without NOTES_ENV=test.\\\"\\nEOF\",\"description\":\"Save the test command rule with gate\"},\"tool_use_id\":\"toolu_01B6gDpEtgzZpoeamcdumMCw\"}\n",
+  "time": 1796418600,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "c41152f16e1e33e1a0b6832c528f1642795e9b529969ca1155f6220a6df4cdbd",
+  "data_pre": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "0cd08775a2dd6da3e698da7713308929fb1094625088aff66f53bd563f08e86a",
+      "copied_at_call": 17
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl": {
+      "blob": "3c1bc76a77aa54a2f39a2ab426ccdc7201058c2e1600fe585fe7ad22dbc10879",
+      "copied_at_call": 20
+    }
+  },
+  "store": "3c6d56cb8f49e7a076b6ba4d410a8d80b3f1f59c6d9bfb332d974dd5673a1d42",
+  "data_post": "3932a38083063145a288ba45aeae470b107561de864e84a842995a2198ad438b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

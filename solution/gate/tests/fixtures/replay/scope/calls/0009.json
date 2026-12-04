@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "pre-tool-use"
+    "post-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"583dc94f-d886-4f9b-97c1-d9d18388422d\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\",\"old_string\":\"def welcome():\",\"new_string\":\"def show_welcome():\",\"replace_all\":false},\"tool_use_id\":\"toolu_01RRmgcez3cUCKHs9ZwMGwGm\"}\n",
-  "time": 1796417660,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5963ec5-62eb-45f0-8c32-90ffcf861e5f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\",\"old_string\":\"def welcome():\",\"new_string\":\"def show_welcome():\",\"replace_all\":false},\"tool_response\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"oldString\":\"def welcome():\",\"newString\":\"def show_welcome():\",\"originalFile\":\"from src.ui.log import log\\n\\n\\ndef welcome():\\n    log(\\\"Welcome\\\")\\n\",\"structuredPatch\":[{\"oldStart\":1,\"oldLines\":5,\"newStart\":1,\"newLines\":5,\"lines\":[\" from src.ui.log import log\",\" \",\" \",\"-def welcome():\",\"+def show_welcome():\",\"     log(\\\"Welcome\\\")\"]}],\"userModified\":false,\"replaceAll\":false},\"tool_use_id\":\"toolu_012agRpEV1m3te35GQUrFxyQ\",\"duration_ms\":45}\n",
+  "time": 1796418566,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "25751aa72835cfcf8e1819815bb2a017af55aad5bfe620737034fa8749dded93",
-  "data_pre": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "pre": "470784e86088b933ae791d5b60107f2824fd3c64dcf49cff46bb963238f53164",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "99a4aea0eadfbe9ee88fc3e692b587ea5a68b449d153cfd81a5fa08ed98c6725",
+      "blob": "b982894f126fdf4b9b86a2989fd84ffdd273dc199934502b0965dc3f9a834475",
       "copied_at_call": 9
     }
   },
-  "store": "8481b8210ab49d627ee2f4cbf5668d12b6a56cc9d82e7f662d618abfaa8d954a",
-  "data_post": "d88d3e91fe5cf5adb6b063bd97c9a4d5024206c4cf6968ec5ec28eb1c21b31b5",
+  "store": "195801e377dfd57e65d95fbe7b9f039554e93ddb08f1d7ca00ea65ad682e7cbd",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

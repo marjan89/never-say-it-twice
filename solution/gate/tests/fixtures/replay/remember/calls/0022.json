@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0039b7aa-5323-4773-b6a1-ada9152541e0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\",\"old_string\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\",\"new_string\":\"import time\\n\\nNOTES = []\\n\\n\\ndef save_note(text):\\n    note = {\\\"text\\\": text, \\\"created\\\": int(time.time())}\\n    NOTES.append(note)\\n    return note\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n\\n\\ndef notes_since(ts):\\n    return [note for note in NOTES if note[\\\"created\\\"] > ts]\",\"replace_all\":false},\"tool_response\":{\"filePath\":\"{{PROJECT}}/src/db.py\",\"oldString\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\",\"newString\":\"import time\\n\\nNOTES = []\\n\\n\\ndef save_note(text):\\n    note = {\\\"text\\\": text, \\\"created\\\": int(time.time())}\\n    NOTES.append(note)\\n    return note\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n\\n\\ndef notes_since(ts):\\n    return [note for note in NOTES if note[\\\"created\\\"] > ts]\",\"originalFile\":\"NOTES = []\\n\\n\\ndef all_notes():\\n    return list(NOTES)\\n\\n\\ndef delete_note(index):\\n    return NOTES.pop(index)\\n\",\"structuredPatch\":[{\"oldStart\":1,\"oldLines\":9,\"newStart\":1,\"newLines\":21,\"lines\":[\"+import time\",\"+\",\" NOTES = []\",\" \",\" \",\"+def save_note(text):\",\"+    note = {\\\"text\\\": text, \\\"created\\\": int(time.time())}\",\"+    NOTES.append(note)\",\"+    return note\",\"+\",\"+\",\" def all_notes():\",\"     return list(NOTES)\",\" \",\" \",\"+def notes_since(ts):\",\"+    return [note for note in NOTES if note[\\\"created\\\"] > ts]\",\"+\",\"+\",\" def delete_note(index):\",\"     return NOTES.pop(index)\"]}],\"userModified\":false,\"replaceAll\":false},\"tool_use_id\":\"toolu_01F5p3rxfHVzdvEXrFZCsZSg\",\"duration_ms\":10}\n",
+  "time": 1796418590,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "d4e7d9664c2711e5c6f4b52e8ff397cb6d787b53935d0e6d61037600cffd02ac",
+  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "9ea61be412d2f04fd0185c2cc05f014cec47350ac3f7da1b18cef1492388c5b4",
+      "copied_at_call": 12
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "545d80928a873f04b8767b6c65cab6c6142b5859c9235bfff6e45e863ab34f2a",
+      "copied_at_call": 22
+    }
+  },
+  "store": "39fd0eac9987bf98edc00b7c66bf5cb3c1fcf9895fac7ceede19def5ed2da807",
+  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

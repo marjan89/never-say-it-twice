@@ -1,5 +1,0 @@
-cue = false
-operator_wrote = false
-persisted = true
-prompt_id = "aba43e44-eeee-41c7-8fef-1e7d7b3592c5"
-transcript_path = "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl"

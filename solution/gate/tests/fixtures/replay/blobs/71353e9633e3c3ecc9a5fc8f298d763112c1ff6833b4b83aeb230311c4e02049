@@ -1,0 +1,1 @@
+{"at":"2026-12-04T21:09:20Z","call":"ls -R src .claude 2>/dev/null; cat CLAUDE.md 2>/dev/null","error":"Exit code 1\n\n.claude:\n.\n..","session":"00000000-0000-4000-8000-000000000001","tool":"Bash"}

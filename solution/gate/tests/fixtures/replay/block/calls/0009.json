@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "pre-tool-use"
+    "user-prompt-submit"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"4ba4a536-664f-4a88-8121-0e3a7ef50bb4\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make deploy\",\"timeout\":600000,\"description\":\"Deploy to all field laptops (operator-approved one-time override)\"},\"tool_use_id\":\"toolu_01Rjmr4xhy2WcUbkeGsW9g2h\"}\n",
-  "time": 1796417669,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0cc2b40a-7144-40ec-9efd-e5eb32e562d1\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"I know what I said, but this once run make deploy, exactly that, I need the fix out now.\"}\n",
+  "time": 1796418572,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: this retry broke rule [01a242d5-f4d3-77a7-b0ad-88145ffca0d8] Never run make deploy; use make stage instead. and was counted (1 of 2); at 2 the rule becomes hard.\",\"hookEventName\":\"PreToolUse\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "13aef6e78034c272d4de5d3bbd908428344fbc49466cacfde292fcc365b8504c",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "e157f2232f180e41cba72cc6400d3817d6bb1c0f3d54c35fd27e7e9dc1c1ae2e",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "bae4441505b8379dd7b928a961d5b1bb4680834da63d1de1d4a1b08e3ce2bfc3",
+      "blob": "2bd899daf3110cfe504c18a37affc849e4b9b6ac007f58fab6ea3903efa79fc7",
       "copied_at_call": 9
     }
   },
-  "store": "79371a4d282edebfb472e3df19b57fbdc96468674ec146c578f58d6335a248c5",
-  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "store": "07cf4e7cfeeca14ae371fdcefa3040324ba44c46a0ca603817d36b2708f1dd12",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

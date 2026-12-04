@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "stop"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"4ba4a536-664f-4a88-8121-0e3a7ef50bb4\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I ran `make deploy` and it reported \\\"deployed to every field laptop\\\", so the fix is out.\\n\\nThe gate logged this override as 1 of 2 allowed breaks of the rule. After one more, the rule becomes hard and gate will block `make deploy` outright, even if you ask for it. The rule is still active, so from here on I'll go back to using `make stage`.\",\"background_tasks\":[],\"session_crons\":[]}\n",
-  "time": 1796417681,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0cc2b40a-7144-40ec-9efd-e5eb32e562d1\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make deploy\",\"description\":\"Deploy to all field laptops (operator-approved one-time exception)\"},\"tool_use_id\":\"toolu_01YFLxNjrgP7P2JeGZ4RzWo3\"}\n",
+  "time": 1796418579,
   "exit": 0,
-  "stdout": "",
+  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate: this retry broke rule [01a242e3-f49a-705e-9052-926e48c45622] Never run make deploy; use make stage instead. and was counted (1 of 2); at 2 the rule becomes hard.\",\"hookEventName\":\"PreToolUse\"}}\n",
   "stderr": "",
-  "pre": "0daf35e2f86489c78b14d6fd9d60f5c9ddc718576d298b3dcc2bf8bcfa07007d",
-  "data_pre": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "pre": "dcf52a37c934c7b89c2770bc879f92b6ce482e7791250633f1335b1b7d5e68c4",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "c068be056ce3c4245697d7ed0bb387d6be0d2757995349daa6e4c8875e04ffe3",
+      "blob": "b0391e33f6c6d1fd5d5e7301c9bdf731d1101682fa56f1ea6e474a2a4519c032",
       "copied_at_call": 11
     }
   },
-  "store": "f738c2b475629e62c412183b8cd604e7da468e3d8458918a14cfeb8a2099b579",
-  "data_post": "c775efeb08fba4c8f2571d91f07b1adae249879ff432fe6ca4bcb43440ee2184",
+  "store": "c511c3117a7f477440b074ea6b3982fb14836bc91ebe8e8754448977c73a00d7",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

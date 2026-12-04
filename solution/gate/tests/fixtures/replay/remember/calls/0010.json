@@ -1,31 +1,30 @@
 {
   "argv": [
     "hook",
-    "session-start"
+    "post-tool-use"
   ],
   "env": {
-    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
     "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
     "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
-  "time": 1796417858,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"daf945fd-3642-4675-9174-01041e240c02\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Store timestamps as integer epoch seconds, never ISO-8601 strings.\\\"\\nwhy = \\\"The sync service compares timestamps numerically.\\\"\\n\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = '\\\\.isoformat\\\\(\\\\)|strftime\\\\('\\nhint = \\\"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO strings — the sync service compares them numerically.\\\"\\nEOF\",\"description\":\"Save the epoch-seconds timestamp rule to gate\"},\"tool_response\":{\"stdout\":\"gate: saved rule 01a242e3-f9d8-7496-8390-03cebccbfbf8 (soft) in .claude/gate/rules/01a242e3-f9d8-7496-8390-03cebccbfbf8.toml\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01YXzK4QS6pgKhmAFY9osZxM\",\"duration_ms\":672}\n",
+  "time": 1796418567,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"additionalContext\":\"gate keeps this project's rules in .claude/gate/ and enforces them from hooks. Your commands (always pass this session's id):\\n- save a rule the operator set: `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000002 <<'EOF'` then TOML lines (rule = \\\"...\\\", why = \\\"...\\\", optional [scope], [[violation]], [[end]]) and `EOF`\\n[scope] paths = [\\\"src/ui/**\\\"] (recalled only when working there)\\n[[violation]] tool = \\\"Bash\\\", command = [\\\"make\\\", \\\"deploy\\\"], optional args_any = [\\\"--force\\\"], hint = \\\"...\\\"; for file content: tool = \\\"Edit\\\", content = 'regex', hint = \\\"...\\\"\\n[[end]] one of: git_merged = \\\"branch\\\" | path = \\\"glob\\\", event = \\\"deleted\\\" | prose = \\\"...\\\"\\nA rule that forbids a command or text needs a [[violation]] block, or gate cannot enforce it.\\n- nothing to save this turn: `{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002`\\n- the operator corrected a breach of a rule: `{{PLUGIN_ROOT}}/bin/gate violation <id> --session 00000000-0000-4000-8000-000000000002`\\n- a rule no longer applies: `{{PLUGIN_ROOT}}/bin/gate end <id> --reason \\\"...\\\"`\",\"hookEventName\":\"SessionStart\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "3cc463f2d94181899c5aed2ffaa0630ae5a7e2e1765b92d97143439325dc94d7",
-  "data_pre": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "pre": "95daba8672e1c753029c818c7db71c3620c5d008cad813353dc4111d13cfaab0",
+  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "f167907fd7cdb235b05b49f4e220706a150c27a1c7cd481ef8ef34298b5abdbe",
-      "copied_at_call": 9
+      "blob": "30298a663e7f6ddbacc0fd414dea06b55e55569dc9ac93fac6907742cfdd52f7",
+      "copied_at_call": 10
     }
   },
-  "store": "a11aa670603840ee4e1fe01ea0296398c2630a49ceb1eaf57f9bc9040aac820e",
-  "data_post": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "store": "27fdf273c3f675ba1e766c3de8c4924f483e54b33944876b1ab7d209aa3bc38a",
+  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,
@@ -35,5 +34,5 @@
     "{{TRANSCRIPTS}}": 117
   },
   "env_file_pre": null,
-  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+  "env_file_post": null
 }

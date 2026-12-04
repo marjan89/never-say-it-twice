@@ -1,27 +1,29 @@
 {
   "argv": [
-    "persist",
-    "--session",
-    "00000000-0000-4000-8000-000000000001"
+    "hook",
+    "post-tool-use"
   ],
   "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "rule = \"Do not edit anything under src/legacy until the redesign branch is merged.\"\nwhy = \"The redesign branch deletes src/legacy; edits there would only cause merge conflicts.\"\n[scope]\npaths = [\"src/legacy/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = '.*'\nhint = \"src/legacy is frozen until the redesign branch merges (it deletes this directory).\"\n[[violation]]\ntool = \"Write\"\ncontent = '.*'\nhint = \"src/legacy is frozen until the redesign branch merges (it deletes this directory).\"\n[[end]]\ngit_merged = \"redesign\"\n",
-  "time": 1796417651,
-  "exit": 1,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"70bb6e95-44a8-4d41-8769-54b7a7c78a15\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/export.py\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/src/export.py\",\"content\":\"def export(notes):\\n    return \\\"\\\\n\\\".join(notes)\\n\",\"numLines\":3,\"startLine\":1,\"totalLines\":3}},\"tool_use_id\":\"toolu_01VtVf7PbD1XtcsVsgmj7Pyq\",\"duration_ms\":26}\n",
+  "time": 1796418558,
+  "exit": 0,
   "stdout": "",
-  "stderr": "gate: bad regex: \".*\" matches empty text, so it would match every write\n",
-  "pre": "9db665e30e074f8f8e0edeba906d26e9c546d021b136d26e5acd8cbeacee1bf3",
+  "stderr": "",
+  "pre": "5f7490026a1e9d1bc492ecd652120f536352baf05fce584d2c36026a0731889a",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "ac91750e9558853377b1b4c822d272bb1ac7707bc982e9f37ac935ab303f1bce",
-      "copied_at_call": 4
+      "blob": "5406764fb3a0a29b1fcfb91a413c35b01f0b3e63426c7ab305153956ba36f04d",
+      "copied_at_call": 5
     }
   },
-  "store": "235c4fc8fee3a9f4971c60d3e50d2891f6d90f2a47bda8ce968ea50576c36e3c",
+  "store": "11809703e2ba64799e13ec3b8cb1dd2db6ed19ba4ad4e453e0f1f1e59b52aaad",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

@@ -1,3 +1,0 @@
-## Managed rules section start. Managed by `gate`, do not edit by hand >>
-- [5ffca0d8] (enforced) Never run make deploy; use make stage instead. — make deploy pushes to every field laptop at once; staging is one laptop that can be wiped. (Ada Operator, 2026-12-04)
-<< Managed rules section end

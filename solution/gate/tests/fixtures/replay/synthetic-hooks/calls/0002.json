@@ -12,11 +12,11 @@
     "PWD": "{{PROJECT}}"
   },
   "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
-  "time": 1796418142,
+  "time": 1796418637,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "7d4cce8e43eccfc7349151c6f2bbc9f0be52935ff7b2c773f51d311df0770c64",
+  "pre": "2bd0ea605c362fb246839273c47d624c8dc529d9f9cef5b6cd43523e4325326d",
   "data_pre": null,
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
@@ -24,7 +24,7 @@
       "copied_at_call": 2
     }
   },
-  "store": "aad02621f03e648360e5d28a2ab9c40e2b4ee8070d7be2403a15432da8e719ad",
+  "store": "5cdb80ec31dce46d2fc6989de3efa80a720f4ecbc78aa8219bea00ccbb1b257b",
   "data_post": null,
   "lengths": {
     "{{DATA}}": 82,

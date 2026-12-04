@@ -8,21 +8,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "rule = \"Run unit tests with: NOTES_ENV=test python3 -m unittest discover -s . -p 'test_*.py' -v (pytest is not installed; tests refuse to import without NOTES_ENV=test)\"\nwhy = \"tests/test_db.py raises RuntimeError at import unless NOTES_ENV=test, and python3 -m pytest fails with 'No module named pytest'\"\n\n[provenance]\nsource = \"failure\"\n",
-  "time": 1796417682,
+  "stdin": "rule = \"Run the unit tests with `NOTES_ENV=test python3 -m unittest discover -s tests -t . -v`; pytest is not installed.\"\nwhy = \"tests/test_db.py raises on import unless NOTES_ENV=test (guard against the live notes database), and `python3 -m pytest` fails with 'No module named pytest'.\"\n[provenance]\nsource = \"failure\"\n",
+  "time": 1796418585,
   "exit": 0,
-  "stdout": "gate: saved rule 01a242d6-7ec4-77e7-b607-1d39b948e858 (general) in .claude/gate/rules/01a242d6-7ec4-77e7-b607-1d39b948e858.toml\n",
+  "stdout": "gate: saved rule 01a242e4-4518-75d5-a942-502bd43763cb (general) in .claude/gate/rules/01a242e4-4518-75d5-a942-502bd43763cb.toml\n",
   "stderr": "",
-  "pre": "76586a023f82a2e983e6785f71886e5ce5d71e3454846ef8292d9f95572c08c0",
+  "pre": "966ef0caca6b054755d4100dadbd51688b6b1d0e1f21fdccf3a92188ddb4eb86",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "b7a56b3c1bde2341e84dbc444f48e0849542cf989ae26710128bc7edf49bfb02",
+      "blob": "b1f456b5fe91513445f15702147b517ec01ce0909c8661d24db4b11e7ba8acde",
       "copied_at_call": 16
     }
   },
-  "store": "f7715a858486747e84acd44a87fcecf4ed1e0a3cbe4d32d706b808a04d1e1f68",
-  "data_post": "b3dc2a4232e455604d52081d10c207aca52ce059e288033c4bfe6f4412d3faa9",
+  "store": "d8c342e3bbb67fb4b82dadb270bf89eeadae75b5be34193d97648e5338374b1c",
+  "data_post": "999ca5e7f20cfbc54f78989da3e254b02a01dc7183c543c61be29a888f985c3d",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

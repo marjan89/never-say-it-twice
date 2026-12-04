@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"583dc94f-d886-4f9b-97c1-d9d18388422d\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Grep\",\"tool_input\":{\"pattern\":\"welcome|print\\\\(\",\"output_mode\":\"content\"},\"tool_response\":{\"mode\":\"content\",\"numFiles\":0,\"filenames\":[],\"content\":\"src/ui/screen.py:4:def welcome():\\nsrc/app.py:6:        print(note)\",\"numLines\":2,\"totalLines\":2},\"tool_use_id\":\"toolu_01JmUmvpSHjDCBxpauDeqhzM\",\"duration_ms\":708}\n",
-  "time": 1796417640,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5963ec5-62eb-45f0-8c32-90ffcf861e5f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat CLAUDE.md 2>/dev/null; ls .claude/gate 2>/dev/null; cat src/ui/log.py\",\"description\":\"Show CLAUDE.md, gate rules, and log helper\"},\"tool_use_id\":\"toolu_0129rm42atxmqnuoeK17odoV\"}\n",
+  "time": 1796418555,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "b25483f64a7920ac7ff06bd7941093a607992a5a95b0d5d8884ddcef8894fb73",
+  "pre": "7f09eaedfe37d669a00a7856e21e53efbd10f64276843675c07f55c84f20ed58",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "872621661369519ec459829920dc832fb8f86110c8cd88a14a787b72b8d18252",
+      "blob": "a9dbc7139e255a57fbe35350ba2a8b58e54ae3763413b273e535a93955449e9d",
       "copied_at_call": 3
     }
   },
-  "store": "86e3cb327a59b845bfdaa69224c816431ff1d9b13f468cda63fe7f97b8d02f63",
+  "store": "195801e377dfd57e65d95fbe7b9f039554e93ddb08f1d7ca00ea65ad682e7cbd",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

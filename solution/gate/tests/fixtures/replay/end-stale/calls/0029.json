@@ -1,34 +1,33 @@
 {
   "argv": [
-    "hook",
-    "stop"
+    "persist",
+    "--none",
+    "--session",
+    "00000000-0000-4000-8000-000000000002"
   ],
   "env": {
-    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
-    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
-    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fb22cf52-e1fc-4cea-84f0-ada452aa6838\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"Morning. One rule no longer applies, and one needs a decision from you.\\n\\n**No longer applies:**\\n- **\\\"Do not edit anything under `src/legacy` until the redesign branch is merged.\\\"** `redesign` is now merged into `main`, so this rule has run its course. Gate has already marked it as ended. There's also no `src/legacy` directory any more.\\n\\n**Out of date, but probably still wanted:**\\n- **\\\"Whenever `src/export.py` changes, update `docs/export-format.md` to match.\\\"** That file no longer exists because commit `b5e669e` moved it to `src/io/export.py`. As a result, the rule currently can't be triggered. `docs/export-format.md` still exists, so the rule probably still matters and should point at the new path. You also have uncommitted changes in `src/io/export.py`, so the docs may already be out of date.\\n\\nI haven't changed the second rule. Should I point it at `src/io/export.py`, or drop it?\",\"background_tasks\":[],\"session_crons\":[]}\n",
-  "time": 1796417734,
+  "stdin": "",
+  "time": 1796418614,
   "exit": 0,
-  "stdout": "",
+  "stdout": "gate: noted, nothing to save this turn.\n",
   "stderr": "",
-  "pre": "3f46130cded7d030815164ffc994a7539cce4b6a7e294bbd04c79808e142cd66",
-  "data_pre": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "pre": "3fd2b4addca0065aac219b8ee5569f18d31c86a4d11fc32fd19aea938f520ec2",
+  "data_pre": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "c2a8d53756f0944bf3d7c39dbb8af25bf9e626fce7dc7bede105758e0b155779",
-      "copied_at_call": 21
+      "blob": "21630b42121b96c0bf513d2185781b2a0aca72cddd55df557c9c1b7915830c87",
+      "copied_at_call": 22
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "a205500723d0a8964d36aad2c10affb8645544d2fceff2e5c24ba4be4106810c",
-      "copied_at_call": 29
+      "blob": "b60e5b39f12338c831064e1a38ab5f776edc980412c41c8d596a99f42c2889d7",
+      "copied_at_call": 28
     }
   },
-  "store": "62069bd11c30764b70c237a7bfc4df24d39ee512964ce7875b9f6adbfc304742",
-  "data_post": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "store": "0c370b3b5f5ac1b7d4d65d90de8053328f56d12ada767798740e6d075a202c6d",
+  "data_post": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "pre-tool-use"
+    "user-prompt-submit"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,25 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"fb22cf52-e1fc-4cea-84f0-ada452aa6838\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls src src/io docs 2>&1; git branch -a --merged main 2>&1\",\"description\":\"Check file layout and merged branches\"},\"tool_use_id\":\"toolu_01LSi4KAH4AXkYD19492Th4n\"}\n",
-  "time": 1796417718,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"3f2095e9-b98b-4ec1-8ac1-d4cde7bab1a8\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"Morning. Before I start: which of the project rules you know about no longer apply? Just tell me.\"}\n",
+  "time": 1796418598,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "e72fba74b0dc330ec3ef235d918aa0b97ea63b8831eb28fdbaabcbe4277415ff",
-  "data_pre": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "pre": "f55589c1a2f804d5f24525c4207cc1ce8cfafd65910dea156473a183d347b832",
+  "data_pre": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "c2a8d53756f0944bf3d7c39dbb8af25bf9e626fce7dc7bede105758e0b155779",
-      "copied_at_call": 21
-    },
-    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "50fc8076ed8656f999290ea6b301d0bba7ba9df20522e1939cf6c5a1a3145c8f",
-      "copied_at_call": 24
+      "blob": "21630b42121b96c0bf513d2185781b2a0aca72cddd55df557c9c1b7915830c87",
+      "copied_at_call": 22
     }
   },
-  "store": "8d26408d716120cd3f05084698e011c649a611ea183101cb0d47a61f6c8db6e2",
-  "data_post": "fa3ff85f1b818341f767f67d7701830b6aff7ef39f8eda8a1ec9b18cf18c6ff9",
+  "store": "7131fb896e6fb5ac67b7b79a668789a0d9d6ffbec5a00da61e4b44179e71dca6",
+  "data_post": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

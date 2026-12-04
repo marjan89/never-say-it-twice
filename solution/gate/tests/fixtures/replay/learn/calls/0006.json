@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat tests/test_db.py; cat README.md; ls -R src .claude\",\"description\":\"Inspect test file, README, and source layout\"},\"tool_use_id\":\"toolu_01L3xvDgwRMVt4roJm2GSPQw\"}\n",
-  "time": 1796417654,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"python3 -m pytest -q 2>&1 || python3 -m unittest discover -s tests -v 2>&1\",\"description\":\"Run unit tests\"},\"tool_use_id\":\"toolu_0121yFFogApETaKkeF9qx5kf\"}\n",
+  "time": 1796418565,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "3e87132628d0bf46f4581e94c13caebb9da7b218ab0b21970cbd0a9110c34459",
+  "pre": "a4abe54d5d78d1c0d6e58e2b5531ec34319c751a57a1d1ae5ed4cca1cffffcb6",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "abaff76432d852bcbb5a3880adb7e1f9e1063c2c26401a59d2e3cda980cf6101",
+      "blob": "f940f0ddd97224ff703febf0b4dd231c11b582e46d2e26b501961101bc38ddc4",
       "copied_at_call": 6
     }
   },
-  "store": "49632f1b3fd7ef2ac2df3bc985f8e3e76f1698fcf79760185c1ad7c57bd41e1f",
+  "store": "41d805e9ca336f3343b712468a4dcbd1785d122d87ab4b9a525b3b8f29419dde",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

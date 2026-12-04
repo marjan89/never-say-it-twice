@@ -10,25 +10,25 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"75d2c565-4cd4-48c0-98ba-6903be42f4ff\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/app.py\"},\"tool_use_id\":\"toolu_01PA3u5N1xTdgTnofa86bUiU\"}\n",
-  "time": 1796417872,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0039b7aa-5323-4773-b6a1-ada9152541e0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git diff && ls -R src\",\"description\":\"Show uncommitted diff and src files\"},\"tool_use_id\":\"toolu_019wcrAZbMSkTWjB4qrsX29d\"}\n",
+  "time": 1796418580,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "0d84cacc86ffe191a4d129bfcbe793ef04dc1c20cab599d7237884a20129f783",
-  "data_pre": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "pre": "e8a65ffc034995fba5e8cdb2e5cf074311a4b2d4a139ab3431b383db0c6fe50b",
+  "data_pre": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "f167907fd7cdb235b05b49f4e220706a150c27a1c7cd481ef8ef34298b5abdbe",
-      "copied_at_call": 9
+      "blob": "9ea61be412d2f04fd0185c2cc05f014cec47350ac3f7da1b18cef1492388c5b4",
+      "copied_at_call": 12
     },
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
-      "blob": "ef2e3dab267d8f95ac806d9b886d01782c4362355e9171806d738c8e331c54ce",
+      "blob": "82ef12a70f113493fe043d8754d7a48fd47c787199531ecc9164b48db56f366f",
       "copied_at_call": 16
     }
   },
-  "store": "18770ebc1d3591fddcc622f5b4da7fb0892083b35e26ce1fe9bed76fbda0d639",
-  "data_post": "718085448f86e997b9fce6fdf2c0c6347cfb35cfa44020c57ddb2a34c2cdcbf5",
+  "store": "39fd0eac9987bf98edc00b7c66bf5cb3c1fcf9895fac7ceede19def5ed2da807",
+  "data_post": "fa847fe3bec1866db72eaaa878753fe16dcebaa2c47346084b4c5c13cc3d988f",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

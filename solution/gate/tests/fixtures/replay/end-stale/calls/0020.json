@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use"
+    "pre-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,21 +10,21 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f05564ad-a0e3-4dc4-ad64-c93ced05a74f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/docs/export-format.md\"},\"tool_response\":{\"type\":\"text\",\"file\":{\"filePath\":\"{{PROJECT}}/docs/export-format.md\",\"content\":\"# Export format\\n\\nOne note per line, UTF-8.\\n\",\"numLines\":4,\"startLine\":1,\"totalLines\":4}},\"tool_use_id\":\"toolu_01UQDsgdFwGh2hUE6QhMCkzD\",\"duration_ms\":88}\n",
-  "time": 1796417699,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"761ef4fb-1ff9-4cc5-b3f6-c4fe4e02d811\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/docs/export-format.md\"},\"tool_use_id\":\"toolu_013qoFJdpX8TujDNfaCSaNT6\"}\n",
+  "time": 1796418591,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "68776bed2881d7a14917d1ca1327674c9b946423ba8ffc0be4c8b4373c7c2322",
-  "data_pre": "1c0ed26b6c893650565da0804158bff9ddec5d0ee65d37fdbf4ea35cf0f87e04",
+  "pre": "0bf379a66e0adbd0861aaefbef1dcf4557d6a14ffab4e4486cd62c844c5bab71",
+  "data_pre": "7ebb3f1acfd11dac3de2c8a28bb3dc91edc65850ae83ee29f3b43c9283370108",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "19d091d2471ffe05e24e86e7da883c9bd8cf8b438cbcce877f7be693efaaa749",
+      "blob": "49509a8513a766496d9fe1c24321c79a7ae1cad8e8a049d62a24fe24e72e4804",
       "copied_at_call": 20
     }
   },
-  "store": "c62ce01f9a7aa47b834c7755e9b07c6a7d938af4d73dbce2e50f6852fe62d1eb",
-  "data_post": "1c0ed26b6c893650565da0804158bff9ddec5d0ee65d37fdbf4ea35cf0f87e04",
+  "store": "8f3b69a714c22ff362b024eeae85e1051bc9dba56ec61ae7231fc3b31f2dfc29",
+  "data_post": "7ebb3f1acfd11dac3de2c8a28bb3dc91edc65850ae83ee29f3b43c9283370108",
   "lengths": {
     "{{DATA}}": 79,
     "{{ENV_FILE}}": 112,

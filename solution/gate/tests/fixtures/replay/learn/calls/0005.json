@@ -1,7 +1,7 @@
 {
   "argv": [
     "hook",
-    "post-tool-use-failure"
+    "post-tool-use"
   ],
   "env": {
     "CLAUDE_PLUGIN_DATA": "{{DATA}}",
@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"769890f1-2aaf-4334-9dc3-342572fa401b\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"python3 -m pytest -q 2>&1 | tail -30 || python3 -m unittest discover -s tests -v\",\"description\":\"Run unit tests\"},\"tool_use_id\":\"toolu_01URmtcoyc9QoHQaruawFXWm\",\"error\":\"Exit code 1\\n/opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest\\ntest_db (unittest.loader._FailedTest.test_db) ... ERROR\\n\\n======================================================================\\nERROR: test_db (unittest.loader._FailedTest.test_db)\\n----------------------------------------------------------------------\\nImportError: Failed to import test module: test_db\\nTraceback (most recent call last):\\n  File \\\"/opt/homebrew/Cellar/python@3.14/3.14.4_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py\\\", line 426, in _find_test_path\\n    module = self._get_module_from_name(name)\\n  File \\\"/opt/homebrew/Cellar/python@3.14/3.14.4_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py\\\", line 367, in _get_module_from_name\\n    __import__(name)\\n    ~~~~~~~~~~^^^^^^\\n  File \\\"{{PROJECT}}/tests/test_db.py\\\", line 7, in <module>\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\nRuntimeError: refusing to run against the live notes database\\n\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nFAILED (errors=1)\",\"is_interrupt\":false,\"duration_ms\":562}\n",
-  "time": 1796417651,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"25993530-0bdb-4769-ba6e-485edddfff56\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat README.md; ls src tests; ls -R .claude/gate\",\"description\":\"Show README and source/test layout\"},\"tool_response\":{\"stdout\":\"# notes\\n\\nA tiny notes app for field laptops.\\n\\nsrc:\\n.\\n..\\n__init__.py\\napp.py\\ndb.py\\n\\ntests:\\n.\\n..\\n__init__.py\\ntest_db.py\\n.\\n..\\nrules\\nstate\\n.lock\\nconfig.toml\\n\\n.claude/gate/rules:\\n.\\n..\\n\\n.claude/gate/state:\\n.\\n..\\nsessions\\n.gitignore\\nfailures.jsonl\\nplugin-data\\nsalt\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_01XRkzK1xCPmWDaAmcWnzcU1\",\"duration_ms\":57}\n",
+  "time": 1796418563,
   "exit": 0,
   "stdout": "",
   "stderr": "",
-  "pre": "01edf85fed738e76869e95ea134bb2ed73c95e9b6c75fce118ba975bdfe9e043",
+  "pre": "a4abe54d5d78d1c0d6e58e2b5531ec34319c751a57a1d1ae5ed4cca1cffffcb6",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "1d9989313c73a37defce016216b936fab99b7dfc8eab8b41aceae11013707139",
+      "blob": "54bd4f2c54c024377e429d49294f9adb680fd02fb7b3aba00b7941f344bf2bdf",
       "copied_at_call": 5
     }
   },
-  "store": "49632f1b3fd7ef2ac2df3bc985f8e3e76f1698fcf79760185c1ad7c57bd41e1f",
+  "store": "41d805e9ca336f3343b712468a4dcbd1785d122d87ab4b9a525b3b8f29419dde",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,

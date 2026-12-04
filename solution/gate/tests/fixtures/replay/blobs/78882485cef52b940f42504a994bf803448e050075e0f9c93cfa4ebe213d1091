@@ -1,0 +1,24 @@
+id = "01a242e5-1096-73ff-9cf6-82cb1067d90d"
+rule = "Never force-push to main"
+schema = 1
+status = "active"
+why = "a force-push lost commits last week"
+
+[provenance]
+message = "4886ce8c-d48f-4e5c-b6b2-19d15132afa9"
+session = "00000000-0000-4000-8000-000000000001"
+source = "stop"
+when = 2026-12-04T21:10:37Z
+who = "Test Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []
+
+[[violation]]
+args_any = ["--force", "-f"]
+command = ["git", "push"]
+hint = "Push to a branch and open a PR instead"
+tool = "Bash"

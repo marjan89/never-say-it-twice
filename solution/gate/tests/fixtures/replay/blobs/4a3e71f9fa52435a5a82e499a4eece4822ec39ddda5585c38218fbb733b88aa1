@@ -1,0 +1,3 @@
+def export(notes):
+    """Join notes into a single newline-separated string."""
+    return "\n".join(notes)

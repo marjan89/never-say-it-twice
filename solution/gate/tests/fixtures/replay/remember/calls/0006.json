@@ -10,20 +10,20 @@
     "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
     "PWD": "{{PROJECT}}"
   },
-  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"80d912fb-34bd-448c-8620-b30ea9f471c7\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Store timestamps as integer epoch seconds, never ISO strings.\\\"\\nwhy = \\\"The sync service compares timestamps numerically.\\\"\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = 'isoformat\\\\(|strftime\\\\('\\nhint = \\\"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO/formatted strings — the sync service compares them numerically.\\\"\\n[[violation]]\\ntool = \\\"Write\\\"\\ncontent = 'isoformat\\\\(|strftime\\\\('\\nhint = \\\"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO/formatted strings — the sync service compares them numerically.\\\"\\nEOF\",\"description\":\"Save the timestamp storage rule\"},\"tool_use_id\":\"toolu_01CGd2pYdh3Puxj8i4i8HQeF\"}\n",
-  "time": 1796417837,
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"daf945fd-3642-4675-9174-01041e240c02\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/db.py\",\"old_string\":\"def all_notes():\\n    return list(NOTES)\\n\",\"new_string\":\"def all_notes():\\n    return list(NOTES)\\n\\n\\ndef delete_note(index):\\n    return NOTES.pop(index)\\n\",\"replace_all\":false},\"tool_use_id\":\"toolu_012c9sotnzzFiZFeyAd8EcSX\"}\n",
+  "time": 1796418563,
   "exit": 0,
-  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stdout": "",
   "stderr": "",
-  "pre": "a49bf690f8ee500d2eb2e8dbe2b4467e3dbaf8ec006d42817acbd7e0b4c0cafd",
+  "pre": "6e609c1df45da77ffdf7e81c2fb24f09b1e7ff3e6d634185ca575e330e315b6f",
   "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "transcripts": {
     "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
-      "blob": "013876f7244d37341d0c278fc278d009c6720377aa079074cee3872e1d9ee764",
+      "blob": "81224b2f3bebdf1e804c9d0dc420d18e296a3cc304b26d0f606374c2d617c05c",
       "copied_at_call": 6
     }
   },
-  "store": "ba62729dbd2cda08b3c5b921f531450ca6186632981752d97738dd710be30516",
+  "store": "3b086af9c0c2faa85860aaab30ba42723ac48e174e2e88f55a7d2d38d6c20854",
   "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
   "lengths": {
     "{{DATA}}": 79,
