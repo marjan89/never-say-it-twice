@@ -185,6 +185,21 @@ impl Store {
         self.dir.is_dir()
     }
 
+    /// Does the shadow copy (D4) hold rules? Then a missing store was
+    /// removed outside gate (`git clean -fdx`, `git stash -u`) and must be
+    /// restored before anything is let through.
+    pub fn shadow_has_rules(&self) -> bool {
+        let Some(shadow) = &self.shadow else { return false };
+        fs::read_dir(shadow)
+            .map(|entries| entries.filter_map(|e| e.ok()).any(|e| e.path().extension().is_some_and(|x| x == "toml")))
+            .unwrap_or(false)
+    }
+
+    /// The project uses gate: the store exists, or the shadow says it did.
+    pub fn in_use(&self) -> bool {
+        self.exists() || self.shadow_has_rules()
+    }
+
     pub fn rules_dir(&self) -> PathBuf {
         self.dir.join("rules")
     }

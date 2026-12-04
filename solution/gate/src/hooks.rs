@@ -241,7 +241,11 @@ pub fn project_has_no_rules(stdin: &str) -> bool {
     let Ok(root) = store::project_root(payload.cwd.as_deref()) else {
         return false;
     };
-    let dir = Store::open(&root).rules_dir();
+    let store = Store::open(&root);
+    if store.shadow_has_rules() {
+        return false;
+    }
+    let dir = store.rules_dir();
     match std::fs::read_dir(&dir) {
         Ok(entries) => entries
             .filter_map(|e| e.ok())
@@ -677,7 +681,10 @@ fn gated(rule: &Rule) -> bool {
 
 fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
-    let (config, rules) = if ctx.store.exists() {
+    let (config, rules) = if ctx.store.in_use() {
+        if !ctx.store.exists() {
+            ctx.store.init()?; // removed outside gate: the shadow restores it
+        }
         ans.notices.extend(ctx.prepare()?);
         let (config, rules) = load(&ctx.store)?;
         if !rules.broken.is_empty() {
@@ -710,6 +717,12 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
             .to_string();
         if command.contains("disableAllHooks") {
             ans.decide(Decision::Deny, "gate: this command mentions disableAllHooks; turning off hooks turns off the project's rules. Ask the operator.".into());
+        }
+        if command.contains("enabledPlugins") {
+            ans.decide(
+                Decision::Ask,
+                "gate: this command mentions enabledPlugins, which can turn gate off; the operator decides.".into(),
+            );
         }
         let env: Env = std::env::vars().collect();
         let parsed = shell::parse_with(&command, &env, &ctx.cwd, &crate::substitute::FromGitFiles);
@@ -747,12 +760,14 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
                 );
             }
         }
+        // `allow` skips the operator's prompt, so only for exactly one agent
+        // command through the launcher and nothing bash could expand into another.
         if ans.decision.is_none()
             && invs.len() == 1
             && redirects.is_empty()
             && calls.len() == 1
-            && guard::starts_with_launcher(&command, &ctx.launcher)
             && AGENT_COMMANDS.contains(&calls[0].subcommand.as_str())
+            && guard::is_plain_launcher_call(&command, &ctx.launcher)
         {
             ans.decide(Decision::Allow, "gate: gate's own agent command".into());
             return Ok(ans);
@@ -763,6 +778,16 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
                 ans.decide(
                     Decision::Deny,
                     format!("gate: {why}. The store changes only through gate's commands; the operator can edit it by hand."),
+                );
+            }
+            // Text that names the store where gate cannot see what it does
+            // (an interpreter's code, an unquoted heredoc).
+            if guard::names_store(&command) && !guard::all_read_only(&invs) {
+                ans.decide(
+                    Decision::Deny,
+                    "gate: this command names .claude/gate in a way gate cannot check (code for an interpreter, \
+                     an unquoted heredoc, a substitution). The store changes only through gate's commands."
+                        .into(),
                 );
             }
         }
@@ -867,6 +892,12 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
                     Decision::Deny,
                     "gate: disableAllHooks would turn off the project's rules. Ask the operator."
                         .into(),
+                );
+            }
+            if guard::is_settings_file(file) && content.contains("enabledPlugins") {
+                ans.decide(
+                    Decision::Ask,
+                    "gate: enabledPlugins can turn gate off; the operator decides.".into(),
                 );
             }
         }
@@ -1148,9 +1179,10 @@ fn enforce(
 
 fn post_tool_use(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
-    if !ctx.store.exists() {
+    if !ctx.store.in_use() {
         return Ok(ans);
     }
+    ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
     let rules = ctx.store.load_rules()?;
     if let Some(n) = broken_notice(&rules) {
@@ -1230,9 +1262,10 @@ fn trim(s: &str, max: usize) -> String {
 
 fn stop(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
-    if !ctx.store.exists() {
+    if !ctx.store.in_use() {
         return Ok(ans);
     }
+    ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
     let (config, rules) = load(&ctx.store)?;
     if let Some(n) = broken_notice(&rules) {

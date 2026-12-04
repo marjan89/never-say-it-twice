@@ -292,6 +292,8 @@ pub fn violation(id: &str, session: Option<&str>, dry_run: bool) -> Result<Outco
     let config = store.config()?;
     let rules = store.load_rules()?;
     let rule = rule_or_fail(&rules, id)?;
+    // From here on the full id: people type the short one from CLAUDE.md.
+    let id = rule.id.as_str();
     let (session, mut turn) = require_session(session, &store)?;
     let state = State::new(&store);
     match rule.level() {
@@ -325,6 +327,8 @@ pub fn demote(id: &str, dry_run: bool) -> Result<Outcome> {
     let store = open(dry_run, &mut out)?;
     let rules = store.load_rules()?;
     let mut rule = rule_or_fail(&rules, id)?.clone();
+    let id = rule.id.clone();
+    let id = id.as_str();
     let state = State::new(&store);
     if rule.promotion.take().is_some() {
         store.save_rule(&rule)?;
@@ -360,6 +364,8 @@ fn set_status(id: &str, status: Status, reason: &str, dry_run: bool) -> Result<O
     let store = open(dry_run, &mut out)?;
     let rules = store.load_rules()?;
     let mut rule = rule_or_fail(&rules, id)?.clone();
+    let id = rule.id.clone();
+    let id = id.as_str();
     rule.status = status;
     rule.status_reason = reason.to_string();
     rule.status_at = Some(state::now());
@@ -405,6 +411,7 @@ pub fn bypass(id: &str, session: Option<&str>, dry_run: bool) -> Result<Outcome>
     let store = open(dry_run, &mut out)?;
     let rules = store.load_rules()?;
     let rule = rule_or_fail(&rules, id)?;
+    let id = rule.id.as_str();
     if !matches!(rule.level(), Level::Soft | Level::Hard) {
         bail!("rule {id} has no violation pattern; there is nothing to bypass");
     }

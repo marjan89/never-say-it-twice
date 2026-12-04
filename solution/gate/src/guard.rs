@@ -211,6 +211,20 @@ fn with_cwd(invs: &[Invocation], start: &Path, mut f: impl FnMut(usize, &Invocat
     }
 }
 
+/// Does the glob `pattern` (an absolute path with * ? or [) match the store
+/// or one of its ancestors?
+fn glob_hits(pattern: &Path, store: &Path) -> bool {
+    let text = pattern.to_string_lossy();
+    if !text.contains(['*', '?', '[']) {
+        return false;
+    }
+    let Ok(glob) = globset::GlobBuilder::new(&text).literal_separator(true).build() else {
+        return false;
+    };
+    let matcher = glob.compile_matcher();
+    store.ancestors().any(|p| p.parent().is_some() && matcher.is_match(p))
+}
+
 /// Words of an argument that may be paths: the argument itself and the
 /// value of `--flag=value` / `of=value`.
 fn path_words(arg: &str) -> Vec<&str> {
@@ -257,6 +271,12 @@ pub fn store_violations(
                 } else if store.starts_with(&target) && target != store && destroys(inv) {
                     found.push(format!(
                         "`{} {}` would remove gate's store with it",
+                        inv.binary, arg
+                    ));
+                } else if destroys(inv) && glob_hits(&target, &store) {
+                    // `rm -rf .*` names .claude by a pattern.
+                    found.push(format!(
+                        "`{} {}` matches gate's store or a folder holding it",
                         inv.binary, arg
                     ));
                 }
@@ -329,6 +349,92 @@ pub fn write_targets(invs: &[Invocation], redirects: &[Redirect], cwd: &Path) ->
         }
     }
     out
+}
+
+/// The command text bash will expand: everything except the bodies of
+/// heredocs whose delimiter is quoted (`<<'EOF'`, `<<"EOF"`), which bash
+/// passes on literally. The flag tells whether an unquoted heredoc was seen
+/// (its body is expanded, so it is part of the text).
+pub fn expanded_text(command: &str) -> (String, bool) {
+    let mut out = String::new();
+    let mut unquoted = false;
+    let mut lines = command.lines();
+    while let Some(line) = lines.next() {
+        out.push_str(line);
+        out.push('\n');
+        for (delimiter, quoted, strip_tabs) in heredocs(line) {
+            unquoted |= !quoted;
+            for body in lines.by_ref() {
+                let end = if strip_tabs { body.trim_start_matches('\t') } else { body };
+                if end == delimiter {
+                    break;
+                }
+                if !quoted {
+                    out.push_str(body);
+                    out.push('\n');
+                }
+            }
+        }
+    }
+    (out, unquoted)
+}
+
+/// Heredoc delimiters opened on this line: (delimiter, quoted, `<<-`).
+fn heredocs(line: &str) -> Vec<(String, bool, bool)> {
+    let mut found = vec![];
+    let mut rest = line;
+    while let Some(i) = rest.find("<<") {
+        rest = &rest[i + 2..];
+        if rest.starts_with('<') {
+            rest = rest.trim_start_matches('<'); // a here-string
+            continue;
+        }
+        let strip_tabs = rest.starts_with('-');
+        let word = rest.trim_start_matches('-').trim_start();
+        let (delimiter, quoted) = match word.chars().next() {
+            Some(q @ ('\'' | '"')) => match word[1..].find(q) {
+                Some(end) => (word[1..1 + end].to_string(), true),
+                None => continue,
+            },
+            _ => {
+                let w: String = word.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                // `\EOF` quotes it too.
+                if w.is_empty() && word.starts_with('\\') {
+                    let w: String = word[1..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                    (w, true)
+                } else {
+                    (w, false)
+                }
+            }
+        };
+        if !delimiter.is_empty() {
+            found.push((delimiter, quoted, strip_tabs));
+        }
+    }
+    found
+}
+
+/// Exactly one gate agent command through the launcher and nothing that
+/// bash could expand into a second one: one line (plus the bodies of quoted
+/// heredocs), no substitution, variable, list, pipe, redirect or subshell.
+pub fn is_plain_launcher_call(command: &str, launcher: &str) -> bool {
+    let (text, unquoted_heredoc) = expanded_text(command);
+    !unquoted_heredoc
+        && text.trim_end().lines().count() == 1
+        && !text.contains(['`', '$', ';', '&', '|', '>', '(', ')'])
+        && starts_with_launcher(command, launcher)
+}
+
+/// Does the text bash expands name gate's store? (Case-folded on macOS.)
+pub fn names_store(command: &str) -> bool {
+    let (text, _) = expanded_text(command);
+    let text = fold_case(PathBuf::from(text)).to_string_lossy().into_owned();
+    text.contains(&fold_case(PathBuf::from(".claude/gate")).to_string_lossy().into_owned())
+}
+
+/// Every invocation only reads (gate's own calls do not count as reading).
+pub fn all_read_only(invs: &[Invocation]) -> bool {
+    invs.iter().all(reads_only)
 }
 
 /// Does an edit to this path disable Claude Code hooks?
