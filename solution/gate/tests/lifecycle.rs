@@ -230,6 +230,26 @@ fn failure_then_stop_asks_for_a_lesson() {
     assert!(stop.reason().contains("ls does_not_exist_dir"), "the failed call is shown: {}", stop.reason());
 }
 
+/// Found in real `claude -p` runs: a `gate persist` with a TOML mistake
+/// failed loudly, the model fixed it at once, and then Stop still asked
+/// "What does this failure teach us?" about gate's own command. gate's
+/// own errors already say what to fix; they are not lessons about the project.
+#[test]
+fn a_failed_gate_command_is_not_a_lesson() {
+    let p = Project::new();
+    p.start_turn("run the tests");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0); // only a lesson could block Stop
+    let command = format!("{} persist --session x <<'EOF'\nrule = 1\nEOF", p.launcher().display());
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": command}, "error": "Exit code 1\ngate: not a valid rule file"}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(!stop.blocked_stop(), "{}", stop.stdout);
+}
+
 #[test]
 fn stop_clears_failures() {
     let p = Project::new();

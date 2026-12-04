@@ -1280,6 +1280,16 @@ fn post_tool_use_failure(ctx: &mut Ctx) -> Result<Answer> {
     }
     let tool = raw["tool_name"].as_str().unwrap_or("").to_string();
     let input = &raw["tool_input"];
+    // gate's own commands report their errors themselves, with the fix;
+    // they teach nothing about the project.
+    if tool == "Bash"
+        && let Some(command) = input["command"].as_str()
+        && let Ok(invs) = shell::parse(command, &std::env::vars().collect())
+        && !invs.is_empty()
+        && guard::gate_calls(&invs).len() == invs.len()
+    {
+        return Ok(ans);
+    }
     let call = input["command"]
         .as_str()
         .or(input["file_path"].as_str())
