@@ -61,6 +61,21 @@ impl Out {
                 assert_eq!(named, Some(event.as_str()), "answer names the wrong event: {}", self.stdout);
             }
         }
+        match self.event.as_deref() {
+            // The deprecated top-level forms still block in Claude Code, so a
+            // decision written that way would read as "none" here.
+            Some("PreToolUse") => assert!(
+                j.get("decision").is_none() && j.get("continue").is_none(),
+                "PreToolUse answers through hookSpecificOutput only: {}",
+                self.stdout
+            ),
+            Some("Stop") => assert!(
+                j.get("hookSpecificOutput").is_none(),
+                "Stop answers with top-level decision/reason only: {}",
+                self.stdout
+            ),
+            _ => {}
+        }
         j
     }
     /// PreToolUse permissionDecision, or "none" when gate stayed silent.
@@ -216,10 +231,27 @@ impl Project {
         out
     }
 
+    /// One simple command: the launcher, an agent subcommand, plain words and
+    /// at most one `< file`. Any list, pipe, output redirect or substitution
+    /// could hide a second command, so `allow` is never correct for it.
     fn is_own_agent_command(&self, command: &str) -> bool {
+        if command.contains(|c| matches!(c, ';' | '&' | '|' | '>' | '`' | '$' | '\n' | '(' | ')')) {
+            return false;
+        }
         let launcher = self.launcher();
         let mut words = command.split_whitespace();
-        words.next() == launcher.to_str() && words.next().is_some_and(|w| AGENT_COMMANDS.contains(&w))
+        if words.next() != launcher.to_str() || !words.next().is_some_and(|w| AGENT_COMMANDS.contains(&w)) {
+            return false;
+        }
+        command.matches('<').count() <= 1
+    }
+
+    /// Run a hook and require that gate ran cleanly (exit 0, JSON or nothing),
+    /// for setup calls whose answer is not otherwise asserted.
+    pub fn hook_ok(&self, event: &str, fixture: &str, patch: Value) -> Out {
+        let out = self.hook(event, fixture, patch);
+        out.json();
+        out
     }
 
     pub fn bash(&self, command: &str) -> Out {
@@ -239,7 +271,8 @@ impl Project {
     /// as the Stop text tells the agent to run them (triage 18).
     pub fn gate(&self, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> Out {
         let mut args: Vec<&str> = args.to_vec();
-        if args.iter().any(|a| *a == "persist" || *a == "violation") {
+        let subcommand = args.iter().find(|a| !a.starts_with("--"));
+        if subcommand.is_some_and(|s| *s == "persist" || *s == "violation") {
             args.extend(["--session", self.session.as_str()]);
         }
         self.run(&args, stdin, env)

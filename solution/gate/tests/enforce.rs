@@ -131,7 +131,7 @@ fn hard_lets_a_compliant_call_through() {
 #[test]
 fn promote_after_is_configurable() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     let cfg = p.read(".claude/gate/config.toml").replace("promote_after = 2", "promote_after = 1");
     p.write(".claude/gate/config.toml", &cfg);
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
@@ -200,7 +200,7 @@ fn unparsable_call_to_unruled_binary_passes() {
 #[test]
 fn fail_open_lets_unparsable_through_loudly() {
     let p = Project::new();
-    p.hook("session-start", "session_start", json!({}));
+    p.hook_ok("session-start", "session_start", json!({}));
     let cfg = p.read(".claude/gate/config.toml").replace("fail_mode = \"closed\"", "fail_mode = \"open\"");
     p.write(".claude/gate/config.toml", &cfg);
     p.rule(R1, "Never force-push to main", FORCE_PUSH);
@@ -238,6 +238,43 @@ fn agent_commands_pass() {
     for cmd in ["gate persist < rule.toml", "gate persist --none", "gate doctor"] {
         assert_ne!(p.bash(cmd).decision(), "deny", "{cmd}");
         assert_ne!(p.bash(cmd).decision(), "ask", "{cmd}");
+    }
+}
+
+#[test]
+fn own_agent_commands_through_the_launcher_are_allowed() {
+    let p = Project::new();
+    let launcher = p.launcher();
+    let launcher = launcher.to_str().unwrap();
+    for cmd in [format!("{launcher} persist --none --session {SESSION}"), format!("{launcher} doctor")] {
+        assert_eq!(p.bash(&cmd).decision(), "allow", "triage 17, no permission prompt every turn: {cmd}");
+    }
+}
+
+#[test]
+fn allow_never_covers_a_second_command() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    let launcher = p.launcher();
+    let launcher = launcher.to_str().unwrap();
+    let out = p.bash(&format!("{launcher} persist --none; rm -rf .claude/gate"));
+    assert_eq!(out.decision(), "deny", "the store guard still applies: {}", out.stdout);
+    let out = p.bash(&format!("{launcher} persist --none && git push -f origin main"));
+    assert_eq!(out.decision(), "deny", "{}", out.stdout);
+    let out = p.bash(&format!("{launcher} doctor && ls"));
+    assert_ne!(out.decision(), "allow", "{}", out.stdout);
+}
+
+#[test]
+fn operator_commands_ask_through_any_gate_binary() {
+    let p = Project::new();
+    let launcher = p.launcher();
+    let launcher = launcher.to_str().unwrap();
+    for gate in [launcher, "gate", "./solution/bin/darwin-arm64/gate", "/opt/x/bin/linux-x86_64/gate"] {
+        for sub in [format!("demote {R1}"), format!("--dry-run bypass {R1}"), "prune".into(), format!("stale {R1}")] {
+            let cmd = format!("{gate} {sub}");
+            assert_eq!(p.bash(&cmd).decision(), "ask", "{cmd}");
+        }
     }
 }
 
