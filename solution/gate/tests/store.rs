@@ -388,6 +388,8 @@ fn rules_of_another_repo_at_the_same_path_are_not_restored() {
     std::fs::remove_dir_all(p.path(".git")).unwrap();
     std::fs::remove_dir_all(p.path(".claude")).unwrap();
     p.git(&["init", "-q", "-b", "main"]);
+    p.git(&["config", "user.name", "Test Operator"]);
+    p.git(&["config", "user.email", "operator@example.invalid"]);
     p.write("README.md", "a different project\n");
     p.git(&["add", "README.md"]);
     p.git(&["commit", "-qm", "other init"]);
