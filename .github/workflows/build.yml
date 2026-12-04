@@ -1,0 +1,130 @@
+# Builds the gate binary for the four platforms the launcher (solution/bin/gate)
+# knows, tests it, and commits the binaries plus SHA256SUMS to main, so the
+# plugin works from a plain checkout with no Rust toolchain and no build inside
+# a hook.
+name: build gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "solution/gate/**"
+      - "solution/bin/gate"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/launcher-test.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: solution/gate
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo test
+        run: cargo test --locked --no-fail-fast
+      - name: launcher test
+        working-directory: .
+        run: sh .github/workflows/launcher-test.sh
+
+  build:
+    name: build ${{ matrix.platform }}
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: darwin-arm64
+            runner: macos-14
+            target: aarch64-apple-darwin
+          - platform: darwin-x64
+            runner: macos-14
+            target: x86_64-apple-darwin
+          # musl: static binaries that run on any Linux, whatever its glibc.
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: musl toolchain (tree-sitter has C sources)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: cargo build
+        env:
+          # cc-rs would look for <arch>-linux-musl-gcc; musl-tools installs musl-gcc.
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
+        run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: smoke test
+        # Cross-built darwin-x64 runs under Rosetta on the arm64 runner.
+        run: ./target/${{ matrix.target }}/release/gate --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gate-${{ matrix.platform }}
+          path: solution/gate/target/${{ matrix.target }}/release/gate
+          if-no-files-found: error
+
+  commit:
+    name: commit binaries
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The exact commit the binaries were built from, not the branch tip.
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: place binaries and write SHA256SUMS
+        run: |
+          set -eu
+          for platform in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
+            test -f "artifacts/gate-$platform/gate" || { echo "missing binary for $platform" >&2; exit 1; }
+            mkdir -p "solution/bin/$platform"
+            cp "artifacts/gate-$platform/gate" "solution/bin/$platform/gate"
+            chmod 755 "solution/bin/$platform/gate"
+          done
+          (cd solution/bin && sha256sum */gate > SHA256SUMS && cat SHA256SUMS)
+      - name: commit
+        # Pushes made with GITHUB_TOKEN do not trigger workflows, so this cannot loop.
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add solution/bin
+          if git diff --cached --quiet; then
+            echo "binaries unchanged"
+            exit 0
+          fi
+          git commit -m "gate: binaries for ${GITHUB_SHA::12}"
+          # Fails non-fast-forward if the branch moved since this build: loud,
+          # and the run for the newer commit commits its own binaries.
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"

@@ -30,11 +30,22 @@ fn alnum(n: usize, seed: u32) -> String {
     (0..n).map(|i| A[((i as u32 * 7 + seed * 13) % A.len() as u32) as usize] as char).collect()
 }
 
-/// Rules whose regex the generator cannot handle at all.
+fn hex(n: usize, seed: u32) -> String {
+    const H: &[u8] = b"0123456789abcdef";
+    (0..n).map(|i| H[((i as u32 * 7 + seed * 13) % H.len() as u32) as usize] as char).collect()
+}
+
+/// Rules whose regex the generator cannot handle at all, or whose generated
+/// sample is not a secret by gitleaks' own definition.
 fn hand_sample(id: &str) -> Option<String> {
     match id {
         "curl-auth-header" => Some(format!("curl -H \"Authorization: Bearer {}\" https://api.example.invalid", alnum(32, 1))),
         "curl-auth-user" => Some(format!("curl -u admin:{} https://api.example.invalid", alnum(16, 2))),
+        // The regex alone matches any 40-hex string (every git commit id); gitleaks
+        // needs the keyword "sourcegraph" in the text as context.
+        "sourcegraph-access-token" => Some(format!("sourcegraph token {}", hex(40, 3))),
+        // A generated data value can be '' or "", which the rule's own allowlist exempts.
+        "kubernetes-secret-yaml" => Some(format!("kind: Secret\ndata:\n  password: {}\n", alnum(24, 3))),
         _ => None,
     }
 }

@@ -1,0 +1,95 @@
+#!/bin/sh
+# gate launcher: runs the prebuilt gate binary for this platform.
+#
+# The binaries live next to this script in <os>-<arch>/gate and are built by
+# .github/workflows/build.yml. This script never builds: a hook has no time
+# for a compile (`gate doctor` is where building belongs).
+#
+# It is also the last line of defence against failing open. Claude Code blocks
+# a PreToolUse call only on exit 2, so a gate that crashes or is killed must
+# not look like "allowed". When the binary exits with anything but 0 or 2 (a
+# panic, an abort, a signal), this script says so on stderr, naming the hook
+# and the status, and exits with:
+#   pre-tool-use, post-tool-use, post-tool-use-failure: 2 (blocks the tool
+#     call; after a tool, shows the message to Claude)
+#   session-start, user-prompt-submit, stop: 1 (a non-blocking error the
+#     operator sees; 2 would erase the prompt or loop the Stop hook)
+#   anything else (gate persist, doctor, ...): the binary's own status (with
+#     the message only when it was killed), or 2 when it could not run.
+# When the binary cannot start at all (none for this platform, not
+# executable, exec failure), a hook fails the same way only if the project has
+# rules (.claude/gate/rules/*.toml). With no rules there is nothing to
+# enforce: it exits 0 and tells the operator through a systemMessage, so a
+# missing binary never blocks every tool call in a project without rules.
+# stdin, stdout and the binary's own exit codes 0 and 2 pass through unchanged.
+
+self_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P) || {
+    echo "gate: FAILED: cannot locate the launcher directory from $0" >&2
+    exit 2
+}
+GATE_LAUNCHER="$self_dir/$(basename -- "$0")"
+export GATE_LAUNCHER
+
+case "$1:$2" in
+    hook:pre-tool-use | hook:post-tool-use | hook:post-tool-use-failure) fail_status=2 ;;
+    hook:session-start | hook:user-prompt-submit | hook:stop) fail_status=1 ;;
+    hook:*) fail_status=2 ;;
+    *) fail_status= ;;
+esac
+what="gate $*"
+[ "$1" = hook ] && what="gate hook $2"
+
+fail() {
+    echo "gate: FAILED: $what: $1. gate did not check this step; run '$GATE_LAUNCHER doctor'." >&2
+    exit "${fail_status:-${2:-2}}"
+}
+
+rules_exist() {
+    for rule in "${CLAUDE_PROJECT_DIR:-$PWD}"/.claude/gate/rules/*.toml; do
+        [ -e "$rule" ] && return 0
+    done
+    return 1
+}
+
+# The binary could not start. $1: what went wrong, in a few plain words.
+cannot_start() {
+    if [ -n "$fail_status" ] && ! rules_exist; then
+        printf '{"systemMessage":"gate: FAILED: %s; rules are not enforced in this project (none exist yet). See the README."}\n' "$1"
+        exit 0
+    fi
+    fail "$1"
+}
+
+case "$(uname -s)" in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) os=$(uname -s | tr -cd 'A-Za-z0-9_-') ;;
+esac
+case "$(uname -m)" in
+    arm64 | aarch64) arch=arm64 ;;
+    x86_64 | amd64) arch=x64 ;;
+    *) arch=$(uname -m | tr -cd 'A-Za-z0-9_-') ;;
+esac
+
+bin="$self_dir/$os-$arch/gate"
+if [ ! -f "$bin" ]; then
+    cannot_start "no binary for $os-$arch"
+fi
+if [ ! -x "$bin" ]; then
+    cannot_start "the binary for $os-$arch is not executable"
+fi
+
+"$bin" "$@"
+status=$?
+
+case $status in
+    0 | 2) exit "$status" ;;
+    126 | 127) cannot_start "the binary for $os-$arch could not be started (exit $status)" ;;
+esac
+if [ "$status" -gt 128 ]; then
+    fail "the binary was killed by signal $((status - 128)) (exit $status)" "$status"
+fi
+if [ -z "$fail_status" ]; then
+    exit "$status" # a command's own error, which it has reported itself
+fi
+fail "the binary exited with status $status" "$status"
