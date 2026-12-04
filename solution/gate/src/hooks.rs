@@ -712,7 +712,7 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
             ans.decide(Decision::Deny, "gate: this command mentions disableAllHooks; turning off hooks turns off the project's rules. Ask the operator.".into());
         }
         let env: Env = std::env::vars().collect();
-        let parsed = shell::parse_with(&command, &env, &InDir(ctx.cwd.clone()));
+        let parsed = shell::parse_with(&command, &env, &ctx.cwd, &crate::substitute::FromGitFiles);
         let (invs, redirects) = match parsed {
             Ok(p) => p,
             Err(e) => return unparsable(ctx, &config, &rules, &command, &e, ans),
@@ -939,16 +939,6 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
         enforce(ctx, &config, hits, &fingerprint, &mut ans)?;
     }
     Ok(ans)
-}
-
-/// Resolves the allowlisted read-only `$(…)` substitutions by running them
-/// in the hook's cwd (see substitute.rs).
-struct InDir(PathBuf);
-
-impl shell::Substituter for InDir {
-    fn run(&self, argv: &[&str]) -> Option<String> {
-        crate::substitute::run(&self.0, argv)
-    }
 }
 
 fn uncertain(config: &Config, ans: &mut Answer, msg: String) {

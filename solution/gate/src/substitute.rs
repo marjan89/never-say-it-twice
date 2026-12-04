@@ -7,8 +7,21 @@
 use crate::git;
 use std::path::Path;
 
+/// The Substituter PreToolUse passes to `shell::parse_with`.
+pub struct FromGitFiles;
+
+impl crate::shell::Substituter for FromGitFiles {
+    fn run(&self, dir: &Path, argv: &[&str]) -> Option<String> {
+        run(dir, argv)
+    }
+}
+
 /// The output the argv would print in `dir`, without its trailing newline.
+/// `dir` may hold `..` (the shell follows literal cd); the filesystem
+/// resolves it, as the shell would.
 pub fn run(dir: &Path, argv: &[&str]) -> Option<String> {
+    let dir = std::fs::canonicalize(dir).ok()?;
+    let dir = dir.as_path();
     if !dir.is_dir() {
         return None;
     }
