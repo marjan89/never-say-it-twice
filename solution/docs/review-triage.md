@@ -132,3 +132,7 @@ Marks: **[V]** verified by me, **[R]** reported verified by the reviewer and not
 - D7 SessionStart injects usage, prose ends and status notices, not the scoped index.
 - D8 no network calls.
 - Short .env values (operator, 2026-12-04): a 4-letter dictionary password is not a secret. Literal .env/env values are redacted everywhere only at 8+ chars or high entropy; credential contexts (secret-named keys, -p/--password, URL userinfo, netrc, XML) redact any length.
+- Uncertain arguments (operator, 2026-12-04): follow `fail_mode` like unparsable commands; closed denies with the hint and "write it literally", open passes with a loud context note. No ask.
+- Substitutions are never executed at PreToolUse (operator): an allowlist of git/pwd queries is resolved by reading files (.git/HEAD, refs), in the directory tracked through literal cd, and only when nothing earlier in the command can change that state.
+- Secret-named keys (coordinator): password class (PASS, PASSWORD, PWD, SECRET, PRIVATE, DSN, CREDENTIAL, URL userinfo, -p/--password, netrc, prose) redacts any value; token class (TOKEN, KEY, AUTH, API) skips numeric and boolean values.
+- Loud in both modes (operator): every fail-closed and fail-open outcome reaches the agent (deny reason or additionalContext) and the operator (`systemMessage`). To verify interactively that systemMessage is shown.
