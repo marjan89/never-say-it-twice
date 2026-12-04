@@ -40,7 +40,7 @@ fn hex(n: usize, seed: u32) -> String {
 fn hand_sample(id: &str) -> Option<String> {
     match id {
         "curl-auth-header" => Some(format!("curl -H \"Authorization: Bearer {}\" https://api.example.invalid", alnum(32, 1))),
-        "curl-auth-user" => Some(format!("curl -u admin:{} https://api.example.invalid", alnum(16, 2))),
+        "curl-auth-user" => Some(format!("curl -u {}:{} https://api.example.invalid", "admin", alnum(16, 2))),
         // The regex alone matches any 40-hex string (every git commit id); gitleaks
         // needs the keyword "sourcegraph" in the text as context.
         "sourcegraph-access-token" => Some(format!("sourcegraph token {}", hex(40, 3))),
