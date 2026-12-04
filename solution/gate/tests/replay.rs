@@ -942,6 +942,10 @@ fn fake_recording(dir: &Path, transcript: &str) {
         fs::write(call.join(name), text).unwrap();
     }
     fs::write(call.join("transcript.jsonl"), transcript).unwrap();
+    let env_file = dir.join("session-env/hook.sh").to_string_lossy().into_owned();
+    fs::create_dir_all(dir.join("session-env")).unwrap();
+    fs::write(call.join("env"), format!("{}CLAUDE_ENV_FILE={env_file}\0", fs::read_to_string(call.join("env")).unwrap())).unwrap();
+    fs::write(call.join("env-file-post"), "set -o pipefail\n").unwrap();
     // two turns, each after its ancestor check, then the done line (builder-live's run-scenario)
     let mut log = String::new();
     for nn in ["00", "01"] {
@@ -1052,6 +1056,43 @@ fn import_refuses_a_recording_without_a_complete_run_log() {
     assert!(!root.join("fixtures/fake").exists(), "a refused import wrote the scenario");
     fs::write(&log, good).unwrap();
     fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap();
+}
+
+/// session-start runs with CLAUDE_ENV_FILE and CLAUDE_PLUGIN_DATA and leaves
+/// an env file, as under Claude Code; otherwise refused unless declared.
+#[test]
+fn import_refuses_a_session_start_without_env_file_or_plugin_data() {
+    type BreakIt = fn(&Path);
+    let cases: [(&str, BreakIt); 3] = [
+        ("CLAUDE_ENV_FILE is not set", |call| {
+            let env = fs::read_to_string(call.join("env")).unwrap();
+            let kept: Vec<&str> = env.split('\0').filter(|kv| !kv.starts_with("CLAUDE_ENV_FILE=")).collect();
+            fs::write(call.join("env"), kept.join("\0")).unwrap();
+        }),
+        ("CLAUDE_PLUGIN_DATA is not set", |call| {
+            let env = fs::read_to_string(call.join("env")).unwrap();
+            let kept: Vec<&str> = env.split('\0').filter(|kv| !kv.starts_with("CLAUDE_PLUGIN_DATA=")).collect();
+            fs::write(call.join("env"), kept.join("\0")).unwrap();
+            // and no state/plugin-data naming it (gate writes it only when given the variable)
+            fs::remove_file(call.join("store.tar")).unwrap();
+        }),
+        ("no env file after the call", |call| fs::remove_file(call.join("env-file-post")).unwrap()),
+    ];
+    for (needle, break_it) in cases {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        fake_recording(&root, "");
+        break_it(&root.join("rec/calls/0000"));
+        let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+        assert!(err.contains(needle), "{needle}: {err}");
+        assert!(!root.join("fixtures/fake").exists(), "a refused import wrote the scenario");
+        // declared, with a reason: accepted; an empty declaration is refused
+        fs::write(root.join("session-start-exempt"), "\n").unwrap();
+        let err = fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap_err();
+        assert!(err.contains("is empty"), "{err}");
+        fs::write(root.join("session-start-exempt"), "a test of the declaration\n").unwrap();
+        fixture::import(&root.join("rec"), "fake", &root.join("fixtures")).unwrap();
+    }
 }
 
 #[test]

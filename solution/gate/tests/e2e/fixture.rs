@@ -499,6 +499,7 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
         return Err(format!("{} holds no recorded calls", calls_dir.display()));
     }
     let raw: Vec<RawCall> = dirs.iter().map(|d| read_call(d)).collect::<Result<_, _>>()?;
+    session_start_env(rec, &raw)?;
 
     // The real values behind each placeholder, from what gate was given.
     let one = |key: &str| -> Result<String, String> {
@@ -769,6 +770,47 @@ pub fn import(rec: &Path, scenario: &str, fixtures: &Path) -> Result<String, Str
         latest.len(),
         removed
     ))
+}
+
+/// Claude Code gives SessionStart CLAUDE_ENV_FILE and CLAUDE_PLUGIN_DATA,
+/// and gate writes the env file there. A session-start call without both
+/// variables, or that left no env file, was not recorded the way Claude Code
+/// runs gate: refused, unless `<rec>/../session-start-exempt` says why (one
+/// non-empty line).
+fn session_start_env(rec: &Path, raw: &[RawCall]) -> Result<(), String> {
+    let exempt = rec.join("../session-start-exempt");
+    if let Ok(why) = fs::read_to_string(&exempt) {
+        if why.trim().is_empty() {
+            return Err(format!("{} is empty: say why session-start runs without CLAUDE_ENV_FILE or CLAUDE_PLUGIN_DATA", exempt.display()));
+        }
+        return Ok(());
+    }
+    let mut starts = 0;
+    for c in raw.iter().filter(|c| c.argv.first().map(String::as_str) == Some("hook") && c.argv.get(1).map(String::as_str) == Some("session-start")) {
+        starts += 1;
+        let mut missing = vec![];
+        for var in ["CLAUDE_ENV_FILE", "CLAUDE_PLUGIN_DATA"] {
+            if c.env.get(var).is_none_or(|v| v.is_empty()) {
+                missing.push(format!("{var} is not set"));
+            }
+        }
+        if !c.dir.join("env-file-post").exists() {
+            missing.push("no env file after the call (env-file-post)".to_string());
+        }
+        if !missing.is_empty() {
+            return Err(format!(
+                "{}: a session-start call not as Claude Code runs it: {}; the recording is refused \
+                 (or write the reason into {})",
+                c.dir.display(),
+                missing.join(", "),
+                exempt.display()
+            ));
+        }
+    }
+    if starts == 0 {
+        return Err(format!("{}: no session-start call; every session starts with one", rec.display()));
+    }
+    Ok(())
 }
 
 /// The e2e setup's record of the run, `<rec>/../turns.log`: for every
