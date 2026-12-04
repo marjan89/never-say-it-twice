@@ -67,6 +67,7 @@ source = "stop"              # stop | correction | failure | operator
 tools = ["Bash"]             # Bash | Edit | Write | Read | ... ; empty = any
 paths = []                   # globs from project root, e.g. "src/ui/**/*.rs"
 triggers = []                # words matched against the user's prompt (UserPromptSubmit)
+commands = []                # Bash command prefixes, e.g. [["npm", "test"]]: recall hint, never a deny
 anchors = []                 # paths whose disappearance makes the rule stale;
                              # persist fills it with the scope paths that match at save time
 

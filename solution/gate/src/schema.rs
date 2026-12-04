@@ -87,6 +87,10 @@ pub struct Scope {
     pub triggers: Vec<String>,
     #[serde(default)]
     pub anchors: Vec<String>,
+    /// Bash command prefixes, e.g. `[["npm", "test"]]`: a recall rule shows
+    /// its hint when a matching command runs (D5). Never a deny.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<Vec<String>>,
 }
 
 /// A call breaks the rule when any `[[violation]]` block matches it.
@@ -215,6 +219,11 @@ impl Rule {
         for glob in self.scope.paths.iter().chain(&self.scope.anchors) {
             check_glob(glob)?;
         }
+        for prefix in &self.scope.commands {
+            if prefix.is_empty() || prefix.iter().any(|w| w.trim().is_empty()) {
+                return Err(SchemaError::Empty("scope.commands entry"));
+            }
+        }
         for v in &self.violation {
             validate_violation(v)?;
         }
@@ -241,7 +250,7 @@ impl Rule {
     /// stale, so a rule with anchors alone is still general.
     pub fn is_scoped(&self) -> bool {
         let s = &self.scope;
-        !(s.tools.is_empty() && s.paths.is_empty() && s.triggers.is_empty())
+        !(s.tools.is_empty() && s.paths.is_empty() && s.triggers.is_empty() && s.commands.is_empty())
     }
 
     /// The first 8 characters of the id, as shown in CLAUDE.md.

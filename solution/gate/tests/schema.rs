@@ -219,6 +219,19 @@ fn empty_end_values_are_rejected() {
 }
 
 #[test]
+fn scope_commands_make_a_recall_rule() {
+    let rule = parse("[scope]\ncommands = [[\"npm\", \"test\"]]\n").unwrap();
+    assert_eq!(rule.level(), Level::Recall);
+    assert_eq!(Rule::from_toml(&rule.to_toml()).unwrap(), rule, "round trip");
+}
+
+#[test]
+fn empty_scope_command_is_rejected() {
+    assert_eq!(parse("[scope]\ncommands = [[]]\n"), Err(SchemaError::Empty("scope.commands entry")));
+    assert_eq!(parse("[scope]\ncommands = [[\"npm\", \"\"]]\n"), Err(SchemaError::Empty("scope.commands entry")));
+}
+
+#[test]
 fn anchors_alone_leave_a_rule_general() {
     assert_eq!(parse("[scope]\nanchors = [\"src/a.rs\"]\n").unwrap().level(), Level::General);
 }
