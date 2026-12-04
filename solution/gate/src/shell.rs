@@ -279,25 +279,66 @@ fn expand_git_alias(inv: Invocation, aliases: &HashMap<String, Vec<String>>, dep
 
 static EMPTY_ENV: std::sync::LazyLock<Env> = std::sync::LazyLock::new(Env::new);
 
+/// A dynamic word that was one double-quoted string: at `index` in the
+/// command's words, with the option text glued in front of it, if any
+/// (`--message="$(…)"`, `-m"$(…)"`).
+struct QuotedDynamic {
+    index: usize,
+    glued: Option<String>,
+}
+
 /// `git commit -m "$(cat <<EOF … $X … EOF)"`: a double-quoted dynamic word
 /// right after an option that takes a value is that value, one word that is
-/// never an option. It is dropped without making the invocation dynamic.
-/// Unquoted, word splitting could make it several words, flags included,
-/// so it stays dynamic.
-fn drop_quoted_option_values(words: &mut Vec<Word>, quoted_dynamic: &[usize]) {
+/// never an option. It is dropped without making the invocation dynamic;
+/// glued to its option, only the option is kept. Unquoted, word splitting
+/// could make it several words, flags included, so it stays dynamic.
+fn drop_quoted_option_values(words: &mut Vec<Word>, quoted_dynamic: &[QuotedDynamic]) {
     let Some(Some(first)) = words.first() else { return };
     let binary = basename(first).to_string();
     let literal: Vec<String> = words[1..].iter().map_while(Clone::clone).collect();
     let subcommand_at = 1 + crate::matcher::global_options_end(&binary, &literal);
     let values = crate::matcher::options_with_value(&binary, literal.get(subcommand_at - 1).map(String::as_str));
-    let is_value = |i: usize| {
-        i > subcommand_at + 1 && words[i - 1].as_deref().is_some_and(|option| values.contains(&option))
-    };
-    let drop: Vec<usize> = quoted_dynamic.iter().copied().filter(|&i| is_value(i)).collect();
+    let after_subcommand = |i: usize| i > subcommand_at;
+    let mut drop = Vec::new();
+    for quoted in quoted_dynamic {
+        let i = quoted.index;
+        match &quoted.glued {
+            Some(option) if after_subcommand(i) && values.contains(&option.trim_end_matches('=')) => {
+                words[i] = Some(option.clone());
+            }
+            Some(_) => {}
+            None if after_subcommand(i - 1)
+                && words[i - 1].as_deref().is_some_and(|option| values.contains(&option)) =>
+            {
+                drop.push(i);
+            }
+            None => {}
+        }
+    }
     for i in drop.into_iter().rev() {
         words.remove(i);
     }
 }
+
+/// `--message="$(…)"` or `-m"$(…)"`: an option word glued to one
+/// double-quoted string. Returns the option as written (`--message=`, `-m`).
+fn glued_option(node: Node, src: &str) -> Option<String> {
+    if node.kind() != "concatenation" || node.named_child_count() != 2 {
+        return None;
+    }
+    let (option, value) = (node.named_child(0)?, node.named_child(1)?);
+    let option_text = text(option, src);
+    let glued = option.kind() == "word"
+        && value.kind() == "string"
+        && option.end_byte() == value.start_byte()
+        && option_text.starts_with('-')
+        && (option_text.ends_with('=') || (option_text.len() == 2 && !option_text.starts_with("--")));
+    glued.then(|| option_text.to_string())
+}
+
+/// Environment variables that point git at another repository: assigning
+/// one may change what a SUBSTITUTABLE command would read.
+const GIT_LOCATION_VARIABLES: &[&str] = &["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"];
 
 /// Commands that change nothing a SUBSTITUTABLE command reads. A value is
 /// only substituted while every earlier invocation is one of these (or a
@@ -598,7 +639,11 @@ impl<'e> Walker<'e> {
             Some(value) => self.expand_joined(value, src)?,
             None => Some(String::new()),
         };
-        self.vars.insert(text(name, src).to_string(), value);
+        let name = text(name, src);
+        if GIT_LOCATION_VARIABLES.contains(&name) {
+            self.state_changed = true;
+        }
+        self.vars.insert(name.to_string(), value);
         Ok(())
     }
 
@@ -766,9 +811,22 @@ impl<'e> Walker<'e> {
         let raw = if quoted {
             Some(text(*body, src).to_string())
         } else {
-            let mut parts = Vec::new();
-            self.gaps(*body, src, body.start_byte(), body.end_byte(), true, unescape_heredoc, &mut parts)?;
-            join_parts(parts)
+            let body_text = text(*body, src);
+            let scripts = substitution_scripts(body_text)?;
+            if !scripts.is_empty() {
+                // bash runs `…` and $(…) in an unquoted body, but
+                // tree-sitter-bash leaves backticks (and, in <<- bodies,
+                // $(…)) as plain text. Walk each one as the script it is;
+                // the body is then not a literal.
+                for script in scripts {
+                    self.in_subshell(|w| w.script(&script))?;
+                }
+                None
+            } else {
+                let mut parts = Vec::new();
+                self.gaps(*body, src, body.start_byte(), body.end_byte(), true, unescape_heredoc, &mut parts)?;
+                join_parts(parts)
+            }
         };
         Ok(raw.map(|body| {
             if strip_tabs {
@@ -822,7 +880,7 @@ impl<'e> Walker<'e> {
         let mut writes_stdout = false;
         let mut words: Vec<Word> = Vec::new();
         // Indices of dynamic words that were one double-quoted word.
-        let mut quoted_dynamic: Vec<usize> = Vec::new();
+        let mut quoted_dynamic: Vec<QuotedDynamic> = Vec::new();
         let mut prefix: Vec<(String, Word)> = Vec::new();
         let mut cursor = node.walk();
         let mut children = Vec::new();
@@ -857,8 +915,12 @@ impl<'e> Walker<'e> {
                 (Some("name"), _) => words.extend(self.expand_children(child, src)?),
                 (Some("argument"), _) => {
                     let fields = self.expand(child, src)?;
-                    if child.kind() == "string" && fields == [None] {
-                        quoted_dynamic.push(words.len());
+                    if fields == [None] {
+                        if child.kind() == "string" {
+                            quoted_dynamic.push(QuotedDynamic { index: words.len(), glued: None });
+                        } else if let Some(option) = glued_option(child, src) {
+                            quoted_dynamic.push(QuotedDynamic { index: words.len(), glued: Some(option) });
+                        }
                     }
                     words.extend(fields);
                 }
@@ -1662,6 +1724,100 @@ fn output_of(binary: &str, args: &[Word], stdin: &Stdin) -> Option<String> {
 
 // ---- quoting ----
 
+/// The scripts bash runs while expanding an unquoted heredoc body: the
+/// inside of every `$(…)` and `` `…` `` (with `` \` ``, `\\` and `\$`
+/// unescaped, as bash does inside backticks), nested ones included through
+/// the walk of each script. `$((…))` is arithmetic: only the substitutions
+/// inside it run. An escaped `\$` or `` \` `` is text. An unterminated
+/// span is a syntax error.
+fn substitution_scripts(body: &str) -> Result<Vec<String>, ParseError> {
+    let unterminated = || ParseError::Syntax("unterminated substitution in a heredoc".into());
+    let chars: Vec<char> = body.chars().collect();
+    let mut scripts = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        match chars[i] {
+            '\\' => i += 2,
+            '`' => {
+                let mut script = String::new();
+                i += 1;
+                loop {
+                    match chars.get(i) {
+                        None => return Err(unterminated()),
+                        Some('`') => break,
+                        Some('\\') => {
+                            match chars.get(i + 1) {
+                                Some(next @ ('`' | '\\' | '$')) => script.push(*next),
+                                Some(next) => {
+                                    script.push('\\');
+                                    script.push(*next);
+                                }
+                                None => return Err(unterminated()),
+                            }
+                            i += 1;
+                        }
+                        Some(other) => script.push(*other),
+                    }
+                    i += 1;
+                }
+                scripts.push(script);
+                i += 1;
+            }
+            '$' if chars.get(i + 1) == Some(&'(') => {
+                let end = closing_paren(&chars, i + 1).ok_or_else(unterminated)?;
+                let inner: String = chars[i + 2..end].iter().collect();
+                match inner.strip_prefix('(').and_then(|a| a.strip_suffix(')')) {
+                    // $((…)): arithmetic, look inside for substitutions.
+                    Some(arithmetic) => scripts.extend(substitution_scripts(arithmetic)?),
+                    None => scripts.push(inner),
+                }
+                i = end + 1;
+            }
+            _ => i += 1,
+        }
+    }
+    Ok(scripts)
+}
+
+/// The index of the `)` closing the `(` at `open`, skipping quoted text,
+/// escapes, comments and nested parentheses.
+fn closing_paren(chars: &[char], open: usize) -> Option<usize> {
+    let mut depth = 0;
+    let mut i = open;
+    while i < chars.len() {
+        match chars[i] {
+            '\\' => i += 1,
+            // `#` starting a word comments out the rest of the line.
+            '#' if i > open && (chars[i - 1].is_whitespace() || ";&|(".contains(chars[i - 1])) => {
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            '\'' => i += chars[i + 1..].iter().position(|&c| c == '\'')? + 1,
+            '"' => {
+                i += 1;
+                while chars.get(i)? != &'"' {
+                    if chars[i] == '\\' {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+            }
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
 /// Unquoted text: a backslash quotes the next character; `\<newline>` joins lines.
 fn unescape_word(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -2097,6 +2253,81 @@ mod tests {
         assert_eq!(p("git commit -m $(echo \"x --no-verify\")")[0].args, ["commit", "-m", "x", "--no-verify"], "split as bash does");
         assert!(p("git commit \"$(cat flags)\"")[0].dynamic, "not after a value option");
         assert!(p("git log -m \"$(cat x)\"")[0].dynamic, "-m takes no value in git log");
+    }
+
+    #[test]
+    fn heredoc_substitutions_keep_their_own_quoting() {
+        for cmd in [
+            "cat <<EOF\n$(git push \"-f\")\nEOF",
+            "cat <<EOF\n`git push \"-f\"`\nEOF",
+            "cat <<EOF\n$(echo \"a\" | sh -c \"git push -f\")\nEOF",
+            "cat <<EOF\nSay \"hi\" and $(git push '-f') (done) \"bye\"\nEOF",
+            "cat <<EOF\n$((1 + $(git push -f)))\nEOF",
+            "cat <<EOF\n$(echo \")\" ; git push -f)\nEOF",
+        ] {
+            assert!(has_force_push(cmd), "{cmd:?}: {:?}", parse(cmd, &Env::new()));
+        }
+        assert!(!has_force_push("cat <<EOF\nprice: \\$(git push -f)\nEOF"), "escaped");
+        assert!(matches!(parse("cat <<EOF\n$(git push -f\nEOF", &Env::new()), Err(ParseError::Syntax(_))));
+    }
+
+    /// B3 regressions: each failed on 4bf81f7 (checked).
+    #[test]
+    fn heredoc_double_quotes_inside_a_substitution_are_shell_quotes() {
+        let push_f = Invocation { binary: "git".into(), args: vec!["push".into(), "-f".into()], dynamic: false };
+        assert!(p("cat <<EOF\n$(git push \"-f\")\nEOF").contains(&push_f));
+    }
+
+    #[test]
+    fn heredoc_quotes_inside_backticks_are_shell_quotes() {
+        let push_f = Invocation { binary: "git".into(), args: vec!["push".into(), "-f".into()], dynamic: false };
+        assert!(p("cat <<EOF\n`git push \"-f\"`\nEOF").contains(&push_f));
+        assert!(p("cat <<EOF\n`git push '-f'`\nEOF").contains(&push_f));
+    }
+
+    #[test]
+    fn heredoc_pipeline_with_quotes_inside_a_substitution_parses() {
+        let got = parse("cat <<EOF\n$(echo \"a\" | sh -c \"git push -f\")\nEOF", &Env::new());
+        let got = got.expect("a valid command must parse");
+        assert!(got.contains(&Invocation { binary: "git".into(), args: vec!["push".into(), "-f".into()], dynamic: false }), "{got:?}");
+    }
+
+    #[test]
+    fn heredoc_substitution_does_not_end_inside_a_comment() {
+        assert!(has_force_push("cat <<EOF\n$(echo hi # a ) comment\ngit push -f)\nEOF"));
+        assert!(has_force_push("cat <<EOF\n$(echo a#b; git push -f)\nEOF"), "# inside a word is not a comment");
+    }
+
+    #[test]
+    fn heredoc_quoted_prose_outside_substitutions_is_text() {
+        let got = p("cat <<EOF\nrun \"git push -f\" and 'rm -rf x' later\nEOF");
+        assert_eq!(got, [Invocation { binary: "cat".into(), args: vec![], dynamic: false }]);
+        let got = p("cat <<EOF\nsay \"hi\" $(git status) \"git push -f\"\nEOF");
+        assert!(!got.iter().any(|i| i.args.first().is_some_and(|a| a == "push")), "{got:?}");
+        assert!(got.iter().any(|i| i.args == ["status"]), "{got:?}");
+    }
+
+    #[test]
+    fn glued_quoted_option_values_are_not_dynamic() {
+        let got = p("git commit --message=\"$(cat msg)\" -q");
+        assert_eq!(got[0].args, ["commit", "--message=", "-q"]);
+        assert!(!got[0].dynamic);
+        let got = p("git commit -m\"$(cat msg)\"");
+        assert_eq!(got[0].args, ["commit", "-m"]);
+        assert!(!got[0].dynamic);
+        assert!(p("git commit --message=$(cat msg)")[0].dynamic, "unquoted");
+        assert!(p("git commit --fixup=\"$(cat x)\"")[0].dynamic, "not a listed value option");
+    }
+
+    #[test]
+    fn exporting_git_location_blocks_substitution() {
+        for cmd in [
+            "export GIT_DIR=../wt/.git; git push origin $(git branch --show-current)",
+            "GIT_WORK_TREE=../wt; git push origin $(git branch --show-current)",
+        ] {
+            assert!(calls(cmd).is_empty(), "{cmd}");
+        }
+        assert_eq!(calls("GIT_DIR=x git push origin $(git branch --show-current)").len(), 1, "a prefix applies to git push only");
     }
 
     #[test]
