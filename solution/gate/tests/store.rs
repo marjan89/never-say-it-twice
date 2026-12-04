@@ -429,6 +429,64 @@ fn a_shadow_without_repo_file_is_trusted_only_while_the_store_has_rules() {
     assert!(out.system_message().contains("found rules from another project at this path (repo unknown)"), "{}", out.stdout);
 }
 
+/// reviewer-live's probe: the identity followed HEAD, so an orphan branch
+/// in the same repo looked like another project and the shadow was dropped.
+#[test]
+fn an_orphan_branch_in_the_same_repo_keeps_the_shadow() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.git(&["checkout", "-q", "--orphan", "squashed"]);
+    p.git(&["commit", "-qm", "squash"]);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!out.stdout.contains("another project"), "same repo: {}", out.stdout);
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "restored on the orphan branch: {}", out.stdout);
+    assert_eq!(p.bash("git push --force origin main").decision(), "deny", "still hard");
+}
+
+/// A git that cannot answer (here: not on PATH) must not drop the shadow:
+/// it is trusted, and SessionStart says so.
+#[test]
+fn an_unknown_repo_identity_trusts_the_shadow_loudly() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let no_git = tempfile::tempdir().unwrap();
+    let out = p.hook_env("session-start", "session_start", json!({}), &[("PATH", no_git.path().to_str().unwrap())]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.exists(&p.rule_path(R1)), "trusted: {}", out.stdout);
+    assert!(out.system_message().contains("could not tell which repo this is"), "{}", out.stdout);
+    assert!(out.context().contains("could not tell which repo this is"), "{}", out.stdout);
+}
+
+/// Asking git for the roots walks every ref: a PreToolUse with the store in
+/// place must not do it.
+#[test]
+fn pre_tool_use_with_the_store_in_place_does_not_ask_git_for_roots() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    let bin = tempfile::tempdir().unwrap();
+    let log = bin.path().join("calls.log");
+    let real = String::from_utf8(std::process::Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    let wrapper = bin.path().join("git");
+    std::fs::write(&wrapper, format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.trim())).unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
+    let payload = json!({"tool_name": "Bash", "tool_input": {"command": "ls"}});
+    let out = p.hook_env("pre-tool-use", "pre_tool_use_bash", payload, &[("PATH", &path)]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let calls = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(!calls.contains("rev-list"), "git calls: {calls}");
+    let out = p.hook_env("session-start", "session_start", json!({}), &[("PATH", &path)]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("rev-list --max-parents=0 --all"), "SessionStart asks");
+}
+
 /// The same repo with its store deleted (git clean -fdx) still gets it back.
 #[test]
 fn rules_of_the_same_repo_are_restored_after_the_store_is_deleted() {

@@ -452,7 +452,8 @@ pub fn doctor() -> Result<Outcome> {
         out.out(format!("{} {line}", if ok { "ok  " } else { "FAIL" }));
     };
     let root = store::project_root(None)?;
-    let store = Store::open(&root);
+    let mut store = Store::open(&root);
+    store.check_identity = true;
     check(&mut out, true, format!("project root {}", root.display()));
 
     match Redactor::new(&root) {
@@ -486,6 +487,22 @@ pub fn doctor() -> Result<Outcome> {
         data.is_some(),
         "CLAUDE_PLUGIN_DATA is set (shadow copy of rules and promotions)".to_string(),
     );
+    match store.repo_identity() {
+        Some(roots) => check(
+            &mut out,
+            true,
+            format!("repo identity: {} root commit(s), for the shadow copy", roots.len()),
+        ),
+        None => out.out(
+            "WARN could not tell which repo this is (`git rev-list --max-parents=0 --all` failed or timed out); \
+             the shadow copy is trusted as this project's",
+        ),
+    }
+    if let Some(other) = store.foreign_shadow() {
+        out.out(format!(
+            "WARN the shadow copy holds rules from another project at this path (repo {other}); `gate prune` clears them"
+        ));
+    }
 
     if !store.exists() {
         check(

@@ -318,8 +318,16 @@ for file content: tool = \"Edit\", content = 'regex', hint = \"...\"\n\
 
 fn session_start(ctx: &mut Ctx) -> Result<Answer> {
     let mut ans = Answer::default();
+    ctx.store.check_identity = true;
     ctx.store.init()?;
     ans.notices.extend(ctx.prepare()?);
+    if ctx.store.identity_unknown() {
+        let n = "gate: could not tell which repo this is (`git rev-list --max-parents=0 --all` failed or timed out); \
+                 the shadow copy of the rules is trusted as this project's. `gate doctor` shows why."
+            .to_string();
+        ans.context.push(n.clone());
+        ans.notices.push(n);
+    }
     if let Err(reason) = turn_on_pipefail() {
         let n = format!(
             "gate: could not turn on pipefail ({reason}); a failing command piped into another can look like success."

@@ -145,7 +145,10 @@ pub struct Store {
     /// repo's that once lived at this path (computed once, see shadow_owner).
     foreign: OnceCell<Option<String>>,
     /// The repo's root commit ids (repo_identity), read once.
-    identity: OnceCell<String>,
+    identity: OnceCell<Option<Vec<String>>>,
+    /// Ask git whose shadow this is even when no restore is due
+    /// (SessionStart and doctor set it; other hooks stay fast).
+    pub check_identity: bool,
     lock: Option<File>,
     planned: std::cell::RefCell<Vec<Planned>>,
 }
@@ -220,6 +223,7 @@ impl Store {
             shadow,
             foreign: OnceCell::new(),
             identity: OnceCell::new(),
+            check_identity: false,
             lock: None,
             planned: Default::default(),
         }
@@ -247,11 +251,14 @@ impl Store {
 
     /// The shadow is keyed by the project's path, so a different repo at a
     /// reused path would find the old one's rules. Next to the rules gate
-    /// keeps `repo`: the root commit ids of the repo that wrote them ("none"
-    /// before the first commit). Returns the other repo's id (short) when
-    /// the shadow belongs to another repo. A shadow without that file (an
-    /// older gate) or written before the first commit counts as this repo's
-    /// while the project still has rule files, and as another's when it has none.
+    /// keeps `repo`: the root commits of all refs of the repo that wrote them
+    /// ("none" before the first commit). The shadow is this repo's when that
+    /// set and the current one share a root. Returns the other repo's id
+    /// (short) when they share none. A shadow without that file (an older
+    /// gate) or written before the first commit counts as this repo's while
+    /// the project still has rule files, and as another's when it has none.
+    /// When git cannot tell (an error, a timeout) the shadow is trusted, and
+    /// SessionStart and doctor say so.
     pub fn foreign_shadow(&self) -> Option<String> {
         self.foreign
             .get_or_init(|| {
@@ -259,42 +266,85 @@ impl Store {
                 if !has_toml(shadow) {
                     return None;
                 }
-                let saved = fs::read_to_string(shadow_meta(shadow))
-                    .ok()
-                    .map(|t| t.trim().to_string())
-                    .filter(|t| !t.is_empty());
-                if saved.as_deref() == Some(self.repo_identity().as_str()) {
+                // Asking git walks every ref: only at SessionStart, in
+                // doctor, or when a restore is actually due.
+                if !self.check_identity && !self.shadow_needs_restore() {
                     return None;
                 }
-                match saved {
-                    Some(other) if other != "none" => Some(other.chars().take(8).collect()),
-                    _ if has_toml(&self.rules_dir()) => None,
-                    other => Some(other.unwrap_or_else(|| "unknown".into())),
+                let saved: Vec<String> = fs::read_to_string(shadow_meta(shadow))
+                    .unwrap_or_default()
+                    .trim()
+                    .split(',')
+                    .filter(|id| !id.is_empty() && *id != "none")
+                    .map(String::from)
+                    .collect();
+                // git could not tell (no git, a timeout): keep trusting the copy.
+                let current = self.repo_identity()?;
+                if saved.is_empty() {
+                    // Written before the first commit, or by an older gate.
+                    return (!has_toml(&self.rules_dir())).then(|| "unknown".into());
                 }
+                if saved.iter().any(|id| current.contains(id)) {
+                    return None;
+                }
+                Some(saved[0].chars().take(8).collect())
             })
             .clone()
     }
 
-    /// The repo's root commit ids, sorted and comma-joined, or "none" (no
-    /// commit yet, or git could not tell).
-    fn repo_identity(&self) -> String {
+    /// The root commits of every ref (`git rev-list --max-parents=0 --all`),
+    /// sorted: two sets that share a root are the same repo, so an orphan
+    /// branch or a rewritten root keeps the old roots and stays the same
+    /// repo, while an unrelated repo shares none. Empty before the first
+    /// commit. None when git could not tell (an error or a timeout).
+    pub fn repo_identity(&self) -> Option<Vec<String>> {
         self.identity.get_or_init(|| self.read_repo_identity()).clone()
     }
 
-    fn read_repo_identity(&self) -> String {
-        let args = ["rev-list", "--max-parents=0", "HEAD"];
-        match crate::gitexec::run(&self.root, &args, crate::hooks::GIT_TIMEOUT) {
-            Ok(out) if out.status.success() => {
-                let mut ids: Vec<String> = String::from_utf8_lossy(&out.stdout)
-                    .lines()
-                    .map(|l| l.trim().to_string())
-                    .filter(|l| !l.is_empty())
-                    .collect();
-                ids.sort();
-                if ids.is_empty() { "none".into() } else { ids.join(",") }
+    /// git was asked for the repo's roots and could not tell.
+    pub fn identity_unknown(&self) -> bool {
+        matches!(self.identity.get(), Some(None))
+    }
+
+    /// Does the shadow hold a rule the project lacks, or a promotion the
+    /// project's copy lost? Only then is a restore due.
+    fn shadow_needs_restore(&self) -> bool {
+        let Some(shadow) = &self.shadow else {
+            return false;
+        };
+        let Ok(entries) = fs::read_dir(shadow) else {
+            return false;
+        };
+        entries.filter_map(|e| e.ok()).map(|e| e.path()).any(|path| {
+            if path.extension().is_none_or(|x| x != "toml") {
+                return false;
             }
-            _ => "none".into(),
+            let Some(saved) = fs::read_to_string(&path).ok().and_then(|t| Rule::from_toml(&t).ok()) else {
+                return false;
+            };
+            match fs::read_to_string(self.rule_path(&saved.id)) {
+                Err(_) => true,
+                Ok(text) => {
+                    saved.promotion.is_some()
+                        && Rule::from_toml(&text).is_ok_and(|current| current.promotion.is_none())
+                }
+            }
+        })
+    }
+
+    fn read_repo_identity(&self) -> Option<Vec<String>> {
+        let args = ["rev-list", "--max-parents=0", "--all"];
+        let out = crate::gitexec::run(&self.root, &args, crate::hooks::GIT_TIMEOUT).ok()?;
+        if !out.status.success() {
+            return None;
         }
+        let mut ids: Vec<String> = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect();
+        ids.sort();
+        Some(ids)
     }
 
     /// Operator (`gate prune`): forget another repo's rules in the shadow.
@@ -660,7 +710,21 @@ impl Store {
     /// Record this repo as the owner of the shadow's rules (see foreign_shadow).
     fn mark_shadow_ours(&self, shadow: &Path) -> Result<()> {
         let meta = shadow_meta(shadow);
-        let text = format!("{}\n", self.repo_identity());
+        // Known roots only: asked at SessionStart, in doctor, for a restore,
+        // or once for the first copy. Unknown (git failed) keeps the saved set.
+        let ids = match self.identity.get() {
+            Some(known) => known.clone(),
+            None if !meta.exists() => self.repo_identity(),
+            None => return Ok(()),
+        };
+        let Some(ids) = ids else {
+            return Ok(());
+        };
+        let text = if ids.is_empty() {
+            "none\n".to_string()
+        } else {
+            format!("{}\n", ids.join(","))
+        };
         if fs::read_to_string(&meta).ok().as_deref() != Some(text.as_str()) {
             self.write_file(&meta, &text, Some(0o600))?;
         }
