@@ -1,0 +1,31 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "GATE_SESSION": "00000000-0000-4000-8000-000000000001",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Never force-push to main\"\nwhy = \"a force-push lost commits last week\"\n[[violation]]\ntool = \"Bash\"\ncommand = [\"git\", \"push\"]\nargs_any = [\"--force\", \"-f\"]\nhint = \"Push to a branch and open a PR instead\"\n",
+  "time": 1796414367,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242a3-e76b-77ac-bdd3-c6fced06a48e (soft) in .claude/gate/rules/01a242a3-e76b-77ac-bdd3-c6fced06a48e.toml\n",
+  "stderr": "",
+  "pre": "6d8e48782cc7f42dd9c06216ba1066cc580bcc84ca6b982f700d705df72e6b59",
+  "data_pre": null,
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
+      "copied_at_call": 2
+    }
+  },
+  "store": "426b2ba0ebfa987a855a78c07b2f1c15aa7101eccf25a499b48cca82560e0ecb",
+  "data_post": "224d63a8cd08080b6699c8e603b8ae3f0d648ba6de3c395245b7e0ac4b3b5938"
+}
