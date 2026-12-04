@@ -712,14 +712,15 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
             ans.decide(Decision::Deny, "gate: this command mentions disableAllHooks; turning off hooks turns off the project's rules. Ask the operator.".into());
         }
         let env: Env = std::env::vars().collect();
-        let parsed = shell::parse_with_redirects(&command, &env);
+        let parsed = shell::parse_with(&command, &env, &InDir(ctx.cwd.clone()));
         let (invs, redirects) = match parsed {
             Ok(p) => p,
             Err(e) => return unparsable(ctx, &config, &rules, &command, &e, ans),
         };
         // Always: `git -c alias.p=push p` needs no repo alias to expand.
+        // Aliases are read from the config files, never by running git.
         let aliases = if invs.iter().any(|i| i.binary == "git") {
-            git_aliases(&ctx.store.root)
+            crate::git::aliases(crate::git::find(&ctx.cwd).as_ref())
         } else {
             HashMap::new()
         };
@@ -940,6 +941,16 @@ fn pre_tool_use(ctx: &mut Ctx) -> Result<Answer> {
     Ok(ans)
 }
 
+/// Resolves the allowlisted read-only `$(…)` substitutions by running them
+/// in the hook's cwd (see substitute.rs).
+struct InDir(PathBuf);
+
+impl shell::Substituter for InDir {
+    fn run(&self, argv: &[&str]) -> Option<String> {
+        crate::substitute::run(&self.0, argv)
+    }
+}
+
 fn uncertain(config: &Config, ans: &mut Answer, msg: String) {
     match config.fail_mode {
         FailMode::Closed => ans.decide(Decision::Deny, msg),
@@ -1038,26 +1049,6 @@ fn unparsable(
         uncertain(config, &mut ans, msg);
     }
     Ok(ans)
-}
-
-/// `git config --get-regexp ^alias\.` in the project: name -> words.
-fn git_aliases(root: &Path) -> HashMap<String, Vec<String>> {
-    let out = Command::new("git")
-        .args(["config", "--get-regexp", r"^alias\."])
-        .current_dir(root)
-        .output();
-    let Ok(out) = out else { return HashMap::new() };
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|line| {
-            let (key, body) = line.split_once(char::is_whitespace)?;
-            let name = key.strip_prefix("alias.")?;
-            Some((
-                name.to_string(),
-                body.split_whitespace().map(String::from).collect(),
-            ))
-        })
-        .collect()
 }
 
 /// Soft: deny once, let the identical retry through and count it. Hard: deny.

@@ -151,18 +151,14 @@ pub fn project_root(cwd: Option<&Path>) -> Result<PathBuf> {
         Some(c) => c.to_path_buf(),
         None => std::env::current_dir().context("current directory")?,
     };
-    let out = Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .current_dir(&cwd)
-        .output()
-        .with_context(|| format!("running git in {}", cwd.display()))?;
-    if !out.status.success() {
-        bail!(
+    // Read from git's files, never by running git (hooks run no programs).
+    let repo = crate::git::find(&cwd).ok_or_else(|| {
+        anyhow!(
             "cannot find the project: CLAUDE_PROJECT_DIR is not set and {} is not inside a git repository",
             cwd.display()
-        );
-    }
-    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+        )
+    })?;
+    Ok(repo.toplevel)
 }
 
 impl Store {

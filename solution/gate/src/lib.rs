@@ -2,6 +2,7 @@
 
 pub mod claude_md;
 pub mod commands;
+pub mod git;
 pub mod guard;
 pub mod hooks;
 pub mod matcher;
@@ -10,4 +11,5 @@ pub mod schema;
 pub mod shell;
 pub mod state;
 pub mod store;
+pub mod substitute;
 pub mod transcript;
