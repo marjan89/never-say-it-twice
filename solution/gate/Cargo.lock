@@ -319,6 +319,7 @@ dependencies = [
  "rand",
  "rand_regex",
  "regex",
+ "regex-syntax",
  "serde",
  "serde_json",
  "sha2",

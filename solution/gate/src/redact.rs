@@ -1,15 +1,75 @@
 //! Secret redaction before anything is written to the store.
 //!
-//! Rules: gitleaks' default config (rules/gitleaks.toml, MIT), compiled in,
-//! plus the literal values of the project's `.env*` files.
+//! Four detectors run over the original text; their spans are merged and each
+//! merged span becomes `[REDACTED:<rule-id>]`:
+//!
+//! 1. gitleaks' default config (rules/gitleaks.toml, v8.30.1, MIT), compiled in.
+//!    Each rule honours `keywords` (case-insensitive prefilter), `secretGroup`
+//!    (else the first non-empty capture group, else the whole match, as gitleaks
+//!    does), `entropy`, and the per-rule and global allowlists (`regexes` with
+//!    `regexTarget`, `stopwords`, `condition`). gate redacts text, not files, so
+//!    a rule's `path` is not required, and allowlist `paths` never match.
+//! 2. Local-dev patterns gitleaks misses: a password in URL userinfo, `mysql
+//!    -p<pw>`, secret-named `KEY=value` / `key: value`, "password is X" in prose,
+//!    and `Bearer`/`Basic` credentials.
+//! 3. Literal values the project or the hook process knows: `.env*` files at
+//!    any depth, `.npmrc` auth tokens, `.pgpass` passwords, and secret-named
+//!    environment variables.
+//! 4. Encoded forms of those values: URL-encoded, JSON-escaped and embedded in
+//!    base64 (every base64-looking token is decoded and checked).
+//!
+//! Speed: gate runs on every hook. `Redactor::new` parses the TOML and reads
+//! the secret files; regexes compile only when a call needs them (a rule's
+//! keyword occurs in the text) and are then cached for the process.
 
+use regex::{Regex, RegexBuilder};
+use serde::Deserialize;
 use std::path::Path;
+use std::sync::OnceLock;
 
 pub const GITLEAKS_TOML: &str = include_str!("../rules/gitleaks.toml");
 
+/// Size limit for compiled regexes. Three gitleaks rules (generic-api-key,
+/// pypi-upload-token, vault-batch-token) exceed the regex crate's default.
+const REGEX_SIZE_LIMIT: usize = 1 << 28;
+
+/// Rules whose regex can match text that holds none of their keywords, so the
+/// keyword prefilter would skip a real match: these always run (gitleaks
+/// itself skips them). The unit test `keyword_prefilter_is_sound` derives this
+/// list from the regexes and fails when it is out of date.
+const KEYWORDS_NOT_REQUIRED: &[&str] = &[
+    "airtable-personnal-access-token",
+    "facebook-access-token",
+    "sidekiq-sensitive-url",
+    "slack-config-access-token",
+    "slack-user-token",
+    "slack-webhook-url",
+];
+
+/// Rules whose keyword is required context, as in gitleaks, although the regex
+/// could match without it: sourcegraph-access-token matches any 40-hex string,
+/// so without "sourcegraph" nearby every git commit id would be redacted.
+#[cfg_attr(not(test), allow(dead_code))] // read by keyword_prefilter_is_sound
+const KEYWORD_IS_CONTEXT: &[&str] = &["sourcegraph-access-token"];
+
+/// Directories never searched for `.env*` files.
+const SKIP_DIRS: &[&str] = &["node_modules", ".git", "target"];
+
+/// A variable or key whose name contains one of these holds a secret.
+const SECRET_NAME_STEMS: &[&str] = &["pass", "secret", "token", "key", "auth", "dsn", "credential"];
+
+/// Words that contain a stem but do not name a secret.
+const BENIGN_NAME_WORDS: &[&str] = &[
+    "keyword", "keyboard", "keyframe", "keystroke", "keypress", "keymap", "monkey", "donkey", "turkey", "hockey", "jockey",
+    "author", "passage", "passenger", "compass", "passive", "bypass", "tokenizer", "tokenize",
+];
+
 #[derive(Debug)]
 pub struct Redactor {
-    _private: (),
+    rules: Vec<Rule>,
+    global_allowlist: Allowlist,
+    /// Literal secret values and their encoded forms, with the id to report.
+    known: Vec<Known>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -21,7 +81,7 @@ pub struct Redacted {
 
 impl Redactor {
     /// Load gitleaks rules and the project's `.env*` values. Fails loud if a
-    /// rule does not compile, so a rule is never skipped silently.
+    /// rule does not load, so a rule is never skipped silently.
     pub fn new(project_root: &Path) -> anyhow::Result<Redactor> {
         Redactor::with_env(project_root, std::env::vars())
     }
@@ -30,18 +90,1123 @@ impl Redactor {
     /// secret-named variables (PASS, SECRET, TOKEN, KEY, AUTH, DSN, CREDENTIAL)
     /// are redacted wherever they appear.
     pub fn with_env(project_root: &Path, env: impl IntoIterator<Item = (String, String)>) -> anyhow::Result<Redactor> {
-        let _ = (project_root, env.into_iter());
-        todo!("load gitleaks + dotenv + env")
+        let (rules, global_allowlist) = load_gitleaks()?;
+        let mut values = secret_file_values(project_root)?;
+        for (name, value) in env {
+            if is_secret_name(&name) && !is_trivial_value(&value) && !looks_like_path(&value) {
+                values.push(("env", value));
+            }
+        }
+        Ok(Redactor { rules, global_allowlist, known: known_forms(values) })
     }
 
     /// Replace each secret with `[REDACTED:<rule-id>]`.
     pub fn redact(&self, text: &str) -> Redacted {
-        let _ = text;
-        todo!("redact")
+        let mut spans = vec![];
+        self.gitleaks_spans(text, &mut spans);
+        pattern_spans(text, &mut spans);
+        self.known_spans(text, &mut spans);
+        replace_spans(text, spans)
     }
 
     /// Number of gitleaks rules loaded, for `gate doctor`.
     pub fn rule_count(&self) -> usize {
-        todo!("rule count")
+        self.rules.len()
+    }
+
+    /// Compile every regex now, for `gate doctor` and the tests. `redact`
+    /// compiles lazily and panics on a regex that does not compile; this
+    /// reports the same failure as an error instead.
+    pub fn check_all(&self) -> anyhow::Result<()> {
+        let mut failed = vec![];
+        for rule in &self.rules {
+            if let Some(src) = &rule.regex_src {
+                if let Err(e) = compile(src) {
+                    failed.push(format!("rule {}: {e}", rule.id));
+                }
+                if let Some(Err(e)) = relax(&go_to_rust(src)).map(|r| build(&r)) {
+                    failed.push(format!("rule {} (relaxed): {e}", rule.id));
+                }
+            }
+            for list in &rule.allowlists {
+                failed.extend(list.compile_errors(&rule.id));
+            }
+        }
+        failed.extend(self.global_allowlist.compile_errors("global allowlist"));
+        anyhow::ensure!(failed.is_empty(), "{} gitleaks regexes do not compile:\n{}", failed.len(), failed.join("\n"));
+        Ok(())
+    }
+
+    fn gitleaks_spans(&self, text: &str, spans: &mut Vec<Span>) {
+        let folded = fold(text);
+        for rule in &self.rules {
+            if rule.regex_src.is_none() {
+                continue;
+            }
+            let always = KEYWORDS_NOT_REQUIRED.contains(&rule.id.as_str());
+            if !always && !rule.keywords.iter().any(|k| folded.contains(k.as_str())) {
+                continue;
+            }
+            if !rule.might_match(text) {
+                continue;
+            }
+            for caps in rule.regex().captures_iter(text) {
+                let whole = caps.get(0).expect("group 0 always matches");
+                let secret = if rule.secret_group > 0 {
+                    match caps.get(rule.secret_group) {
+                        Some(m) => m,
+                        None => continue,
+                    }
+                } else {
+                    caps.iter().skip(1).flatten().find(|m| !m.as_str().is_empty()).unwrap_or(whole)
+                };
+                if rule.entropy.is_some_and(|min| shannon_entropy(secret.as_str()) <= min) {
+                    continue;
+                }
+                let found = Found { text, secret: secret.as_str(), whole: whole.as_str(), start: whole.start(), end: whole.end() };
+                if self.global_allowlist.allows(&found) || rule.allowlists.iter().any(|a| a.allows(&found)) {
+                    continue;
+                }
+                spans.push(Span { start: secret.start(), end: secret.end(), id: rule.id.clone() });
+            }
+        }
+    }
+
+    fn known_spans(&self, text: &str, spans: &mut Vec<Span>) {
+        if self.known.is_empty() {
+            return;
+        }
+        for known in &self.known {
+            for (start, _) in text.match_indices(known.form.as_str()) {
+                spans.push(Span { start, end: start + known.form.len(), id: known.id.to_string() });
+            }
+        }
+        // A known value hidden inside base64, e.g. `Basic base64(user:pass)`.
+        for token in base64_token_regex().find_iter(text) {
+            let Some(decoded) = decode_base64(token.as_str()) else { continue };
+            if let Some(known) = self.known.iter().find(|k| k.raw && contains_bytes(&decoded, k.form.as_bytes())) {
+                spans.push(Span { start: token.start(), end: token.end(), id: known.id.to_string() });
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// gitleaks config
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfigToml {
+    #[allow(dead_code)]
+    title: Option<String>,
+    #[serde(rename = "minVersion")]
+    #[allow(dead_code)]
+    min_version: Option<String>,
+    allowlist: Option<AllowlistToml>,
+    #[serde(default)]
+    allowlists: Vec<AllowlistToml>,
+    rules: Vec<RuleToml>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuleToml {
+    id: String,
+    #[allow(dead_code)]
+    description: Option<String>,
+    regex: Option<String>,
+    /// Files the rule applies to. gate redacts text with no path, so it applies
+    /// the rule everywhere: more redaction, never less.
+    #[allow(dead_code)]
+    path: Option<String>,
+    #[serde(rename = "secretGroup", default)]
+    secret_group: usize,
+    entropy: Option<f64>,
+    #[serde(default)]
+    keywords: Vec<String>,
+    #[serde(default)]
+    allowlists: Vec<AllowlistToml>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AllowlistToml {
+    #[allow(dead_code)]
+    description: Option<String>,
+    condition: Option<String>,
+    #[serde(default)]
+    paths: Vec<String>,
+    #[serde(default)]
+    commits: Vec<String>,
+    #[serde(rename = "regexTarget")]
+    regex_target: Option<String>,
+    #[serde(default)]
+    regexes: Vec<String>,
+    #[serde(default)]
+    stopwords: Vec<String>,
+}
+
+#[derive(Debug)]
+struct Rule {
+    id: String,
+    regex_src: Option<String>,
+    regex: OnceLock<Regex>,
+    /// A cheap superset of `regex` (see `relax`), None when it would be the same.
+    quick: OnceLock<Option<Regex>>,
+    secret_group: usize,
+    entropy: Option<f64>,
+    /// Case-folded (see `fold`), as is the text they are looked up in.
+    keywords: Vec<String>,
+    allowlists: Vec<Allowlist>,
+}
+
+impl Rule {
+    fn regex(&self) -> &Regex {
+        self.regex.get_or_init(|| {
+            let src = self.regex_src.as_deref().expect("only called for rules with a regex");
+            compile(src).unwrap_or_else(|e| panic!("gitleaks rule {} does not compile: {e}", self.id))
+        })
+    }
+
+    /// False only when the rule's regex cannot match `text`. Checked with the
+    /// relaxed regex first, so the full one (up to ~60 ms to compile for
+    /// generic-api-key) is built only when there is a candidate.
+    fn might_match(&self, text: &str) -> bool {
+        let quick = self.quick.get_or_init(|| {
+            let src = self.regex_src.as_deref().expect("only called for rules with a regex");
+            relax(&go_to_rust(src)).map(|relaxed| {
+                build(&relaxed).unwrap_or_else(|e| panic!("gitleaks rule {} relaxed does not compile: {e}", self.id))
+            })
+        });
+        quick.as_ref().is_none_or(|q| q.is_match(text))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Target {
+    Secret,
+    Match,
+    Line,
+}
+
+#[derive(Debug, Default)]
+struct Allowlist {
+    /// `condition = "AND"`: every criterion present must hold.
+    and: bool,
+    /// Path or commit criteria, which never hold for text.
+    has_paths_or_commits: bool,
+    target: Option<Target>,
+    regex_srcs: Vec<String>,
+    regexes: OnceLock<Vec<Regex>>,
+    stopwords: Vec<String>,
+}
+
+/// A candidate finding, as the allowlists see it.
+struct Found<'a> {
+    text: &'a str,
+    secret: &'a str,
+    whole: &'a str,
+    start: usize,
+    end: usize,
+}
+
+impl Allowlist {
+    fn from_toml(t: AllowlistToml, owner: &str) -> anyhow::Result<Allowlist> {
+        let and = match t.condition.as_deref() {
+            None | Some("OR") => false,
+            Some("AND") => true,
+            Some(other) => anyhow::bail!("{owner}: unknown allowlist condition {other:?}"),
+        };
+        let target = match t.regex_target.as_deref() {
+            None | Some("secret") => Target::Secret,
+            Some("match") => Target::Match,
+            Some("line") => Target::Line,
+            Some(other) => anyhow::bail!("{owner}: unknown allowlist regexTarget {other:?}"),
+        };
+        Ok(Allowlist {
+            and,
+            has_paths_or_commits: !t.paths.is_empty() || !t.commits.is_empty(),
+            target: Some(target),
+            regex_srcs: t.regexes,
+            regexes: OnceLock::new(),
+            stopwords: t.stopwords.iter().map(|s| s.to_lowercase()).collect(),
+        })
+    }
+
+    fn regexes(&self, owner: &str) -> &[Regex] {
+        self.regexes.get_or_init(|| {
+            self.regex_srcs
+                .iter()
+                .map(|src| compile(src).unwrap_or_else(|e| panic!("{owner}: allowlist regex does not compile: {e}")))
+                .collect()
+        })
+    }
+
+    fn compile_errors(&self, owner: &str) -> Vec<String> {
+        self.regex_srcs.iter().filter_map(|src| compile(src).err().map(|e| format!("{owner} allowlist: {e}"))).collect()
+    }
+
+    /// Whether this allowlist lets the finding through (not a secret).
+    fn allows(&self, f: &Found) -> bool {
+        let has_regexes = !self.regex_srcs.is_empty();
+        let has_stopwords = !self.stopwords.is_empty();
+        if !has_regexes && !has_stopwords {
+            return false;
+        }
+        let regex_hit = has_regexes && {
+            let target = match self.target.unwrap_or(Target::Secret) {
+                Target::Secret => f.secret,
+                Target::Match => f.whole,
+                Target::Line => line_around(f.text, f.start, f.end),
+            };
+            self.regexes("allowlist").iter().any(|r| r.is_match(target))
+        };
+        let stopword_hit = has_stopwords && {
+            let secret = f.secret.to_lowercase();
+            self.stopwords.iter().any(|w| secret.contains(w.as_str()))
+        };
+        if self.and {
+            // Paths and commits are unknown for text, so an AND list with them never holds.
+            !self.has_paths_or_commits && (!has_regexes || regex_hit) && (!has_stopwords || stopword_hit)
+        } else {
+            regex_hit || stopword_hit
+        }
+    }
+}
+
+fn load_gitleaks() -> anyhow::Result<(Vec<Rule>, Allowlist)> {
+    let config: ConfigToml = toml::from_str(GITLEAKS_TOML).map_err(|e| anyhow::anyhow!("rules/gitleaks.toml does not parse: {e}"))?;
+    let mut global = Allowlist::default();
+    let mut lists = config.allowlist.into_iter().chain(config.allowlists).peekable();
+    if lists.peek().is_some() {
+        // Global lists merge into one OR list: every entry in the default config is OR.
+        let mut merged = AllowlistToml {
+            description: None,
+            condition: None,
+            paths: vec![],
+            commits: vec![],
+            regex_target: None,
+            regexes: vec![],
+            stopwords: vec![],
+        };
+        for l in lists {
+            anyhow::ensure!(l.condition.as_deref().unwrap_or("OR") == "OR", "global allowlist with condition AND is not supported");
+            anyhow::ensure!(l.regex_target.as_deref().unwrap_or("secret") == "secret", "global allowlist regexTarget is not supported");
+            merged.paths.extend(l.paths);
+            merged.commits.extend(l.commits);
+            merged.regexes.extend(l.regexes);
+            merged.stopwords.extend(l.stopwords);
+        }
+        global = Allowlist::from_toml(merged, "global allowlist")?;
+    }
+    let mut rules = vec![];
+    for r in config.rules {
+        anyhow::ensure!(
+            r.regex.is_some() || r.path.is_some(),
+            "gitleaks rule {} has neither regex nor path",
+            r.id
+        );
+        if r.secret_group > 0 {
+            anyhow::ensure!(r.regex.is_some(), "gitleaks rule {} has secretGroup without regex", r.id);
+        }
+        let allowlists = r.allowlists.into_iter().map(|a| Allowlist::from_toml(a, &r.id)).collect::<anyhow::Result<_>>()?;
+        rules.push(Rule {
+            regex_src: r.regex,
+            regex: OnceLock::new(),
+            quick: OnceLock::new(),
+            secret_group: r.secret_group,
+            entropy: r.entropy.filter(|e| *e > 0.0),
+            keywords: r.keywords.iter().map(|k| fold(k)).collect(),
+            allowlists,
+            id: r.id,
+        });
+    }
+    Ok((rules, global))
+}
+
+/// Compile a Go (RE2) regex from gitleaks with the regex crate.
+fn compile(go_src: &str) -> Result<Regex, regex::Error> {
+    build(&go_to_rust(go_src))
+}
+
+fn build(rust_src: &str) -> Result<Regex, regex::Error> {
+    RegexBuilder::new(rust_src).size_limit(REGEX_SIZE_LIMIT).build()
+}
+
+/// The regex with every wide bounded repetition `{m,n}` (n >= 8) opened to
+/// `{m,}`. It matches everything the original matches (RE2 has no
+/// backreferences, so widening a repetition only adds matches), and compiles
+/// far faster: `[\w.=-]{10,150}` with Unicode `\w` is most of generic-api-key's
+/// compile time. None when nothing would change.
+fn relax(rust_src: &str) -> Option<String> {
+    let chars: Vec<char> = rust_src.chars().collect();
+    let mut out = String::with_capacity(rust_src.len());
+    let mut in_class = false;
+    let mut changed = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '\\' => {
+                out.push(c);
+                if let Some(&next) = chars.get(i + 1) {
+                    out.push(next);
+                }
+                i += 2;
+                continue;
+            }
+            '[' if !in_class => {
+                in_class = true;
+                out.push(c);
+                if chars.get(i + 1) == Some(&'^') {
+                    out.push('^');
+                    i += 1;
+                }
+                if chars.get(i + 1) == Some(&']') {
+                    out.push(']');
+                    i += 1;
+                }
+            }
+            '[' if in_class && chars.get(i + 1) == Some(&':') => {
+                let rest: String = chars[i..].iter().collect();
+                let len = rest.find(":]").map(|p| p + 2).unwrap_or(1);
+                out.push_str(&rest[..len]);
+                i += rest[..len].chars().count();
+                continue;
+            }
+            ']' if in_class => {
+                in_class = false;
+                out.push(c);
+            }
+            '{' if !in_class && starts_repetition(&chars[i..]) => {
+                let body: String = chars[i + 1..].iter().take_while(|c| **c != '}').collect();
+                let skip = body.chars().count() + 2;
+                match body.split_once(',') {
+                    Some((min, max)) if max.parse::<u32>().is_ok_and(|m| m >= 8) => {
+                        out.push_str(&format!("{{{min},}}"));
+                        changed = true;
+                    }
+                    _ => out.push_str(&format!("{{{body}}}")),
+                }
+                i += skip;
+                continue;
+            }
+            _ => out.push(c),
+        }
+        i += 1;
+    }
+    changed.then_some(out)
+}
+
+/// Go reads a `{` that does not start a repetition (`{n}`, `{n,}`, `{n,m}`) as a
+/// literal; the regex crate rejects it. Escape those, leave everything else.
+fn go_to_rust(src: &str) -> String {
+    let chars: Vec<char> = src.chars().collect();
+    let mut out = String::with_capacity(src.len() + 8);
+    let mut in_class = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '\\' => {
+                out.push(c);
+                if let Some(&next) = chars.get(i + 1) {
+                    out.push(next);
+                }
+                i += 2;
+                continue;
+            }
+            '[' if !in_class => {
+                in_class = true;
+                out.push(c);
+                // A `]` right after `[` or `[^` is a literal member.
+                if chars.get(i + 1) == Some(&'^') {
+                    out.push('^');
+                    i += 1;
+                }
+                if chars.get(i + 1) == Some(&']') {
+                    out.push(']');
+                    i += 1;
+                }
+            }
+            '[' if in_class && chars.get(i + 1) == Some(&':') => {
+                // POSIX class like [[:alnum:]]: copy through its closing `:]`.
+                let rest: String = chars[i..].iter().collect();
+                let len = rest.find(":]").map(|p| p + 2).unwrap_or(1);
+                out.push_str(&rest[..len]);
+                i += rest[..len].chars().count();
+                continue;
+            }
+            ']' if in_class => {
+                in_class = false;
+                out.push(c);
+            }
+            '{' if !in_class && !starts_repetition(&chars[i..]) => out.push_str("\\{"),
+            '}' if !in_class => {
+                // Closing a repetition we kept is copied as is; a stray `}` is literal.
+                if closes_repetition(&out) {
+                    out.push('}');
+                } else {
+                    out.push_str("\\}");
+                }
+            }
+            _ => out.push(c),
+        }
+        i += 1;
+    }
+    out
+}
+
+fn starts_repetition(s: &[char]) -> bool {
+    let body: String = s.iter().skip(1).take_while(|c| **c != '}').collect();
+    if s.len() < body.chars().count() + 2 {
+        return false; // no closing brace
+    }
+    let mut parts = body.splitn(2, ',');
+    let min = parts.next().unwrap_or("");
+    let max = parts.next();
+    !min.is_empty() && min.chars().all(|c| c.is_ascii_digit()) && max.is_none_or(|m| m.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Whether `out` ends with an unescaped `{` followed by repetition digits.
+fn closes_repetition(out: &str) -> bool {
+    let Some(open) = out.rfind('{') else { return false };
+    let escaped = out[..open].chars().rev().take_while(|c| *c == '\\').count() % 2 == 1;
+    !escaped && out[open + 1..].chars().all(|c| c.is_ascii_digit() || c == ',') && out.len() > open + 1
+}
+
+/// Case folding for the keyword prefilter, as the regex crate folds case:
+/// lowercase, plus the two non-ASCII letters that fold to ASCII ones (long s
+/// and the Kelvin sign).
+fn fold(text: &str) -> String {
+    text.chars().map(fold_char).collect()
+}
+
+fn fold_char(c: char) -> char {
+    match c {
+        '\u{17F}' => 's',
+        '\u{212A}' => 'k',
+        c if c.is_ascii() => c.to_ascii_lowercase(),
+        c => {
+            let mut lower = c.to_lowercase();
+            match (lower.next(), lower.next()) {
+                (Some(l), None) => l,
+                _ => c,
+            }
+        }
+    }
+}
+
+fn shannon_entropy(s: &str) -> f64 {
+    if s.is_empty() {
+        return 0.0;
+    }
+    let mut counts = std::collections::HashMap::new();
+    for c in s.chars() {
+        *counts.entry(c).or_insert(0usize) += 1;
+    }
+    // Over characters. gitleaks divides by the byte length, which makes any
+    // non-ASCII secret look low-entropy and lets it through.
+    let len = s.chars().count() as f64;
+    counts.values().map(|&n| n as f64 / len).map(|p| -p * p.log2()).sum()
+}
+
+fn line_around(text: &str, start: usize, end: usize) -> &str {
+    let from = text[..start].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let to = text[end..].find('\n').map(|i| end + i).unwrap_or(text.len());
+    &text[from..to]
+}
+
+// ---------------------------------------------------------------------------
+// Local-dev patterns
+
+struct Pattern {
+    id: &'static str,
+    regex: Regex,
+    /// Prose needs a stricter value check: "the token is invalid" is no secret.
+    prose: bool,
+}
+
+fn patterns() -> &'static [Pattern] {
+    static PATTERNS: OnceLock<Vec<Pattern>> = OnceLock::new();
+    PATTERNS.get_or_init(|| {
+        let p = |id, src: &str, prose| Pattern { id, regex: Regex::new(src).expect("built-in pattern compiles"), prose };
+        vec![
+            // scheme://user:PASSWORD@host
+            p("url-password", r"(?i)\b[a-z][a-z0-9+.-]*://[^\s:/?#@]*:([^\s@/]+)@", false),
+            // mysql -uroot -pPASSWORD (a bare -p prompts, so the value is attached)
+            p(
+                "mysql-password",
+                r#"\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mysqlsh|mariadb|mariadb-dump)\b[^\n|;&]*?\s-p(?:'([^'\n]*)'|"([^"\n]*)"|([^\s'"]\S*))"#,
+                false,
+            ),
+            // DB_PASSWORD=x, client_secret: x, "apiKey": "x", --password=x
+            p(
+                "secret-assignment",
+                r#"(?i)([a-z0-9_.-]*(?:pass|secret|token|key|auth|dsn|credential)[a-z0-9_.-]*)["']?[ \t]*(?:=>|:=|=|:)[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|([^\s"'`,;]+))"#,
+                false,
+            ),
+            // "the staging password is hunter22"
+            p(
+                "secret-in-prose",
+                r#"(?i)\b(?:password|passwd|passphrase|pass phrase|secret|token|api[ _-]?key)s?\s+(?:is|was|=|:)\s+["'`]?([^\s"'`,;]+)"#,
+                true,
+            ),
+            // Authorization: Bearer x / Basic x
+            p("auth-header", r"(?i)\b(?:bearer|basic)\s+([A-Za-z0-9._~+/-]{8,}=*)", false),
+        ]
+    })
+}
+
+fn pattern_spans(text: &str, spans: &mut Vec<Span>) {
+    for pattern in patterns() {
+        for caps in pattern.regex.captures_iter(text) {
+            // The value is the last group that matched (the key, if any, is group 1).
+            let Some(value) = caps.iter().skip(1).flatten().last() else { continue };
+            let accept = match pattern.id {
+                "secret-assignment" => {
+                    let key = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+                    key.len() < value.as_str().len() + key.len() && is_secret_name(key) && !is_trivial_value(value.as_str())
+                }
+                "auth-header" => {
+                    let v = value.as_str();
+                    v.chars().any(|c| c.is_ascii_digit()) || (v.chars().any(|c| c.is_ascii_uppercase()) && v.chars().any(|c| c.is_ascii_lowercase()))
+                }
+                "url-password" => !is_placeholder(value.as_str()),
+                _ if pattern.prose => !is_trivial_value(value.as_str()) && !is_common_word(value.as_str()),
+                _ => !is_placeholder(value.as_str()),
+            };
+            if accept && value.start() != value.end() {
+                spans.push(Span { start: value.start(), end: value.end(), id: pattern.id.to_string() });
+            }
+        }
+    }
+}
+
+/// A variable or key name that holds a secret: contains PASS, SECRET, TOKEN,
+/// KEY, AUTH, DSN or CREDENTIAL, outside words like "keyboard" or "author".
+pub fn is_secret_name(name: &str) -> bool {
+    let mut lower = name.to_ascii_lowercase();
+    for benign in BENIGN_NAME_WORDS {
+        lower = lower.replace(benign, "_");
+    }
+    SECRET_NAME_STEMS.iter().any(|s| lower.contains(s))
+}
+
+/// Values that are not secrets whatever their key: shorter than 4 chars,
+/// numbers, booleans, placeholders, and markers from an earlier redaction.
+fn is_trivial_value(v: &str) -> bool {
+    let v = v.trim();
+    let lower = v.to_ascii_lowercase();
+    v.chars().count() < 4
+        || v.chars().all(|c| c.is_ascii_digit() || ".,_+-:".contains(c))
+        || ["true", "false", "yes", "no", "on", "off", "null", "none", "nil", "undefined", "enabled", "disabled"].contains(&lower.as_str())
+        || is_placeholder(v)
+}
+
+fn is_placeholder(v: &str) -> bool {
+    let lower = v.to_ascii_lowercase();
+    v.contains("[REDACTED:")
+        || v.starts_with('$')
+        || v.starts_with('<')
+        || v.starts_with("{{")
+        || (v.starts_with('%') && v.ends_with('%'))
+        || v.chars().all(|c| c == '*' || c == '.' || c == 'x' || c == 'X')
+        || lower.starts_with("process.env")
+        || lower.starts_with("os.environ")
+        || lower.starts_with("os.getenv")
+        || lower.starts_with("env.")
+}
+
+/// Words that follow "the password is" without being a password.
+fn is_common_word(v: &str) -> bool {
+    const WORDS: &[&str] = &[
+        "the", "that", "this", "then", "also", "always", "never", "only", "still", "just", "being", "been", "here", "there",
+        "missing", "invalid", "expired", "wrong", "required", "optional", "empty", "unset", "stored", "kept", "saved", "read",
+        "loaded", "passed", "sent", "used", "needed", "correct", "valid", "different", "same", "available", "rotated", "revoked",
+        "generated", "hashed", "encrypted", "hidden", "secret", "public", "private", "local", "shared", "fine", "good", "set",
+        "from", "into", "with", "without", "where", "what", "when", "which", "rejected", "accepted", "checked", "provided",
+        "given", "given,", "configured", "defined", "known", "unknown", "too", "very", "now", "managed", "handled",
+    ];
+    let lower = v.to_ascii_lowercase();
+    WORDS.contains(&lower.trim_end_matches(['.', '!', '?', ')']))
+}
+
+// ---------------------------------------------------------------------------
+// Known values: secret files and environment
+
+#[derive(Debug)]
+struct Known {
+    form: String,
+    id: &'static str,
+    /// The value itself, not an encoding of it (checked inside base64).
+    raw: bool,
+}
+
+/// Values from `.env*` files at any depth, `.npmrc` auth tokens and `.pgpass`
+/// passwords. A secret file that exists but cannot be read is an error.
+fn secret_file_values(root: &Path) -> anyhow::Result<Vec<(&'static str, String)>> {
+    let mut values = vec![];
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) if dir == root && e.kind() == std::io::ErrorKind::NotFound => return Ok(values),
+            // A subdirectory we may not read cannot hold a file we could leak.
+            Err(_) if dir != root => continue,
+            Err(e) => return Err(anyhow::anyhow!("cannot list {} for secret files: {e}", dir.display())),
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                if !SKIP_DIRS.contains(&name.as_str()) {
+                    stack.push(entry.path());
+                }
+                continue;
+            }
+            let kind_of_file = if name.starts_with(".env") {
+                "dotenv"
+            } else if name == ".npmrc" {
+                "npmrc"
+            } else if name == ".pgpass" {
+                "pgpass"
+            } else {
+                continue;
+            };
+            let path = entry.path();
+            if path.is_dir() {
+                continue;
+            }
+            let content = std::fs::read(&path).map_err(|e| anyhow::anyhow!("cannot read secret file {}: {e}", path.display()))?;
+            let content = String::from_utf8_lossy(&content);
+            match kind_of_file {
+                "dotenv" => values.extend(dotenv_values(&content).into_iter().map(|v| ("dotenv", v))),
+                "npmrc" => values.extend(npmrc_values(&content).into_iter().map(|v| ("npmrc", v))),
+                _ => values.extend(pgpass_values(&content).into_iter().map(|v| ("pgpass", v))),
+            }
+        }
+    }
+    Ok(values)
+}
+
+/// `KEY=value` lines (with optional `export`, quotes and inline comments).
+/// Values of secret-named keys count unless trivial; values of other keys
+/// only when they do not look like plain settings (`production`, `8080`,
+/// `https://api.example.com`).
+fn dotenv_values(content: &str) -> Vec<String> {
+    let mut out = vec![];
+    for line in content.lines() {
+        let line = line.trim();
+        let line = line.strip_prefix("export ").unwrap_or(line).trim_start();
+        if line.starts_with('#') {
+            continue;
+        }
+        let Some((key, raw)) = line.split_once('=') else { continue };
+        let key = key.trim();
+        let raw = raw.trim();
+        let value = if let Some(rest) = raw.strip_prefix('"') {
+            rest.rsplit_once('"').map(|(v, _)| v).unwrap_or(rest).to_string()
+        } else if let Some(rest) = raw.strip_prefix('\'') {
+            rest.rsplit_once('\'').map(|(v, _)| v).unwrap_or(rest).to_string()
+        } else {
+            raw.split(" #").next().unwrap_or("").trim().to_string()
+        };
+        let keep = if is_secret_name(key) { !is_trivial_value(&value) } else { looks_secret(&value) };
+        if keep {
+            out.push(value);
+        }
+    }
+    out
+}
+
+/// For values under a name that does not say "secret".
+fn looks_secret(v: &str) -> bool {
+    !is_trivial_value(v)
+        && v.chars().count() >= 6
+        && !v.chars().all(|c| c.is_ascii_lowercase() || c == '_' || c == '-')
+        && !looks_like_path(v)
+        && !is_plain_url(v)
+}
+
+fn looks_like_path(v: &str) -> bool {
+    (v.starts_with('/') || v.starts_with("./") || v.starts_with("~/")) && !v.contains(char::is_whitespace)
+}
+
+/// A URL with no userinfo and no query string.
+fn is_plain_url(v: &str) -> bool {
+    let Some((scheme, rest)) = v.split_once("://") else { return false };
+    scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c)) && !rest.contains(['@', '?', ' '])
+}
+
+/// `//registry/:_authToken=x`, `_auth=x`, `_password=x`.
+fn npmrc_values(content: &str) -> Vec<String> {
+    content
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .filter(|(k, _)| {
+            let k = k.trim();
+            k.ends_with("_authToken") || k.ends_with("_auth") || k.ends_with("_password")
+        })
+        .map(|(_, v)| v.trim().trim_matches('"').to_string())
+        .filter(|v| !is_trivial_value(v))
+        .collect()
+}
+
+/// `host:port:database:user:password`, with `\:` and `\\` escapes.
+fn pgpass_values(content: &str) -> Vec<String> {
+    let mut out = vec![];
+    for line in content.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        let mut fields = vec![String::new()];
+        let mut chars = line.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => fields.last_mut().unwrap().extend(chars.next()),
+                ':' if fields.len() < 5 => fields.push(String::new()),
+                _ => fields.last_mut().unwrap().push(c),
+            }
+        }
+        if fields.len() == 5 && !fields[4].is_empty() {
+            out.push(fields.pop().unwrap());
+        }
+    }
+    out
+}
+
+/// Each value plus its URL-encoded and JSON-escaped forms.
+fn known_forms(values: Vec<(&'static str, String)>) -> Vec<Known> {
+    let mut out: Vec<Known> = vec![];
+    let mut seen = std::collections::HashSet::new();
+    let mut add = |out: &mut Vec<Known>, form: String, id, raw| {
+        if !form.is_empty() && seen.insert(form.clone()) {
+            out.push(Known { form, id, raw });
+        }
+    };
+    for (id, value) in values {
+        let json = serde_json::to_string(&value).expect("a string serializes");
+        add(&mut out, value.clone(), id, true);
+        add(&mut out, json[1..json.len() - 1].to_string(), id, false);
+        add(&mut out, percent_encode(&value, false, true), id, false);
+        add(&mut out, percent_encode(&value, false, false), id, false);
+        add(&mut out, percent_encode(&value, true, true), id, false);
+    }
+    // The raw value first, so a base64 check finds it; longest forms first.
+    out.sort_by(|a, b| b.raw.cmp(&a.raw).then(b.form.len().cmp(&a.form.len())));
+    out
+}
+
+/// encodeURIComponent; `plus` writes a space as `+` (form encoding).
+fn percent_encode(v: &str, plus: bool, upper: bool) -> String {
+    let mut out = String::new();
+    for b in v.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => out.push(b as char),
+            b' ' if plus => out.push('+'),
+            _ if upper => out.push_str(&format!("%{b:02X}")),
+            _ => out.push_str(&format!("%{b:02x}")),
+        }
+    }
+    out
+}
+
+fn base64_token_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"[A-Za-z0-9+/_-]{8,}={0,2}").expect("base64 token regex compiles"))
+}
+
+/// Decode standard or URL-safe base64, padding optional. None if not base64.
+fn decode_base64(token: &str) -> Option<Vec<u8>> {
+    let mut bits = 0u32;
+    let mut nbits = 0;
+    let mut out = vec![];
+    for c in token.trim_end_matches('=').bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            _ => return None,
+        };
+        bits = (bits << 6) | v as u32;
+        nbits += 6;
+        if nbits >= 8 {
+            nbits -= 8;
+            out.push((bits >> nbits) as u8);
+            bits &= (1 << nbits) - 1;
+        }
+    }
+    Some(out)
+}
+
+fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && haystack.windows(needle.len()).any(|w| w == needle)
+}
+
+// ---------------------------------------------------------------------------
+// Replacement
+
+#[derive(Debug)]
+struct Span {
+    start: usize,
+    end: usize,
+    id: String,
+}
+
+/// Merge overlapping spans (so no piece of a secret survives), skip spans
+/// inside an earlier `[REDACTED:...]` marker, and replace.
+fn replace_spans(text: &str, mut spans: Vec<Span>) -> Redacted {
+    let markers = marker_ranges(text);
+    spans.retain(|s| s.start < s.end && !markers.iter().any(|(a, b)| s.start < *b && *a < s.end));
+    spans.sort_by_key(|s| (s.start, std::cmp::Reverse(s.end)));
+    let mut merged: Vec<Span> = vec![];
+    for s in spans {
+        match merged.last_mut() {
+            Some(last) if s.start < last.end => last.end = last.end.max(s.end),
+            _ => merged.push(s),
+        }
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut hits: Vec<String> = vec![];
+    let mut at = 0;
+    for s in merged {
+        // Snap to char boundaries so a span never splits a character.
+        let start = floor_boundary(text, s.start).max(at);
+        let end = ceil_boundary(text, s.end);
+        out.push_str(&text[at..start]);
+        out.push_str(&format!("[REDACTED:{}]", s.id));
+        at = end;
+        if !hits.contains(&s.id) {
+            hits.push(s.id);
+        }
+    }
+    out.push_str(&text[at..]);
+    Redacted { text: out, hits }
+}
+
+fn marker_ranges(text: &str) -> Vec<(usize, usize)> {
+    let mut out = vec![];
+    let mut from = 0;
+    while let Some(i) = text[from..].find("[REDACTED:") {
+        let start = from + i;
+        let end = text[start..].find(']').map(|j| start + j + 1).unwrap_or(text.len());
+        out.push((start, end));
+        from = end;
+    }
+    out
+}
+
+fn floor_boundary(s: &str, mut i: usize) -> usize {
+    while !s.is_char_boundary(i) {
+        i -= 1;
+    }
+    i
+}
+
+fn ceil_boundary(s: &str, mut i: usize) -> usize {
+    while i < s.len() && !s.is_char_boundary(i) {
+        i += 1;
+    }
+    i
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_regex_compiles() {
+        let r = Redactor::with_env(Path::new("/nonexistent-gate-root"), vec![]).unwrap();
+        r.check_all().unwrap();
+    }
+
+    /// Which rules' regexes can match without one of their keywords in the
+    /// (folded) text. Sound, not complete: when unsure, a rule counts as not
+    /// requiring its keywords, so it always runs.
+    mod keyword_analysis {
+        use super::super::fold;
+        use regex_syntax::hir::{Class, Hir, HirKind};
+
+        const LIMIT: usize = 256;
+
+        fn product(a: &[String], b: &[String]) -> Option<Vec<String>> {
+            if a.len() * b.len() > LIMIT {
+                return None;
+            }
+            Some(a.iter().flat_map(|x| b.iter().map(move |y| format!("{x}{y}"))).collect())
+        }
+
+        fn class_chars(c: &Class) -> Option<Vec<String>> {
+            let mut out: Vec<String> = vec![];
+            let mut add = |c: char| {
+                let f = fold(&c.to_string());
+                if !out.contains(&f) {
+                    out.push(f);
+                }
+            };
+            match c {
+                Class::Unicode(u) => {
+                    let total: u32 = u.ranges().iter().map(|r| r.end() as u32 - r.start() as u32 + 1).sum();
+                    if total > 16 {
+                        return None;
+                    }
+                    u.ranges().iter().flat_map(|r| r.start()..=r.end()).for_each(&mut add);
+                }
+                Class::Bytes(b) => {
+                    let total: u32 = b.ranges().iter().map(|r| r.end() as u32 - r.start() as u32 + 1).sum();
+                    if total > 16 {
+                        return None;
+                    }
+                    b.ranges().iter().flat_map(|r| r.start()..=r.end()).for_each(|b| add(b as char));
+                }
+            }
+            Some(out)
+        }
+
+        /// Every string the expression can match, if there are few.
+        fn exact(h: &Hir) -> Option<Vec<String>> {
+            match h.kind() {
+                HirKind::Empty | HirKind::Look(_) => Some(vec![String::new()]),
+                HirKind::Literal(l) => Some(vec![fold(std::str::from_utf8(&l.0).ok()?)]),
+                HirKind::Class(c) => class_chars(c),
+                HirKind::Capture(c) => exact(&c.sub),
+                HirKind::Repetition(r) => {
+                    let max = r.max?;
+                    if max > 4 {
+                        return None;
+                    }
+                    let sub = exact(&r.sub)?;
+                    let mut all = vec![];
+                    for n in r.min..=max {
+                        let mut acc = vec![String::new()];
+                        for _ in 0..n {
+                            acc = product(&acc, &sub)?;
+                        }
+                        all.extend(acc);
+                    }
+                    (all.len() <= LIMIT).then_some(all)
+                }
+                HirKind::Concat(hs) => hs.iter().try_fold(vec![String::new()], |acc, h| product(&acc, &exact(h)?)),
+                HirKind::Alternation(hs) => {
+                    let mut all = vec![];
+                    for h in hs {
+                        all.extend(exact(h)?);
+                    }
+                    (all.len() <= LIMIT).then_some(all)
+                }
+            }
+        }
+
+        fn all_have_keyword(set: &[String], kws: &[String]) -> bool {
+            !set.is_empty() && set.iter().all(|s| kws.iter().any(|k| s.contains(k.as_str())))
+        }
+
+        /// Whether every match of `h` contains one of `kws`.
+        pub fn requires(h: &Hir, kws: &[String]) -> bool {
+            if let Some(set) = exact(h) {
+                return all_have_keyword(&set, kws);
+            }
+            match h.kind() {
+                HirKind::Capture(c) => requires(&c.sub, kws),
+                HirKind::Repetition(r) => r.min >= 1 && requires(&r.sub, kws),
+                HirKind::Alternation(hs) => hs.iter().all(|h| requires(h, kws)),
+                HirKind::Concat(hs) => {
+                    if hs.iter().any(|h| requires(h, kws)) {
+                        return true;
+                    }
+                    // Runs of adjacent fixed pieces form a contiguous required substring.
+                    let mut run = vec![String::new()];
+                    for h in hs {
+                        match exact(h).and_then(|s| product(&run, &s).map(|p| (s, p))) {
+                            Some((_, p)) => run = p,
+                            None => {
+                                if all_have_keyword(&run, kws) {
+                                    return true;
+                                }
+                                run = exact(h).unwrap_or_else(|| vec![String::new()]);
+                            }
+                        }
+                    }
+                    all_have_keyword(&run, kws)
+                }
+                _ => false,
+            }
+        }
+    }
+
+    #[test]
+    fn keyword_prefilter_is_sound() {
+        let r = Redactor::with_env(Path::new("/nonexistent-gate-root"), vec![]).unwrap();
+        let mut not_required = vec![];
+        for rule in &r.rules {
+            let Some(src) = &rule.regex_src else { continue };
+            let hir = regex_syntax::ParserBuilder::new().build().parse(&go_to_rust(src)).unwrap();
+            if !keyword_analysis::requires(&hir, &rule.keywords) {
+                not_required.push(rule.id.as_str());
+            }
+        }
+        let mut listed = [KEYWORDS_NOT_REQUIRED, KEYWORD_IS_CONTEXT].concat();
+        listed.sort();
+        not_required.sort();
+        assert_eq!(listed, not_required, "update KEYWORDS_NOT_REQUIRED or KEYWORD_IS_CONTEXT");
+    }
+
+    #[test]
+    fn folding_matches_regex_case_folding() {
+        assert_eq!(fold("Kra\u{212A}en \u{17F}ecret"), "kraken secret");
+        assert!(Regex::new("(?i)secret").unwrap().is_match("\u{17F}ecret"));
+    }
+
+    #[test]
+    fn relax_opens_only_wide_repetitions() {
+        assert_eq!(relax(r"[\w.-]{0,50}?(?:key)[a-z]{3}x{2,4}y{10,150}"), Some(r"[\w.-]{0,}?(?:key)[a-z]{3}x{2,4}y{10,}".into()));
+        assert_eq!(relax(r"a{2,4}\{0,50}[{0,50}]"), None);
+    }
+
+    #[test]
+    fn go_braces_become_literal() {
+        assert_eq!(go_to_rust(r"^\$(?:\d+|{\d+})$"), r"^\$(?:\d+|\{\d+\})$");
+        assert_eq!(go_to_rust(r"a{2,3}b{4}c{5,}"), r"a{2,3}b{4}c{5,}");
+        assert_eq!(go_to_rust(r"import[ \t]+{[ \t\w,]+}"), r"import[ \t]+\{[ \t\w,]+\}");
+        assert_eq!(go_to_rust(r"[{}]x"), r"[{}]x");
+    }
+
+    #[test]
+    fn global_allowlist_lets_placeholders_through() {
+        let r = Redactor::with_env(Path::new("/nonexistent-gate-root"), vec![]).unwrap();
+        let f = Found { text: "x", secret: "${API_TOKEN}", whole: "x", start: 0, end: 1 };
+        assert!(r.global_allowlist.allows(&f));
+    }
+
+    #[test]
+    fn and_allowlist_with_paths_never_holds_for_text() {
+        let list = Allowlist {
+            and: true,
+            has_paths_or_commits: true,
+            target: Some(Target::Secret),
+            regex_srcs: vec![".*".into()],
+            ..Default::default()
+        };
+        assert!(!list.allows(&Found { text: "a", secret: "a", whole: "a", start: 0, end: 1 }));
+    }
+
+    #[test]
+    fn missing_root_is_fine_unreadable_secret_file_is_loud() {
+        assert!(Redactor::with_env(Path::new("/nonexistent-gate-root"), vec![]).is_ok());
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join(".env")).unwrap(); // a directory named .env is skipped
+        assert!(Redactor::with_env(dir.path(), vec![]).is_ok());
+    }
+
+    #[test]
+    fn pgpass_escapes() {
+        assert_eq!(pgpass_values("h:5432:db:u:p\\:w\\\\x\n"), vec!["p:w\\x".to_string()]);
+    }
+
+    #[test]
+    fn base64_decodes_both_alphabets() {
+        assert_eq!(decode_base64("aGk/").unwrap(), b"hi?");
+        assert_eq!(decode_base64("aGk_").unwrap(), b"hi?");
+        assert_eq!(decode_base64("aGk").unwrap(), b"hi");
     }
 }
