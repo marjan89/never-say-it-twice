@@ -382,7 +382,7 @@ fn inputs(blobs: &Blobs, call: &Call) -> Result<String, String> {
 
 /// Replay one recorded call. Err: a report naming the scenario, the call,
 /// its argv, and a diff.
-fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result<(), String> {
+fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call, gate: &Path) -> Result<(), String> {
     let blobs = Blobs::new(fixtures);
     let what = format!("{scenario} call {n:04} (gate {})", call.argv.join(" "));
     let fail = |msg: String| format!("{what}: {msg}");
@@ -434,10 +434,7 @@ fn replay_call(fixtures: &Path, scenario: &str, n: usize, call: &Call) -> Result
         fs::write(&p, places.fill(&blobs.get_text(&t.blob).map_err(fail)?)).map_err(|e| fail(e.to_string()))?;
     }
 
-    // REPLAY_GATE=<binary> replays against another build (e.g. the one a
-    // recording was made with); by default, this build.
-    let gate = std::env::var_os("REPLAY_GATE").map(PathBuf::from).unwrap_or_else(|| env!("CARGO_BIN_EXE_gate").into());
-    let mut cmd = Command::new(&gate);
+    let mut cmd = Command::new(gate);
     cmd.env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", &home)
@@ -524,7 +521,7 @@ fn salt_rule(blobs: &Blobs, call: &Call) -> Result<impl Fn(&str) -> String, Stri
 }
 
 /// Replay every call of every scenario; Err lists each call that differs.
-fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)]) -> Result<String, String> {
+fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)], gate: &Path) -> Result<String, String> {
     let found = fixture::scenarios(fixtures)?;
     let want: Vec<String> = expected_scenarios.iter().map(|s| s.0.to_string()).collect();
     let missing: Vec<&String> = want.iter().filter(|s| !found.contains(s)).collect();
@@ -550,7 +547,7 @@ fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)]) -> Result<S
         }
         for (n, call) in calls.iter().enumerate() {
             total += 1;
-            match replay_call(fixtures, scenario, n, call) {
+            match replay_call(fixtures, scenario, n, call, gate) {
                 Ok(()) => same += 1,
                 Err(e) => failures.push(e),
             }
@@ -560,12 +557,38 @@ fn replay_all(fixtures: &Path, expected_scenarios: &[(&str, usize)]) -> Result<S
     if failures.is_empty() { Ok(summary) } else { Err(format!("{summary}\n\n{}", failures.join("\n\n"))) }
 }
 
+/// This build of gate, the binary every test replays against.
+fn this_gate() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_gate"))
+}
+
 #[test]
 fn recorded_sessions_replay_the_same() {
-    match replay_all(&fixtures(), &SCENARIOS) {
+    match replay_all(&fixtures(), &SCENARIOS, &this_gate()) {
         Ok(summary) => println!("{summary}"),
         Err(report) => panic!("{report}"),
     }
+}
+
+/// A local check only: REPLAY_GATE=<binary> replays the fixtures against
+/// another build (e.g. the one a recording was made with). It never passes:
+/// it fails with its result, naming the binary, so a green run can never
+/// stand for another build than this one. Without REPLAY_GATE it does nothing.
+#[test]
+fn recorded_sessions_replay_with_another_gate() {
+    let Some(gate) = std::env::var_os("REPLAY_GATE") else {
+        return;
+    };
+    let gate = PathBuf::from(gate);
+    let result = match replay_all(&fixtures(), &SCENARIOS, &gate) {
+        Ok(summary) => summary,
+        Err(report) => report,
+    };
+    panic!(
+        "REPLAY_GATE is set: replayed against {}, NOT this build. This test fails on purpose so \
+         the run cannot pass as a test of this build.\n{result}",
+        gate.display()
+    );
 }
 
 #[test]
@@ -663,7 +686,7 @@ impl Mutant {
             .unwrap_or_else(|| panic!("{MUTANT} has no call `gate {}`", argv.join(" ")))
     }
     fn replays(&self, n: usize) -> Result<(), String> {
-        replay_call(&self.root, MUTANT, n, &self.calls[n])
+        replay_call(&self.root, MUTANT, n, &self.calls[n], &this_gate())
     }
     /// Change `from` to `to` in the store file `path` the call left behind.
     fn edit_store(&mut self, n: usize, path: &str, edit: impl Fn(&str) -> String) {
@@ -844,20 +867,20 @@ fn replay_fails_on_a_missing_or_empty_scenario() {
     for (scenario, _) in SCENARIOS.iter().filter(|s| s.0 != MUTANT) {
         fs::remove_dir_all(m.root.join(scenario)).unwrap();
     }
-    let report = replay_all(&m.root, &[(MUTANT, 13), ("not-recorded", 1)]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, 13), ("not-recorded", 1)], &this_gate()).unwrap_err();
     assert!(report.contains("missing [\"not-recorded\"]"), "{report}");
-    let report = replay_all(&m.root, &[]).unwrap_err();
+    let report = replay_all(&m.root, &[], &this_gate()).unwrap_err();
     assert!(report.contains("not in SCENARIOS [\"synthetic-hooks\"]"), "{report}");
     // one call fewer than expected
     let calls = m.root.join(MUTANT).join("calls");
     fs::remove_file(calls.join(format!("{:04}.json", m.calls.len() - 1))).unwrap();
-    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())], &this_gate()).unwrap_err();
     let want = format!("synthetic-hooks: {} recorded calls, SCENARIOS expects {}", m.calls.len() - 1, m.calls.len());
     assert!(report.contains(&want), "{report}");
     for f in fs::read_dir(&calls).unwrap() {
         fs::remove_file(f.unwrap().path()).unwrap();
     }
-    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())]).unwrap_err();
+    let report = replay_all(&m.root, &[(MUTANT, m.calls.len())], &this_gate()).unwrap_err();
     assert!(report.contains("synthetic-hooks: no recorded calls"), "{report}");
     assert!(report.contains("0 of 0 recorded calls"), "{report}");
 }
