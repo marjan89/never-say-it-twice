@@ -232,6 +232,54 @@ fn empty_scope_command_is_rejected() {
 }
 
 #[test]
+fn only_the_canonical_uuid_spelling_is_accepted() {
+    for id in [
+        "{0193a2f4-0000-7000-8000-000000000001}",
+        "urn:uuid:0193a2f4-0000-7000-8000-000000000001",
+        "0193a2f400007000800000000000000a",
+        "0193A2F4-0000-7000-8000-00000000000A",
+    ] {
+        assert!(matches!(Rule::from_toml(&rule_toml(id, "x", "")), Err(SchemaError::BadId(_))), "{id}");
+        let body = format!("supersedes = [\"{id}\"]\n");
+        assert!(matches!(parse(&body), Err(SchemaError::BadId(_))), "supersedes {id}");
+    }
+}
+
+#[test]
+fn empty_list_entries_are_rejected() {
+    assert_eq!(parse("[scope]\ntriggers = [\" \"]\n"), Err(SchemaError::Empty("scope.triggers entry")));
+    assert_eq!(parse("[scope]\ntools = [\"\"]\n"), Err(SchemaError::Empty("scope.tools entry")));
+    let any = "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\"]\nargs_any = [\"\"]\nhint = \"h\"\n";
+    assert_eq!(parse(any), Err(SchemaError::Empty("violation.args_any entry")));
+    let all = "[[violation]]\ntool = \"Bash\"\ncommand = [\"git\"]\nargs_all = [\" \"]\nhint = \"h\"\n";
+    assert_eq!(parse(all), Err(SchemaError::Empty("violation.args_all entry")));
+}
+
+#[test]
+fn content_that_matches_everything_is_rejected() {
+    let empty = "[[violation]]\ntool = \"Edit\"\ncontent = \"\"\nhint = \"h\"\n";
+    assert_eq!(parse(empty), Err(SchemaError::Empty("violation.content")));
+    let star = "[[violation]]\ntool = \"Edit\"\ncontent = \"x*\"\nhint = \"h\"\n";
+    assert!(matches!(parse(star), Err(SchemaError::BadRegex(_))));
+}
+
+#[test]
+fn unknown_or_miscased_scope_tool_is_rejected() {
+    let err = parse("[scope]\ntools = [\"bash\"]\n").unwrap_err();
+    assert!(matches!(err, SchemaError::BadTool(_)), "{err:?}");
+    assert!(err.to_string().contains("\"Bash\""), "suggests the right name: {err}");
+    assert!(matches!(parse("[scope]\ntools = [\"Shell\"]\n"), Err(SchemaError::BadTool(_))));
+    assert!(parse("[scope]\ntools = [\"mcp__github__create_pr\", \"Read\"]\n").is_ok());
+}
+
+#[test]
+fn globs_outside_the_project_are_rejected() {
+    assert!(matches!(parse("[scope]\npaths = [\"/etc/**\"]\n"), Err(SchemaError::BadGlob(_))));
+    assert!(matches!(parse("[scope]\nanchors = [\"../other/**\"]\n"), Err(SchemaError::BadGlob(_))));
+    assert!(matches!(parse("[[end]]\npath = \"src/../../x\"\nevent = \"deleted\"\n"), Err(SchemaError::BadEnd(_))));
+}
+
+#[test]
 fn anchors_alone_leave_a_rule_general() {
     assert_eq!(parse("[scope]\nanchors = [\"src/a.rs\"]\n").unwrap().level(), Level::General);
 }
