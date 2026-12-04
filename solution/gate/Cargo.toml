@@ -22,4 +22,10 @@ uuid = { version = "1.29.3", features = ["v7"] }
 [dev-dependencies]
 rand = "0.10.4"
 rand_regex = "0.19.0"
+regex-syntax = "0.8.12"
 tempfile = "3.27.0"
+
+# Dependencies (regex compilation, the rand_regex sample generator) run
+# optimized in tests: the per-rule gitleaks test drops from about a minute.
+[profile.dev.package."*"]
+opt-level = 2

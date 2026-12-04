@@ -1,0 +1,73 @@
+#!/bin/sh
+# gate launcher: runs the prebuilt gate binary for this platform.
+#
+# The binaries live next to this script in <os>-<arch>/gate and are built by
+# .github/workflows/build.yml. This script never builds: a hook has no time
+# for a compile (`gate doctor` is where building belongs).
+#
+# It is also the last line of defence against failing open. Claude Code blocks
+# a PreToolUse call only on exit 2, so a gate that cannot run, crashes, or is
+# killed must not look like "allowed". When the binary is missing or exits
+# with anything but 0 or 2 (a panic, an abort, a signal), this script says so
+# on stderr, naming the hook and the status, and exits with:
+#   pre-tool-use, post-tool-use, post-tool-use-failure: 2 (blocks the tool
+#     call; after a tool, shows the message to Claude)
+#   session-start, user-prompt-submit, stop: 1 (a non-blocking error the
+#     operator sees; 2 would erase the prompt or loop the Stop hook)
+#   anything else (gate persist, doctor, ...): the binary's own status (with
+#     the message only when it was killed), or 2 when it could not run.
+# stdin, stdout and the binary's own exit codes 0 and 2 pass through unchanged.
+
+self_dir=$(cd "$(dirname "$0")" && pwd -P) || {
+    echo "gate: FAILED: cannot locate the launcher directory from $0" >&2
+    exit 2
+}
+GATE_LAUNCHER="$self_dir/$(basename "$0")"
+export GATE_LAUNCHER
+
+case "$1:$2" in
+    hook:pre-tool-use | hook:post-tool-use | hook:post-tool-use-failure) fail_status=2 ;;
+    hook:session-start | hook:user-prompt-submit | hook:stop) fail_status=1 ;;
+    hook:*) fail_status=2 ;;
+    *) fail_status= ;;
+esac
+what="gate $*"
+[ "$1" = hook ] && what="gate hook $2"
+
+fail() {
+    echo "gate: FAILED: $what: $1. gate did not check this step; run '$GATE_LAUNCHER doctor'." >&2
+    exit "${fail_status:-${2:-2}}"
+}
+
+case "$(uname -s)" in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) os=$(uname -s) ;;
+esac
+case "$(uname -m)" in
+    arm64 | aarch64) arch=arm64 ;;
+    x86_64 | amd64) arch=x64 ;;
+    *) arch=$(uname -m) ;;
+esac
+
+bin="$self_dir/$os-$arch/gate"
+if [ ! -f "$bin" ]; then
+    fail "no gate binary for this platform ($os-$arch; built for darwin-arm64, darwin-x64, linux-x64, linux-arm64)"
+fi
+if [ ! -x "$bin" ]; then
+    fail "$bin is not executable"
+fi
+
+"$bin" "$@"
+status=$?
+
+case $status in
+    0 | 2) exit "$status" ;;
+esac
+if [ "$status" -gt 128 ]; then
+    fail "the binary was killed by signal $((status - 128)) (exit $status)" "$status"
+fi
+if [ -z "$fail_status" ]; then
+    exit "$status" # a command's own error, which it has reported itself
+fi
+fail "the binary exited with status $status" "$status"
