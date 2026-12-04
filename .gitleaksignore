@@ -1,0 +1,2 @@
+# gitleaks false positive: a test template (curl -u admin:{}) filled with a generated value at runtime; fixed in f2fc20b, kept in history.
+1a36195dd5694902139d89fe6c97d066fef4de9d:solution/gate/tests/gitleaks.rs:curl-auth-user:36
