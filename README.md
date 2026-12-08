@@ -524,7 +524,7 @@ Limits:
 ### Install
 
 Install through the marketplace with the commands at the top. Updates come
-through `/plugin update never-say-it-twice`.
+through `claude plugin update never-say-it-twice@never-say-it-twice`.
 
 To try it from a clone, with none of your own setup:
 `./try-plugin ~/some-project`.
