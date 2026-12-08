@@ -1,7 +1,9 @@
 {
   "name": "never-say-it-twice",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "gate: project rules for Claude Code. Remembers decisions with who, when and why, recalls them where they apply, ends them when their condition is met, and blocks rules that keep getting broken.",
-  "author": { "name": "marjan89" },
+  "author": {
+    "name": "marjan89"
+  },
   "license": "MIT"
 }

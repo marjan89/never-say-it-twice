@@ -13,6 +13,8 @@ called from six hooks. It makes no network calls and no model calls.
 /plugin install never-say-it-twice@never-say-it-twice
 ```
 
+or in one step: `/plugin install never-say-it-twice --marketplace marjan89/never-say-it-twice`.
+
 Then restart Claude Code in your project. The plugin ships prebuilt binaries;
 nothing is built or downloaded at run time.
 
@@ -521,7 +523,8 @@ Limits:
 
 ### Install
 
-Install through the marketplace with the two commands at the top.
+Install through the marketplace with the commands at the top. Updates come
+through `/plugin update never-say-it-twice`.
 
 To try it from a clone, with none of your own setup:
 `./try-plugin ~/some-project`.

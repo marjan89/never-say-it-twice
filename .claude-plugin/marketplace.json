@@ -1,11 +1,15 @@
 {
   "name": "never-say-it-twice",
-  "owner": { "name": "marjan89" },
+  "owner": {
+    "name": "marjan89"
+  },
+  "description": "gate: project rules for Claude Code, enforced from hooks.",
   "plugins": [
     {
       "name": "never-say-it-twice",
       "source": "./solution",
-      "description": "My entry for the Never say it twice challenge."
+      "description": "gate: project rules for Claude Code. Remembers decisions with who, when and why, recalls them where they apply, ends them when their condition is met, and blocks rules that keep getting broken.",
+      "version": "1.0.0"
     }
   ]
 }
