@@ -373,8 +373,21 @@ impl Project {
         }
     }
 
-    /// SessionStart + UserPromptSubmit, the way every real turn begins.
+    /// SessionStart + UserPromptSubmit, the way every real turn begins. The
+    /// transcript's operator message becomes `prompt`, as Claude Code writes it.
     pub fn start_turn(&self, prompt: &str) {
+        let transcript: String = self
+            .read("transcript.jsonl")
+            .lines()
+            .map(|line| {
+                let mut record: Value = serde_json::from_str(line).unwrap();
+                if record["uuid"] == ORIGIN_MESSAGE {
+                    record["message"]["content"] = Value::String(prompt.to_string());
+                }
+                format!("{record}\n")
+            })
+            .collect();
+        self.write("transcript.jsonl", &transcript);
         let s = self.hook("session-start", "session_start", serde_json::json!({}));
         assert_eq!(s.code, 0, "session-start failed: {}", s.stderr);
         let u = self.hook(

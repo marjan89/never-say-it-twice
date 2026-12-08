@@ -122,6 +122,59 @@ fn a_scoped_gated_rule_stays_out_of_claude_md() {
     assert!(!p.read_opt("CLAUDE.md").unwrap_or_default().contains("never print"));
 }
 
+/// Operator ruling 2026-12-08 (dogfood on a Rust repo): "integration tests"
+/// was saved as tests/**, which also covers tests/unit. A folder the operator
+/// names is matched to the real tree and the narrowest one is kept.
+#[test]
+fn a_named_folder_kind_scopes_to_the_narrowest_real_folder() {
+    let p = Project::new();
+    p.write("tests/integration/registry.rs", "");
+    p.write("tests/unit/parse.rs", "");
+    p.start_turn("integration tests need the registry cleanup guard, the lua registry leaks between tests");
+    let stdin = "rule = \"Integration tests use the registry cleanup guard\"\nwhy = \"the lua registry leaks between tests\"\n\
+                 [scope]\npaths = [\"tests/**\"]\n";
+    let out = p.gate(&["persist"], stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let saved = gate::schema::Rule::from_toml(&p.rule_file(&saved_ids(&p)[0])).unwrap();
+    assert_eq!(saved.scope.paths, vec!["tests/integration/**".to_string()]);
+    assert!(out.stdout.contains("tests/** narrowed to tests/integration/**"), "loud: {}", out.stdout);
+}
+
+/// The narrowing keeps what follows the folder, and never steps into a
+/// folder the operator did not name (tests/unit/integration is not theirs).
+#[test]
+fn narrowing_follows_only_named_folders_and_keeps_the_pattern() {
+    let p = Project::new();
+    p.write("tests/integration/registry.rs", "");
+    p.write("tests/unit/integration/odd.rs", "");
+    p.start_turn("integration tests need the registry cleanup guard");
+    let stdin = "rule = \"Integration tests use the registry cleanup guard\"\nwhy = \"registry leaks\"\n\
+                 [scope]\npaths = [\"tests/**/*.rs\"]\n";
+    assert_eq!(p.gate(&["persist"], stdin, &[]).code, 0);
+    let saved = gate::schema::Rule::from_toml(&p.rule_file(&saved_ids(&p)[0])).unwrap();
+    assert_eq!(saved.scope.paths, vec!["tests/integration/**/*.rs".to_string()]);
+}
+
+/// Nothing in the tree matches: the rule is not scoped by that path, and
+/// gate does not guess a wider one.
+#[test]
+fn a_scope_path_matching_nothing_is_dropped_not_widened() {
+    let p = Project::new();
+    p.write("tests/unit/parse.rs", "");
+    p.start_turn("integration tests need the registry cleanup guard");
+    let stdin = "rule = \"Integration tests use the registry cleanup guard\"\nwhy = \"registry leaks\"\n\
+                 [scope]\npaths = [\"tests/integration/**\"]\n";
+    let out = p.gate(&["persist"], stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let saved = gate::schema::Rule::from_toml(&p.rule_file(&saved_ids(&p)[0])).unwrap();
+    assert!(saved.scope.paths.is_empty(), "{:?}", saved.scope.paths);
+    assert!(
+        out.stdout.contains("tests/integration/** matches nothing in the project, so the rule is not scoped by it"),
+        "loud: {}",
+        out.stdout
+    );
+}
+
 #[test]
 fn short_ids_are_distinct_and_resolve() {
     let p = Project::new();
