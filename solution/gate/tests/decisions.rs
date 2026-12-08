@@ -209,6 +209,16 @@ fn store_guard_follows_cd_and_symlinks() {
     }
 }
 
+// Seen in the demo video: Claude checked whether git ignores the store, and gate
+// denied it as a change to the store.
+#[test]
+fn store_guard_lets_git_check_ignore_read_the_store() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.bash("cat .gitignore; ls -a; git check-ignore -v .claude/gate/x .env 2>&1").passes();
+    assert_eq!(p.bash("git checkout -- .claude/gate/rules").decision(), "deny");
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn store_guard_ignores_case_on_macos() {

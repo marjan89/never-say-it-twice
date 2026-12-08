@@ -158,8 +158,8 @@ const READ_ONLY: [&str; 38] = [
     "pushd",
 ];
 /// git subcommands that do not change files in the working tree.
-const GIT_READ_ONLY: [&str; 9] = [
-    "status", "diff", "log", "show", "add", "commit", "blame", "ls-files", "grep",
+const GIT_READ_ONLY: [&str; 10] = [
+    "status", "diff", "log", "show", "add", "commit", "blame", "ls-files", "grep", "check-ignore",
 ];
 /// find actions that change or run things.
 const FIND_ACTIONS: [&str; 6] = ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint"];
