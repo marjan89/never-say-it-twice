@@ -210,10 +210,20 @@ provenance itself:
 - `message`: the uuid of the operator's message in the transcript.
 
 Claude cannot set the id, the status or a promotion: gate ignores those
-fields on input. The rule file, as gate wrote it:
+fields on input. Claude's input, then the file gate wrote:
 
 ```toml
-id = "01a25505-e60f-74b2-91d2-7ee0c54a03c3"
+rule = "Never force-push to main"
+why = "A force-push lost a teammate's commits last week"
+[[violation]]
+tool = "Bash"
+command = ["git", "push"]
+args_any = ["--force", "-f"]
+hint = "Push to a branch and open a PR instead"
+```
+
+```toml
+id = "01a2550f-83b5-7170-91e4-8007e48c0f6a"
 rule = "Never force-push to main"
 schema = 1
 status = "active"
@@ -223,13 +233,13 @@ why = "A force-push lost a teammate's commits last week"
 message = "4886ce8c-d48f-4e5c-b6b2-19d15132afa9"
 session = "11111111-2222-4333-8444-555555555555"
 source = "stop"
-when = 2026-12-08T09:39:39Z
+when = 2026-12-08T09:50:09Z
 who = "Ada Example"
 
 [scope]
 anchors = []
 paths = []
-tools = ["Bash"]
+tools = []
 triggers = []
 
 [[violation]]
@@ -238,6 +248,9 @@ command = ["git", "push"]
 hint = "Push to a branch and open a PR instead"
 tool = "Bash"
 ```
+
+It has no scope, so it is project-wide, and CLAUDE.md shows it:
+`- [e48c0f6a] (enforced) Never force-push to main — A force-push lost a teammate's commits last week (Ada Example, 2026-12-08)`.
 
 The rule comes back in later sessions in one of three ways: as a CLAUDE.md
 line (general or project-wide gated rules), as recalled context (scoped
@@ -507,8 +520,7 @@ Limits:
 
 ### Install
 
-Install through the marketplace (above), or in one step:
-`/plugin install never-say-it-twice --marketplace marjan89/never-say-it-twice`.
+Install through the marketplace with the two commands at the top.
 
 To try it from a clone, with none of your own setup:
 `./try-plugin ~/some-project`.
@@ -551,8 +563,9 @@ Operator commands (`gate --help`): `demote`, `stale`, `prune`, `bypass`,
 
 **Costs:**
 
-- Every tool call runs the binary: about 100 ms per `PreToolUse` on the probe
-  project (7 rules), measured on one Mac under load. Not tuned.
+- Every tool call runs the binary. One `PreToolUse` call on a small project
+  (5-7 rules) took 70-150 ms on one Mac, depending on load (20-call runs;
+  single calls reached 830 ms under heavy load). Not tuned.
 - A turn with a rule cue or a failure ends with one extra round for Claude
   (the Stop question).
 - Under pipefail, Claude sees `Exit code 141` for `cmd | head`, and
@@ -579,8 +592,8 @@ Operator commands (`gate --help`): `demote`, `stale`, `prune`, `bypass`,
 
 ### How it was tested
 
-- **Unit and integration tests:** `cargo test`. On merged main (db3bb21),
-  in my own run: 460 passed, 0 failed, 5 ignored. The 5 ignored are 3
+- **Unit and integration tests:** `cargo test` on main (db3bb21):
+  460 passed, 0 failed, 5 ignored. The 5 ignored are 3
   helpers that other tests run in a child process, and 2 replay tools run by
   hand (replay with another gate binary, import a recording). Every gitleaks text rule is tested against a sample
   generated from its own regex at test time, so no literal secret is in the
@@ -593,16 +606,18 @@ Operator commands (`gate --help`): `demote`, `stale`, `prune`, `bypass`,
   output, `.claude/gate`, CLAUDE.md, `.gitignore`, plugin data and env file
   must match the recording. CI run 48018762679 is green. CI then builds and
   commits the binaries.
-- **Live runs:** each of the six jobs was run in real `claude -p` sessions
-  with only this plugin loaded, and a reviewer agent judged each one passing.
-  This is the team's report; I did not re-run them.
+- **Live runs:** each of the six jobs, plus secret and pipefail, passed in
+  real `claude -p` sessions with only this plugin loaded. A reviewer agent
+  judged each recording against the scenario's `expect.md`; no script asserts
+  these verdicts.
 
 Caveats:
 
 - CI replays gate's side only. It does not re-run Claude, so it shows that
   gate answers the same, not that Claude acts the same.
-- 7 of the 8 real recordings were made with older binaries. They still
-  replay the same with the current one.
+- All 8 live recordings were made with binaries older than the current
+  source (ef1a5ab, 340ee58, 104e717); the current binary replays all 225
+  recorded calls the same.
 - The no-plugin control for "keep CLAUDE.md clean" shows Claude also cleans
   CLAUDE.md without gate. That job is gate-prompted, not gate-only.
 - Only remember, learn and clean have no-plugin controls. The other jobs

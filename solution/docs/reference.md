@@ -155,8 +155,10 @@ Replay ([tests/replay.rs](../gate/tests/replay.rs)) runs each recorded gate
 call again. It restores the project, plugin data, transcript and
 `CLAUDE_ENV_FILE` as they were before the call. Then it compares the exit
 status, stdout, stderr, `.claude/gate`, CLAUDE.md, `.gitignore`, the plugin
-data and the env file after the call. Only paths, new rule ids and timestamps
-gate writes during the call may differ. Recording and import:
+data and the env file after the call. Only these may differ: paths, rule ids
+gate creates during the call (and their short form), timestamps gate writes
+during the call, the date on a new rule's CLAUDE.md line, and the fingerprint
+salt when the call created `state/salt`. Recording and import:
 [tests/e2e/](../gate/tests/e2e/).
 
 ## Examples
