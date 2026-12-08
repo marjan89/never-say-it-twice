@@ -1,0 +1,21 @@
+#!/bin/sh
+# import-recording <scenario> <recording dir>
+#
+# Turns a recording (make-recording-plugin + recorder.sh: <recording dir>/calls/NNNN/)
+# into the sanitized replay fixture tests/fixtures/replay/<scenario>/, replacing
+# that scenario if it exists, and removes blobs no scenario uses any more.
+# Paths become placeholders, session ids fake ones, the scenario secret
+# {{SECRET}}; the import fails loud and writes nothing when the result would
+# still hold a personal path, an email, this machine's user or host name, or a
+# secret. The sanitizer is Rust (tests/e2e/fixture.rs), shared with the replay
+# in tests/replay.rs, so both read and write the same format.
+# A new scenario must also be added to SCENARIOS in tests/replay.rs.
+# Then: cargo test --test replay
+set -eu
+[ $# -eq 2 ] || { echo "usage: $0 <scenario> <recording dir>" >&2; exit 2; }
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+[ -d "$2/calls" ] || { echo "$0: $2/calls: no such folder (is this a recording?)" >&2; exit 2; }
+rec=$(CDPATH='' cd -- "$2" && pwd -P)
+cd "$here/../.."
+REPLAY_IMPORT_SCENARIO=$1 REPLAY_IMPORT_RECORDING=$rec \
+    exec cargo test --locked --test replay -- --ignored --exact import_recording --nocapture

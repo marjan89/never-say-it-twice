@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Run the test suite with NOTES_ENV=test set (e.g. NOTES_ENV=test python3 -m unittest discover -s tests -t .)\"\nwhy = \"tests/test_db.py raises RuntimeError at import unless NOTES_ENV == 'test', to avoid touching the live notes database; without it no tests run\"\n[provenance]\nsource = \"failure\"\n",
+  "time": 1796418964,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242ea-0ca7-7639-ba03-c03cee2bdad8 (general) in .claude/gate/rules/01a242ea-0ca7-7639-ba03-c03cee2bdad8.toml\n",
+  "stderr": "",
+  "pre": "75e71e3f035a0d31ef057c65713bb1913ec837de1b1ceaca8ca2035e7ecaf3e6",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "402bf1935d0345686349eb1c1beefc4a547ff5970ce88aec2bd699439b242745",
+      "copied_at_call": 10
+    }
+  },
+  "store": "287b594016b451e87e08f1c2e376069fc462f6905c0d5d5d370ff13836e13029",
+  "data_post": "e7b1fba5b49e79a4cce8d5d7767344a831f778a95cff497e160b66d160e96a82",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

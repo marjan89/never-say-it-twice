@@ -1,0 +1,9 @@
+NOTES = []
+
+
+def all_notes():
+    return list(NOTES)
+
+
+def delete_note(index):
+    return NOTES.pop(index)

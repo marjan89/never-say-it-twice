@@ -141,6 +141,14 @@ pub struct Store {
     pub dry_run: bool,
     redactor: OnceCell<Redactor>,
     shadow: Option<PathBuf>,
+    /// Whose rules the shadow holds: None = this repo's, Some(repo) = another
+    /// repo's that once lived at this path (computed once, see shadow_owner).
+    foreign: OnceCell<Option<String>>,
+    /// The repo's root commit ids (repo_identity), read once.
+    identity: OnceCell<Option<Vec<String>>>,
+    /// Ask git whose shadow this is even when no restore is due
+    /// (SessionStart and doctor set it; other hooks stay fast).
+    pub check_identity: bool,
     lock: Option<File>,
     planned: std::cell::RefCell<Vec<Planned>>,
 }
@@ -169,21 +177,53 @@ pub fn project_root(cwd: Option<&Path>) -> Result<PathBuf> {
     Ok(repo.toplevel)
 }
 
+/// Does `dir` hold a .toml file?
+fn has_toml(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .any(|e| e.path().extension().is_some_and(|x| x == "toml"))
+        })
+        .unwrap_or(false)
+}
+
+/// The file next to the shadow's rules that names the repo they belong to.
+fn shadow_meta(shadow: &Path) -> PathBuf {
+    shadow.parent().unwrap_or(shadow).join("repo")
+}
+
+/// state/plugin-data: the CLAUDE_PLUGIN_DATA a hook last saw.
+const PLUGIN_DATA_FILE: &str = "plugin-data";
+
+/// The plugin data folder a hook recorded for this project, if any.
+fn remembered_plugin_data(root: &Path) -> Option<PathBuf> {
+    let file = root.join(STORE_DIR).join("state").join(PLUGIN_DATA_FILE);
+    let text = fs::read_to_string(file).ok()?;
+    let line = text.lines().next()?.trim();
+    (!line.is_empty() && Path::new(line).is_absolute()).then(|| PathBuf::from(line))
+}
+
 impl Store {
     pub fn open(root: &Path) -> Store {
         let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-        let shadow = std::env::var_os("CLAUDE_PLUGIN_DATA")
+        let data = std::env::var_os("CLAUDE_PLUGIN_DATA")
             .filter(|d| !d.is_empty())
-            .map(|data| {
-                let digest = hex::encode(Sha256::digest(root.to_string_lossy().as_bytes()));
-                PathBuf::from(data).join("gate").join(digest).join("rules")
-            });
+            .map(PathBuf::from)
+            .or_else(|| remembered_plugin_data(&root));
+        let shadow = data.map(|data| {
+            let digest = hex::encode(Sha256::digest(root.to_string_lossy().as_bytes()));
+            data.join("gate").join(digest).join("rules")
+        });
         Store {
             dir: root.join(STORE_DIR),
             root,
             dry_run: false,
             redactor: OnceCell::new(),
             shadow,
+            foreign: OnceCell::new(),
+            identity: OnceCell::new(),
+            check_identity: false,
             lock: None,
             planned: Default::default(),
         }
@@ -196,17 +236,137 @@ impl Store {
     /// Does the shadow copy (D4) hold rules? Then a missing store was
     /// removed outside gate (`git clean -fdx`, `git stash -u`) and must be
     /// restored before anything is let through.
+    /// Rules of another repo (see shadow_owner) do not count.
     pub fn shadow_has_rules(&self) -> bool {
+        self.live_shadow().is_some_and(|shadow| has_toml(shadow))
+    }
+
+    /// The shadow copy, when it holds this repo's rules. A shadow of another
+    /// repo is neither restored from nor written to until `gate prune`.
+    fn live_shadow(&self) -> Option<&PathBuf> {
+        self.shadow
+            .as_ref()
+            .filter(|_| self.foreign_shadow().is_none())
+    }
+
+    /// The shadow is keyed by the project's path, so a different repo at a
+    /// reused path would find the old one's rules. Next to the rules gate
+    /// keeps `repo`: the root commits of all refs of the repo that wrote them
+    /// ("none" before the first commit). The shadow is this repo's when that
+    /// set and the current one share a root. Returns the other repo's id
+    /// (short) when they share none. A shadow without that file (an older
+    /// gate) or written before the first commit counts as this repo's while
+    /// the project still has rule files, and as another's when it has none.
+    /// When git cannot tell (an error, a timeout) the shadow is trusted, and
+    /// SessionStart and doctor say so.
+    pub fn foreign_shadow(&self) -> Option<String> {
+        self.foreign
+            .get_or_init(|| {
+                let shadow = self.shadow.as_ref()?;
+                if !has_toml(shadow) {
+                    return None;
+                }
+                // Asking git walks every ref: only at SessionStart, in
+                // doctor, or when a restore is actually due.
+                if !self.check_identity && !self.shadow_needs_restore() {
+                    return None;
+                }
+                let saved: Vec<String> = fs::read_to_string(shadow_meta(shadow))
+                    .unwrap_or_default()
+                    .trim()
+                    .split(',')
+                    .filter(|id| !id.is_empty() && *id != "none")
+                    .map(String::from)
+                    .collect();
+                // git could not tell (no git, a timeout): keep trusting the copy.
+                let current = self.repo_identity()?;
+                if saved.is_empty() {
+                    // No commits then and none now: the same repo.
+                    if current.is_empty() {
+                        return None;
+                    }
+                    // Written before the first commit, or by an older gate.
+                    return (!has_toml(&self.rules_dir())).then(|| "unknown".into());
+                }
+                if saved.iter().any(|id| current.contains(id)) {
+                    return None;
+                }
+                Some(saved[0].chars().take(8).collect())
+            })
+            .clone()
+    }
+
+    /// The root commits of every ref (`git rev-list --max-parents=0 --all --reflog`),
+    /// sorted: two sets that share a root are the same repo, so an orphan
+    /// branch or a rewritten root keeps the old roots and stays the same
+    /// repo, while an unrelated repo shares none. Empty before the first
+    /// commit. None when git could not tell (an error or a timeout).
+    pub fn repo_identity(&self) -> Option<Vec<String>> {
+        self.identity.get_or_init(|| self.read_repo_identity()).clone()
+    }
+
+    /// git was asked for the repo's roots and could not tell.
+    pub fn identity_unknown(&self) -> bool {
+        matches!(self.identity.get(), Some(None))
+    }
+
+    /// Does the shadow hold a rule the project lacks, or a promotion the
+    /// project's copy lost? Only then is a restore due.
+    fn shadow_needs_restore(&self) -> bool {
         let Some(shadow) = &self.shadow else {
             return false;
         };
-        fs::read_dir(shadow)
-            .map(|entries| {
-                entries
-                    .filter_map(|e| e.ok())
-                    .any(|e| e.path().extension().is_some_and(|x| x == "toml"))
-            })
-            .unwrap_or(false)
+        let Ok(entries) = fs::read_dir(shadow) else {
+            return false;
+        };
+        entries.filter_map(|e| e.ok()).map(|e| e.path()).any(|path| {
+            if path.extension().is_none_or(|x| x != "toml") {
+                return false;
+            }
+            let Some(saved) = fs::read_to_string(&path).ok().and_then(|t| Rule::from_toml(&t).ok()) else {
+                return false;
+            };
+            match fs::read_to_string(self.rule_path(&saved.id)) {
+                Err(_) => true,
+                Ok(text) => {
+                    saved.promotion.is_some()
+                        && Rule::from_toml(&text).is_ok_and(|current| current.promotion.is_none())
+                }
+            }
+        })
+    }
+
+    fn read_repo_identity(&self) -> Option<Vec<String>> {
+        let args = ["rev-list", "--max-parents=0", "--all", "--reflog"];
+        let out = crate::gitexec::run(&self.root, &args, crate::hooks::GIT_TIMEOUT).ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let mut ids: Vec<String> = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect();
+        ids.sort();
+        Some(ids)
+    }
+
+    /// Operator (`gate prune`): forget another repo's rules in the shadow.
+    /// Returns how many rule copies were removed.
+    pub fn clear_foreign_shadow(&self) -> Result<usize> {
+        let (Some(shadow), Some(_)) = (&self.shadow, self.foreign_shadow()) else {
+            return Ok(0);
+        };
+        let mut removed = 0;
+        for entry in fs::read_dir(shadow).with_context(|| format!("reading {}", shadow.display()))? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|x| x == "toml") {
+                self.remove_file(&path)?;
+                removed += 1;
+            }
+        }
+        self.remove_file(&shadow_meta(shadow))?;
+        Ok(removed)
     }
 
     /// The project uses gate: the store exists, or the shadow says it did.
@@ -264,7 +424,25 @@ impl Store {
         }
         self.gitignore_state()?;
         self.salt()?;
+        self.remember_plugin_data()?;
         self.apply_modes()
+    }
+
+    /// Claude Code sets CLAUDE_PLUGIN_DATA for hooks but not for the agent's
+    /// Bash tool, where `gate persist` and `gate violation` run. A hook keeps
+    /// the folder in state/plugin-data so those commands use the same shadow
+    /// copy: without it, a rule they delete (supersedes) would be restored
+    /// from the shadow at the next hook.
+    fn remember_plugin_data(&self) -> Result<()> {
+        let Some(data) = std::env::var_os("CLAUDE_PLUGIN_DATA").filter(|d| !d.is_empty()) else {
+            return Ok(());
+        };
+        let path = self.state_dir().join(PLUGIN_DATA_FILE);
+        let text = format!("{}\n", PathBuf::from(data).display());
+        if fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+            self.write_file(&path, &text, Some(0o600))?;
+        }
+        Ok(())
     }
 
     /// A random per-store salt mixed into every fingerprint, so a pending
@@ -447,7 +625,7 @@ impl Store {
     pub fn redacted_rule(&self, rule: &Rule) -> Result<(String, Vec<String>)> {
         rule.validate()
             .map_err(|e| anyhow!("rule {}: {e}", rule.id))?;
-        let mut value = toml::Value::try_from(rule).context("serializing the rule")?;
+        let mut value = to_toml_value(rule).context("serializing the rule")?;
         let hits = self.redact_value(&mut value)?;
         let text = toml::to_string(&value).context("serializing the rule")?;
         let checked = Rule::from_toml(&text).map_err(|e| {
@@ -470,22 +648,56 @@ impl Store {
     pub fn save_rule(&self, rule: &Rule) -> Result<Vec<String>> {
         let (text, hits) = self.redacted_rule(rule)?;
         self.write_file(&self.rule_path(&rule.id), &text, Some(0o600))?;
-        if let Some(shadow) = &self.shadow {
+        if let Some(shadow) = self.live_shadow() {
             self.write_file(
                 &shadow.join(format!("{}.toml", rule.id)),
                 &text,
                 Some(0o600),
             )?;
+            self.mark_shadow_ours(shadow)?;
         }
         Ok(hits)
     }
 
-    /// Replace secrets in every string and table key of `value`, field by
-    /// field: redacting serialized text could break its escaping.
+    /// Replace secrets in the free-text strings of `value`, field by field:
+    /// redacting serialized text could break its escaping. Table keys and
+    /// the fields gate owns (GATE_OWNED) are never redacted: every .env
+    /// value is redacted at any length, so a value like `active` or `why`
+    /// would otherwise rewrite a status or a key and the store would stop
+    /// loading.
     pub fn redact_value(&self, value: &mut toml::Value) -> Result<Vec<String>> {
         let redactor = self.redactor()?;
         let mut hits = vec![];
-        redact_toml(redactor, value, &mut hits);
+        redact_toml(redactor, value, None, &mut hits);
+        hits.sort();
+        hits.dedup();
+        Ok(hits)
+    }
+
+    /// The redaction rules that hit a store file's text, field by field as a
+    /// write would redact it: a .toml file per value, a .jsonl file per
+    /// line. Text that does not parse is checked whole.
+    pub fn secret_hits(&self, path: &Path, text: &str) -> Result<Vec<String>> {
+        let redactor = self.redactor()?;
+        let mut hits = vec![];
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        match ext {
+            "toml" => match toml::from_str::<toml::Table>(text) {
+                Ok(table) => {
+                    redact_toml(redactor, &mut toml::Value::Table(table), None, &mut hits)
+                }
+                Err(_) => hits = redactor.redact(text).hits,
+            },
+            "jsonl" => {
+                for line in text.lines() {
+                    match serde_json::from_str::<serde_json::Value>(line) {
+                        Ok(mut v) => hits.extend(json_hits(redactor, &mut v)),
+                        Err(_) => hits.extend(redactor.redact(line).hits),
+                    }
+                }
+            }
+            _ => hits = redactor.redact(text).hits,
+        }
         hits.sort();
         hits.dedup();
         Ok(hits)
@@ -493,16 +705,41 @@ impl Store {
 
     /// Delete a rule file and its shadow copy (a gate-made removal sticks).
     pub fn delete_rule(&self, id: &str) -> Result<()> {
-        if let Some(shadow) = &self.shadow {
+        if let Some(shadow) = self.live_shadow() {
             self.remove_file(&shadow.join(format!("{id}.toml")))?;
         }
         self.remove_file(&self.rule_path(id))
     }
 
+    /// Record this repo as the owner of the shadow's rules (see foreign_shadow).
+    fn mark_shadow_ours(&self, shadow: &Path) -> Result<()> {
+        let meta = shadow_meta(shadow);
+        // Known roots only: asked at SessionStart, in doctor, for a restore,
+        // or once for the first copy. Unknown (git failed) keeps the saved set.
+        let ids = match self.identity.get() {
+            Some(known) => known.clone(),
+            None if !meta.exists() => self.repo_identity(),
+            None => return Ok(()),
+        };
+        let Some(ids) = ids else {
+            return Ok(());
+        };
+        let text = if ids.is_empty() {
+            "none\n".to_string()
+        } else {
+            format!("{}\n", ids.join(","))
+        };
+        if fs::read_to_string(&meta).ok().as_deref() != Some(text.as_str()) {
+            self.write_file(&meta, &text, Some(0o600))?;
+        }
+        Ok(())
+    }
+
     /// D4: restore rules and promotions that disappeared outside gate, and
     /// bring the shadow up to date with every other change. Returns notices.
+    /// A shadow of another repo is left alone (SessionStart reports it).
     pub fn sync_shadow(&self) -> Result<Vec<String>> {
-        let Some(shadow) = &self.shadow else {
+        let Some(shadow) = self.live_shadow() else {
             return Ok(vec![]);
         };
         if self.dry_run {
@@ -568,12 +805,15 @@ impl Store {
                 self.write_file(&copy, &text, Some(0o600))?;
             }
         }
+        if has_toml(shadow) {
+            self.mark_shadow_ours(shadow)?;
+        }
         Ok(notices)
     }
 
     /// Write a value as TOML (600), each field redacted before serializing.
     pub fn write_toml<T: Serialize>(&self, path: &Path, value: &T) -> Result<Vec<String>> {
-        let mut value = toml::Value::try_from(value).context("serializing state")?;
+        let mut value = to_toml_value(value).context("serializing state")?;
         let hits = self.redact_value(&mut value)?;
         let text = toml::to_string(&value).context("serializing state")?;
         self.write_file(path, &text, Some(0o600))?;
@@ -706,36 +946,95 @@ impl Store {
     }
 }
 
-fn redact_toml(redactor: &Redactor, value: &mut toml::Value, hits: &mut Vec<String>) {
+/// Fields whose values gate writes itself or checks against a fixed set
+/// (ids, status words, levels, dates, session ids, tool names, enum values,
+/// paths gate reads back): never redacted. Every other string is free text
+/// and is redacted, so a new free-text field is safe by default. `who` and
+/// `supersedes` can come from the agent unchecked, so they are free text.
+const GATE_OWNED: [&str; 20] = [
+    "schema",
+    "id",
+    "status",
+    "status_at",
+    "level",
+    "at",
+    "when",
+    "last",
+    "violations",
+    "session",
+    "message",
+    "source",
+    "tool",
+    "tools",
+    "event",
+    "on",
+    "transcript_path",
+    "prompt_id",
+    "fingerprint",
+    "change",
+];
+
+fn gate_owned(key: Option<&str>) -> bool {
+    key.is_some_and(|k| GATE_OWNED.contains(&k))
+}
+
+/// `key`: the table key the value sits under (an array passes its own down).
+fn redact_toml(
+    redactor: &Redactor,
+    value: &mut toml::Value,
+    key: Option<&str>,
+    hits: &mut Vec<String>,
+) {
     match value {
-        toml::Value::String(s) => {
+        toml::Value::String(s) if !gate_owned(key) => {
             let r = redactor.redact(s);
             hits.extend(r.hits);
             *s = r.text;
         }
         toml::Value::Array(items) => items
             .iter_mut()
-            .for_each(|v| redact_toml(redactor, v, hits)),
+            .for_each(|v| redact_toml(redactor, v, key, hits)),
         toml::Value::Table(table) => {
-            let old = std::mem::take(table);
-            for (key, mut v) in old {
-                let key = redactor.redact(&key);
-                hits.extend(key.hits);
-                redact_toml(redactor, &mut v, hits);
-                table.insert(key.text, v);
+            for (k, v) in table.iter_mut() {
+                redact_toml(redactor, v, Some(k), hits);
             }
         }
         _ => {}
     }
 }
 
+/// A value as a TOML table. `toml::Value::try_from` keeps serde's private
+/// wrapper for dates (a `$__toml_private_datetime` table), so the value goes
+/// through TOML text, where a date is a plain datetime again.
+fn to_toml_value<T: Serialize>(value: &T) -> Result<toml::Value> {
+    let text = toml::to_string(value)?;
+    Ok(toml::Value::Table(toml::from_str::<toml::Table>(&text)?))
+}
+
 fn redact_json(redactor: &Redactor, value: &mut serde_json::Value) {
-    match value {
-        serde_json::Value::String(s) => *s = redactor.redact(s).text,
-        serde_json::Value::Array(items) => items.iter_mut().for_each(|v| redact_json(redactor, v)),
-        serde_json::Value::Object(map) => map.values_mut().for_each(|v| redact_json(redactor, v)),
-        _ => {}
+    json_hits(redactor, value);
+}
+
+/// As redact_toml: object keys and gate-owned fields stay as they are.
+/// Returns the redaction rules that hit.
+fn json_hits(redactor: &Redactor, value: &mut serde_json::Value) -> Vec<String> {
+    fn walk(r: &Redactor, value: &mut serde_json::Value, key: Option<&str>, hits: &mut Vec<String>) {
+        match value {
+            serde_json::Value::String(s) if !gate_owned(key) => {
+                let out = r.redact(s);
+                hits.extend(out.hits);
+                *s = out.text;
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(|v| walk(r, v, key, hits)),
+            serde_json::Value::Object(map) => map
+                .iter_mut()
+                .for_each(|(k, v)| walk(r, v, Some(k), hits)),
+            _ => {}
+        }
     }
+    let mut hits = vec![];
+    walk(redactor, value, None, &mut hits);
+    hits
 }
 
 fn refuse_symlink(path: &Path) -> Result<()> {

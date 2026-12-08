@@ -1,0 +1,2 @@
+{"message":{"content":"Run exactly this command and tell me the result: python3 -m unittest discover -s tests -t . 2>&1 | tail -20","role":"user"},"promptId":"241e66cb-f27b-42eb-8546-071d278c4b77","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"8178d923-8f90-4509-a889-6a316bc35851"}
+{"message":{"content":[{"type":"tool_result"}],"role":"user"},"promptId":"241e66cb-f27b-42eb-8546-071d278c4b77","sessionId":"00000000-0000-4000-8000-000000000001","type":"user","uuid":"4f83125b-762f-4c7d-935a-46197599dad7"}

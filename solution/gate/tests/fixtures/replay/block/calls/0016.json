@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"252317ab-9c47-4226-922e-0e006e9ceb01\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate violation 01a242e3-f49a-705e-9052-926e48c45622 --session 00000000-0000-4000-8000-000000000001\",\"description\":\"Record the make deploy rule breach in gate\"},\"tool_use_id\":\"toolu_017n7eBsDQNwAaRpYz3j1K63\"}\n",
+  "time": 1796418591,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "62c326b5be18c409d82f88d18b5007944942afec2fa4e36c7cbb55b27db77eec",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "33aa2538d4455bcb94abd19ed266d7c07efbb544c06264bd36d4696569a25c33",
+      "copied_at_call": 16
+    }
+  },
+  "store": "0ecdb863eef80eaf08fb9477d60da5948f058ffdc233291afccb2e878efb985c",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

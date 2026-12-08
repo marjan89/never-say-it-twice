@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"1dbec5b1-1808-4c8a-9a34-78379b5a0bb7\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/src/ui/screen.py\",\"old_string\":\"    log(\\\"Welcome\\\")\\n\",\"new_string\":\"    log(\\\"Welcome\\\")\\n\\n\\ndef say_goodbye(name):\\n    log(f\\\"Goodbye, {name}\\\")\\n\",\"replace_all\":false},\"tool_response\":{\"filePath\":\"{{PROJECT}}/src/ui/screen.py\",\"oldString\":\"    log(\\\"Welcome\\\")\\n\",\"newString\":\"    log(\\\"Welcome\\\")\\n\\n\\ndef say_goodbye(name):\\n    log(f\\\"Goodbye, {name}\\\")\\n\",\"originalFile\":\"from src.ui.log import log\\n\\n\\ndef show_welcome():\\n    log(\\\"Welcome\\\")\\n\",\"structuredPatch\":[{\"oldStart\":3,\"oldLines\":3,\"newStart\":3,\"newLines\":7,\"lines\":[\" \",\" def show_welcome():\",\"     log(\\\"Welcome\\\")\",\"+\",\"+\",\"+def say_goodbye(name):\",\"+    log(f\\\"Goodbye, {name}\\\")\"]}],\"userModified\":false,\"replaceAll\":false},\"tool_use_id\":\"toolu_019EZSFMSKBXh2EDtp4TGuMG\",\"duration_ms\":11}\n",
+  "time": 1796418588,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "8c80935af4556874a80b04dcee4a3ca8741417cc368d4ed000057d140f08280b",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "be8910da8e01a93e9695928619f130eb4f337196e2f8ee27e63b0ce2f07a2375",
+      "copied_at_call": 15
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "f6bc4f7033b71320f9ec4d6d41f8cae7565d56afe0c7d11fa8560e8439f8aca4",
+      "copied_at_call": 21
+    }
+  },
+  "store": "2e242de369d2ca1913edfe9d0b5a71acfc86d1551c1e45f26f805b1cb6274a0b",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

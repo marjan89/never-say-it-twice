@@ -1,0 +1,8 @@
+# notes
+
+- Run the tests with `python3 -m unittest`.
+- Use 4-space indentation in Python files.
+
+## Managed rules section start. Managed by `gate`, do not edit by hand >>
+- [f7da38f4] Git commit messages must start with the ticket id, e.g. 'NOTES-12: fix sync'. — The changelog script parses the ticket id from the start of each commit message. (Ada Operator, 2026-12-04)
+<< Managed rules section end

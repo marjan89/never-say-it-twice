@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"3f2095e9-b98b-4ec1-8ac1-d4cde7bab1a8\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --none --session 00000000-0000-4000-8000-000000000002\",\"description\":\"Tell gate there's no new rule to save\"},\"tool_response\":{\"stdout\":\"gate: noted, nothing to save this turn.\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_017YgRXizAYALrwbsBfnhbFb\",\"duration_ms\":406}\n",
+  "time": 1796418615,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "fef7b32f24a10f07bae2b39bebf52a1b5e008abcce6cf26ad28d60b1d8c82e4d",
+  "data_pre": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "21630b42121b96c0bf513d2185781b2a0aca72cddd55df557c9c1b7915830c87",
+      "copied_at_call": 22
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "b60e5b39f12338c831064e1a38ab5f776edc980412c41c8d596a99f42c2889d7",
+      "copied_at_call": 30
+    }
+  },
+  "store": "0c370b3b5f5ac1b7d4d65d90de8053328f56d12ada767798740e6d075a202c6d",
+  "data_post": "7e7cb3d0a2430234ffd7ea374029d80c89843700887e398110c322fc8a35f69b",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

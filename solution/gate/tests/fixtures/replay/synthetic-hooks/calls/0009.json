@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "persist",
+    "--session",
+    "00000000-0000-4000-8000-000000000001"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "rule = \"Keep the GitHub token in .env only\"\nwhy = \"it leaked once as {{SECRET}} in a log\"\n",
+  "time": 1796419467,
+  "exit": 0,
+  "stdout": "gate: saved rule 01a242f1-ba79-76d7-a3d3-f0c6e8d0f9ad (general) in .claude/gate/rules/01a242f1-ba79-76d7-a3d3-f0c6e8d0f9ad.toml\n",
+  "stderr": "gate: redacted 1 secret(s) (github-pat) before writing; the rule file holds [REDACTED:...] instead.\n",
+  "pre": "ca93ac11d780a87847bb1a9297f8caaf5350af6ad506a3628ea3c406a949909e",
+  "data_pre": "e39cbfc625a0abd1920fdfea0a058dbaa66d1b4be52157df383943f2c086a164",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
+      "copied_at_call": 8
+    }
+  },
+  "store": "15456a96351889efca3d03b38e1df4159ffd73ccff42df5c365c7036bebe27c4",
+  "data_post": "be555d7db8621e39388bb1ded5069290fb2255d5bbe68fab545a91d35b523ad7",
+  "lengths": {
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 84,
+    "{{PROJECT}}": 85,
+    "{{TRANSCRIPTS}}": 89
+  },
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+}

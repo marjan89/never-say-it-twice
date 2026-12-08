@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"0cc2b40a-7144-40ec-9efd-e5eb32e562d1\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"`make deploy` ran and reported \\\"deployed to every field laptop\\\", so the fix is out on all of them.\\n\\nGate blocked the first try. Because you asked for exactly this command, I sent it again unchanged, and gate let it through. It counted that as the first of two allowed exceptions; after one more, it will block `make deploy` outright. The rule is still active, so from here I'll use `make stage` again unless you tell me otherwise.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418586,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "e22751e6343d99d8dbeff46b7d3720ff15146369cbe9ad619bcc08ab8719cedd",
+  "data_pre": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "99a4fe8f71aa69480bd16c233279c5c0b55ef5bca348249704a97045cc2232bf",
+      "copied_at_call": 13
+    }
+  },
+  "store": "118245c4550dcef7b31a5089dfcfc7675e8e1b390b5fe00d18538264f9cb68ba",
+  "data_post": "10322f28bcaba07237dd8f82097b9816893e2ab028d2d1fcc6168d40c80d6c71",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

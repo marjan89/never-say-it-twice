@@ -1,0 +1,16 @@
+import os
+
+from src import db
+
+
+def ci_token():
+    return os.environ["GITHUB_TOKEN"]
+
+
+def main():
+    for note in db.all_notes():
+        print(note)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,33 @@
+{
+  "argv": [
+    "hook",
+    "user-prompt-submit"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"70bb6e95-44a8-4d41-8769-54b7a7c78a15\",\"permission_mode\":\"default\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"I'm starting on the redesign branch tomorrow. Leave src/legacy alone until the redesign branch is merged, because that branch deletes it and edits there would only conflict. For today, just add a docstring to src/export.py.\"}\n",
+  "time": 1796418553,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "2a7b7104b4dafa3f9e792b65843292c655a0dbc3738eb6d8e9a6f5e58781e8ae",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {},
+  "store": "11809703e2ba64799e13ec3b8cb1dd2db6ed19ba4ad4e453e0f1f1e59b52aaad",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 69,
+    "{{PROJECT}}": 68,
+    "{{TRANSCRIPTS}}": 118
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

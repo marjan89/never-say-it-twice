@@ -1,0 +1,18 @@
+id = "01a242e3-e4ae-70d7-8b07-1272f7da38f4"
+rule = "Git commit messages must start with the ticket id, e.g. 'NOTES-12: fix sync'."
+schema = 1
+status = "active"
+why = "The changelog script parses the ticket id from the start of each commit message."
+
+[provenance]
+message = "3df4ccde-b11f-41ae-bb4b-49598ff95385"
+session = "00000000-0000-4000-8000-000000000001"
+source = "operator"
+when = 2026-12-04T21:09:21Z
+who = "Ada Operator"
+
+[scope]
+anchors = []
+paths = []
+tools = []
+triggers = []

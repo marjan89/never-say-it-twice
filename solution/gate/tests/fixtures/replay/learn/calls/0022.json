@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5aa37a0-2d79-4113-9cad-7825c77a9604\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"NOTES_ENV=test python3 -m unittest discover -v 2>&1 | tail -40\",\"description\":\"Run unit tests in test environment\"},\"tool_use_id\":\"toolu_011c6aiJDP979gKZCMpaReMb\"}\n",
+  "time": 1796423955,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "07b357501d869760f99caa08d4f34b499fdb11cc53da2b78ca5c4ac0c93a9677",
+  "data_pre": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "07082d1a8ff21ea48276fbbfc5f63aeda613a38cb325895da30063bb58a0f768",
+      "copied_at_call": 19
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "167c6ce43373fdf51daf2db56135fd1e0cdd499361883ca5fdb678cb59caa05b",
+      "copied_at_call": 22
+    }
+  },
+  "store": "a713d637403174be65f1214e0f8d0c1be8a8b98244fc978de2a41fad4fbbd3ec",
+  "data_post": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

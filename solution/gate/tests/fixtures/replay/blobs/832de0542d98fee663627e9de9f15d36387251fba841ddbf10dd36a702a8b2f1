@@ -1,0 +1,5 @@
+cue = true
+operator_wrote = true
+persisted = true
+prompt_id = "b5963ec5-62eb-45f0-8c32-90ffcf861e5f"
+transcript_path = "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl"

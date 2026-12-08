@@ -123,6 +123,32 @@ fn end_path_deleted_ends_rule() {
     assert!(p.rule_file(R1).contains("status = \"ended\""), "{}", p.rule_file(R1));
 }
 
+/// Job 2's core case: "leave src/legacy alone until it is removed". persist
+/// fills anchors from the scope path, so the anchor and the end condition
+/// name the same folder; when it goes, the met end condition wins over
+/// staleness.
+#[test]
+fn a_met_end_wins_over_a_missing_anchor() {
+    let p = Project::new();
+    p.write("src/legacy/old.rs", "");
+    p.start_turn("leave src/legacy alone until it is removed");
+    let stdin = "rule = \"Do not edit src/legacy\"\nwhy = \"being removed\"\n[scope]\npaths = [\"src/legacy/**\"]\n\
+                 [[end]]\npath = \"src/legacy/**\"\nevent = \"deleted\"\n";
+    let out = p.gate(&["persist"], stdin, &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let id = std::fs::read_dir(p.path(".claude/gate/rules")).unwrap().next().unwrap().unwrap().path();
+    let id = id.file_stem().unwrap().to_str().unwrap().to_string();
+    let saved = gate::schema::Rule::from_toml(&p.rule_file(&id)).unwrap();
+    assert_eq!(saved.scope.anchors, vec!["src/legacy/**".to_string()], "test setup: persist filled the anchor");
+    std::fs::remove_dir_all(p.path("src/legacy")).unwrap();
+    let out = p.hook_ok("session-start", "session_start", json!({}));
+    let file = p.rule_file(&id);
+    assert!(file.contains("status = \"ended\""), "{file}");
+    assert!(file.contains("no longer exists"), "{file}");
+    assert!(!file.contains("stale"), "{file}");
+    assert!(out.context().contains("ended"), "{}", out.context());
+}
+
 #[test]
 fn end_path_created_ends_rule() {
     let p = Project::new();
@@ -202,6 +228,251 @@ fn failure_then_stop_asks_for_a_lesson() {
     assert!(stop.blocked_stop(), "{}", stop.stdout);
     assert!(stop.reason().contains("What does this failure teach us"), "{}", stop.reason());
     assert!(stop.reason().contains("ls does_not_exist_dir"), "the failed call is shown: {}", stop.reason());
+}
+
+/// Found in real `claude -p` runs: a `gate persist` with a TOML mistake
+/// failed loudly, the model fixed it at once, and then Stop still asked
+/// "What does this failure teach us?" about gate's own command. gate's
+/// own errors already say what to fix; they are not lessons about the project.
+#[test]
+fn a_failed_gate_command_is_not_a_lesson() {
+    let p = Project::new();
+    p.start_turn("run the tests");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0); // only a lesson could block Stop
+    let command = format!("{} persist --session x <<'EOF'\nrule = 1\nEOF", p.launcher().display());
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": command}, "error": "Exit code 1\ngate: not a valid rule file"}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(!stop.blocked_stop(), "{}", stop.stdout);
+}
+
+/// Real `claude -p` runs: models guessed `[[end]] when = "..."` and
+/// `command = "make"`, and saved "never run make deploy" with no
+/// [[violation]], so gate could not enforce it. SessionStart shows the
+/// shapes and says a forbidding rule needs a violation block.
+#[test]
+fn session_start_shows_the_block_shapes() {
+    let p = Project::new();
+    let ctx = p.hook("session-start", "session_start", json!({})).context();
+    assert!(ctx.contains("[[violation]] tool = \"Bash\", command = [\"make\", \"deploy\"]"), "{ctx}");
+    assert!(ctx.contains("[[end]] one of: git_merged = \"branch\" | path = \"glob\", event = \"deleted\" | prose = \"...\""), "{ctx}");
+    assert!(ctx.contains("[scope] paths = [\"src/ui/**\"]"), "{ctx}");
+    assert!(ctx.contains("A rule that forbids a command or text needs a [[violation]] block"), "{ctx}");
+}
+
+#[test]
+fn stop_says_a_forbidding_rule_needs_a_violation_block() {
+    let p = Project::new();
+    p.start_turn("never run make deploy");
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(stop.reason().contains("A rule that forbids a command or text needs a [[violation]] block"), "{}", stop.reason());
+}
+
+/// Job 5 (operator decision): gate does not edit hand-written CLAUDE.md
+/// lines (D2), so SessionStart and Stop tell the model what to do with one
+/// a new rule repeats or contradicts. A real run left the hand-written line
+/// changed AND the rule in gate's block: CLAUDE.md said it twice.
+const HAND_WRITTEN: &str = "A hand-written CLAUDE.md line that a new rule repeats or contradicts: remove it when the rule \
+                            shows in gate's block (general, or '(enforced)'), otherwise change it, so CLAUDE.md says it once.";
+
+#[test]
+fn stop_asks_to_change_a_contradicted_hand_written_line() {
+    let p = Project::new();
+    p.start_turn("from now on tests run with make test, not python3 -m unittest");
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(stop.reason().contains(HAND_WRITTEN), "{}", stop.reason());
+}
+
+#[test]
+fn session_start_says_what_to_do_with_a_repeated_hand_written_line() {
+    let p = Project::new();
+    let ctx = p.hook("session-start", "session_start", json!({})).context();
+    assert!(ctx.contains(HAND_WRITTEN), "{ctx}");
+}
+
+/// The model put `source` at the top level after reading `(source = "operator")`.
+#[test]
+fn the_claude_md_import_offer_puts_source_under_provenance() {
+    let p = Project::new();
+    p.write("CLAUDE.md", "# x\n\n- Run tests with make test.\n");
+    let ctx = p.hook("session-start", "session_start", json!({})).context();
+    assert!(ctx.contains("[provenance] source = \"operator\""), "{ctx}");
+}
+
+// ---- pipefail (operator decision, revises D6) ----
+
+const PIPEFAIL: &str = "set -o pipefail 2>/dev/null || true # gate: failing pipeline stages fail the call";
+
+#[test]
+fn session_start_turns_on_pipefail_once() {
+    let p = Project::new();
+    let env_file = p.path("claude-env.sh");
+    std::fs::write(&env_file, "export A=1\n").unwrap();
+    let env = [("CLAUDE_ENV_FILE", env_file.to_str().unwrap())];
+    for source in ["startup", "resume", "compact"] {
+        let out = p.hook_env("session-start", "session_start", json!({"source": source}), &env);
+        assert_eq!(out.code, 0, "{}", out.stderr);
+        assert!(!out.stdout.contains("could not turn on pipefail"), "{}", out.stdout);
+    }
+    let text = std::fs::read_to_string(&env_file).unwrap();
+    assert!(text.starts_with("export A=1\n"), "the file's own lines stay: {text}");
+    assert_eq!(text.matches(PIPEFAIL).count(), 1, "written once: {text}");
+}
+
+#[test]
+fn without_an_env_file_pipefail_is_reported_loudly() {
+    let p = Project::new();
+    let out = p.hook("session-start", "session_start", json!({}));
+    let msg = "gate: could not turn on pipefail (CLAUDE_ENV_FILE is not set); a failing command piped into another can look like success.";
+    assert!(out.system_message().contains(msg), "{}", out.stdout);
+    assert!(out.context().contains(msg), "{}", out.stdout);
+}
+
+#[test]
+fn an_unwritable_env_file_is_reported_loudly() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Project::new();
+    let env_file = p.path("claude-env.sh");
+    std::fs::write(&env_file, "").unwrap();
+    std::fs::set_permissions(&env_file, std::fs::Permissions::from_mode(0o400)).unwrap();
+    let out = p.hook_env("session-start", "session_start", json!({}), &[("CLAUDE_ENV_FILE", env_file.to_str().unwrap())]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.system_message().contains("gate: could not turn on pipefail ("), "{}", out.stdout);
+    assert!(out.context().contains("a failing command piped into another can look like success"), "{}", out.stdout);
+}
+
+/// Exit code 141: a reader (`head`) closed the pipe early. Under pipefail
+/// that is how `cmd | head` ends, not a failure.
+#[test]
+fn exit_141_is_not_a_failure() {
+    let p = Project::new();
+    p.start_turn("show the first line");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0); // only a lesson could block Stop
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": "yes | head -1"}, "error": "Exit code 141\ny"}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    assert!(!p.read_opt(".claude/gate/state/failures.jsonl").unwrap_or_default().contains("yes | head"));
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(!stop.blocked_stop(), "{}", stop.stdout);
+}
+
+/// Records one failed Bash call with this command and first error line;
+/// true when Stop then asks about it.
+fn asks_about(command: &str, first_line: &str) -> bool {
+    let p = Project::new();
+    p.start_turn("run it");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": command}, "error": format!("{first_line}\nsome output")}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    p.hook("stop", "stop", json!({})).blocked_stop()
+}
+
+/// Operator addition: grep finding no match exits 1; under pipefail that
+/// fails `grep x f | wc -l`. Not a lesson.
+#[test]
+fn exit_1_of_a_pipeline_with_grep_is_not_a_failure() {
+    for command in ["grep x f | wc -l", "egrep x f | wc -l", "fgrep x f | sort", "rg x | head", "git grep x | wc -l", "cat f | grep x", "grep x f"] {
+        assert!(!asks_about(command, "Exit code 1"), "{command}");
+    }
+}
+
+/// reviewer-live: in `make build && ls | grep app` the exit 1 may come from
+/// make; only a command that is one pipeline (or a lone grep) is exempt.
+#[test]
+fn exit_1_of_a_list_holding_a_grep_pipeline_is_a_failure() {
+    assert!(asks_about("make build && ls | grep app", "Exit code 1"));
+    assert!(asks_about("ls | grep app; make build", "Exit code 1"));
+}
+
+/// Operator decision (exploration probes): real runs asked "What does this
+/// failure teach us?" because `cat CLAUDE.md 2>/dev/null` exits 1 on a
+/// project without one. (1) test, [ and [[ alone never fail; (2) read-only
+/// probes (cat ls head tail wc stat file) whose stderr is discarded, mixed
+/// with tests, in lists or pipelines, are no failure on any exit.
+#[test]
+fn quiet_read_only_probes_and_tests_are_not_failures() {
+    for (command, code) in [
+        ("test -f CLAUDE.md", "Exit code 1"),
+        ("[ -d .claude ]", "Exit code 1"),
+        ("[[ -e notes.db ]]", "Exit code 2"),
+        ("cat CLAUDE.md 2>/dev/null", "Exit code 1"),
+        ("cat CLAUDE.md &>/dev/null", "Exit code 1"),
+        ("ls docs 2>/dev/null && cat docs/a.md 2>/dev/null", "Exit code 2"),
+        ("test -f x && cat x 2>/dev/null", "Exit code 1"),
+        ("cat a 2>/dev/null | head -5 2>/dev/null", "Exit code 1"),
+        ("stat x 2>/dev/null; file y 2>/dev/null; wc -l z 2>/dev/null; tail -3 w 2>/dev/null", "Exit code 1"),
+        // Operator refinement: in a `;` (or newline) list bash returns only the
+        // last command's status, so only the last element decides: an earlier
+        // bare `ls`, or even an earlier `make build`, cannot be what failed.
+        ("ls; cat package.json 2>/dev/null", "Exit code 1"),
+        ("ls; cat package.json 2>/dev/null; ls .claude 2>/dev/null; cat CLAUDE.md 2>/dev/null", "Exit code 1"),
+        ("make build; cat x 2>/dev/null", "Exit code 1"),
+    ] {
+        assert!(!asks_about(command, code), "{command}");
+    }
+}
+
+#[test]
+fn errors_hidden_by_other_commands_or_shown_reads_are_failures() {
+    for command in [
+        "make test 2>/dev/null",
+        "ls x 2>/dev/null && npm run build 2>/dev/null",
+        "cat missing.txt",
+        "cat x 2>/dev/null | wc -l",
+        "cat $(ls) 2>/dev/null",
+        "make build && cat x 2>/dev/null",
+        "ls x 2>/dev/null; make build",
+        "cat x 2>/dev/null || make build",
+        "(cat x 2>/dev/null)",
+    ] {
+        assert!(asks_about(command, "Exit code 1"), "{command}");
+    }
+}
+
+#[test]
+fn exit_1_of_a_pipeline_without_grep_is_a_failure() {
+    assert!(asks_about("python3 t.py | tail", "Exit code 1"));
+    assert!(asks_about("grep x f | wc -l", "Exit code 2"), "grep's own error is exit 2");
+    assert!(asks_about("echo grep | python3 t.py", "Exit code 1"), "the word grep is not a grep stage");
+}
+
+#[test]
+fn exit_2_is_still_a_failure() {
+    let p = Project::new();
+    p.start_turn("run it");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({}));
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    let stop = p.hook("stop", "stop", json!({}));
+    assert!(stop.blocked_stop(), "{}", stop.stdout);
+    assert!(stop.reason().contains("Exit code 2"), "{}", stop.reason());
+}
+
+/// reviewer-live: a project's own binary named gate is not gate's launcher;
+/// its failures are lessons like any other.
+#[test]
+fn a_failed_project_binary_named_gate_is_a_lesson() {
+    let p = Project::new();
+    p.start_turn("run the gate script");
+    assert_eq!(p.gate(&["persist", "--none"], "", &[]).code, 0);
+    let f = p.hook(
+        "post-tool-use-failure",
+        "post_tool_use_failure_bash",
+        json!({"tool_input": {"command": "./bin/gate check"}, "error": "Exit code 2\nbad config"}),
+    );
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    assert!(p.hook("stop", "stop", json!({})).blocked_stop());
 }
 
 #[test]

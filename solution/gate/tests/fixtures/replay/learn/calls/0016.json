@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"011efb85-4134-4992-9d57-9707d6fca5e0\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Run unit tests with `NOTES_ENV=test python3 -m unittest discover -v`; pytest is not installed.\\\"\\nwhy = \\\"tests/test_db.py raises RuntimeError at import unless NOTES_ENV=test (guard against the live notes database), and `python3 -m pytest` fails with 'No module named pytest'.\\\"\\n[provenance]\\nsource = \\\"failure\\\"\\nEOF\",\"description\":\"Save the test-running rule learned from the failure\"},\"tool_use_id\":\"toolu_013S5FH87x8GzFGqvxynyCJn\"}\n",
+  "time": 1796423947,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "67ddd0c608b97b4f30fccbd945ffa5512912a39a70ce55d53414138d103a16ce",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "aebbd85f2a0674571ec1b3f64e8e541999c19b5353bd5f3f17094478591f47d1",
+      "copied_at_call": 16
+    }
+  },
+  "store": "961349ac138640af7e75fdd461f90c8b03f6e8d8df99deb128e9c8f71f801461",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

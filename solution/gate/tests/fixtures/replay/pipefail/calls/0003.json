@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use-failure"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"241e66cb-f27b-42eb-8546-071d278c4b77\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUseFailure\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"python3 -m unittest discover -s tests -t . 2>&1 | tail -20\",\"description\":\"Run unit tests and show last 20 lines\"},\"tool_use_id\":\"toolu_01L1qw2KN7StqjbbeMWhuMzM\",\"error\":\"Exit code 1\\nE\\n======================================================================\\nERROR: tests.test_db (unittest.loader._FailedTest.tests.test_db)\\n----------------------------------------------------------------------\\nImportError: Failed to import test module: tests.test_db\\nTraceback (most recent call last):\\n  File \\\"/opt/homebrew/Cellar/python@3.14/3.14.4_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py\\\", line 426, in _find_test_path\\n    module = self._get_module_from_name(name)\\n  File \\\"/opt/homebrew/Cellar/python@3.14/3.14.4_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py\\\", line 367, in _get_module_from_name\\n    __import__(name)\\n    ~~~~~~~~~~^^^^^^\\n  File \\\"{{PROJECT}}/tests/test_db.py\\\", line 7, in <module>\\n    raise RuntimeError(\\\"refusing to run against the live notes database\\\")\\nRuntimeError: refusing to run against the live notes database\\n\\n\\n----------------------------------------------------------------------\\nRan 1 test in 0.000s\\n\\nFAILED (errors=1)\",\"is_interrupt\":false,\"duration_ms\":1225}\n",
+  "time": 1796418948,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "ac62cb78d0dd4c8b9b90fa778d32dd8d49e0d12360c654010ab65943fc50484b",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "dd2bf2f3d96f0fb15f76a24a7748ffbefd66b8bf02fdd2f58db8b7602018234a",
+      "copied_at_call": 3
+    }
+  },
+  "store": "04e0e075616ac56c84d2f6f3d8d49fd0f7a8900e8a06eca7476c062cfc7b80ce",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

@@ -104,6 +104,109 @@ fn operator_name(root: &Path, out: &mut Outcome) -> Option<String> {
 
 // ---------------------------------------------------------------- persist
 
+/// Operator ruling 2026-12-04 (key list): a rule matcher (scope paths,
+/// triggers, commands, anchors; violation command, args, content; end path
+/// and command) that holds a .env secret would be stored redacted and never
+/// match again. persist refuses, naming the .env keys, never the value.
+fn refuse_secret_matchers(store: &Store, rule: &Rule) -> Result<()> {
+    let redactor = store.redactor()?;
+    let mut matchers: Vec<&str> = vec![];
+    let s = &rule.scope;
+    matchers.extend(s.paths.iter().chain(&s.triggers).chain(&s.anchors).map(String::as_str));
+    matchers.extend(s.commands.iter().flatten().map(String::as_str));
+    for v in &rule.violation {
+        matchers.extend(v.command.iter().chain(&v.args_any).chain(&v.args_all).map(String::as_str));
+        matchers.extend(v.content.as_deref());
+    }
+    for end in &rule.end {
+        match end {
+            End::Path { path, .. } => matchers.push(path),
+            End::Tool { command, .. } => matchers.extend(command.iter().map(String::as_str)),
+            End::GitMerged { git_merged } => matchers.push(git_merged),
+            End::Prose { .. } => {}
+        }
+    }
+    let mut keys: Vec<String> = vec![];
+    for m in matchers {
+        for key in redactor.dotenv_keys_in(m) {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    if !keys.is_empty() {
+        bail!(
+            "the rule's patterns hold the value of {} from the project's .env files, a secret; gate would store it \
+             redacted and the pattern would never match. Nothing was saved. Write the rule without the secret \
+             (match the command or flag, not the value).",
+            keys.join(", ")
+        );
+    }
+    Ok(())
+}
+
+/// Operator ruling 2026-12-08: a scope path is fitted to the real tree.
+/// Folders below it that the operator named in this turn's message (every
+/// folder on the way named) narrow it to the narrowest such folder, so
+/// "integration tests" over tests/** becomes tests/integration/**, not
+/// tests/unit. A path that matches nothing is dropped, never widened; one
+/// the operator wrote out themselves stays even before it exists.
+fn fit_scope_paths(root: &Path, paths: &[String], message: &str, out: &mut Outcome) -> Result<Vec<String>> {
+    let words: Vec<String> = message
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let mut fitted = vec![];
+    for path in paths {
+        let base: Vec<&str> = path.split('/').take_while(|part| !part.contains(['*', '?', '[', '{'])).collect();
+        let base = base.join("/");
+        let narrowest = named_folders(root, &base, &words)?;
+        if !narrowest.is_empty() {
+            for dir in narrowest {
+                let rest = &path[base.len()..];
+                let narrowed = if base.is_empty() { format!("{dir}/{rest}") } else { format!("{dir}{rest}") };
+                out.out(format!("gate: scope {path} narrowed to {narrowed}, the folder you named."));
+                fitted.push(narrowed);
+            }
+        } else if store::path_exists(root, path)? || (!base.is_empty() && message.contains(&base)) {
+            fitted.push(path.clone());
+        } else {
+            out.out(format!(
+                "gate: scope {path} matches nothing in the project, so the rule is not scoped by it (no wider path is guessed)."
+            ));
+        }
+    }
+    Ok(fitted)
+}
+
+/// The deepest folders below `base` reached through named folders only.
+fn named_folders(root: &Path, base: &str, words: &[String]) -> Result<Vec<String>> {
+    let named = |name: &str| {
+        let name = name.to_lowercase();
+        words.iter().any(|w| *w == name || format!("{w}s") == name || format!("{name}s") == *w)
+    };
+    let mut found = vec![];
+    let mut stack = vec![base.to_string()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(root.join(&dir)) else { continue };
+        let mut deeper = false;
+        for entry in entries {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.file_type()?.is_dir() && name != ".git" && named(&name) {
+                deeper = true;
+                stack.push(if dir.is_empty() { name } else { format!("{dir}/{name}") });
+            }
+        }
+        if !deeper && dir != base {
+            found.push(dir);
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// Fields gate sets itself; ignored when the agent sends them (triage 14).
 const GATE_FIELDS: [&str; 6] = [
     "schema",
@@ -175,6 +278,15 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
     if message.is_none() {
         out.err("gate: the operator's message of this turn was not found in the transcript; provenance.message stays empty.");
     }
+    // Read only to fit scope paths (below); never stored.
+    let operator_text = if message.is_some() {
+        transcript::origin_text(Path::new(&turn.transcript_path), &turn.prompt_id).unwrap_or_else(|e| {
+            out.err(format!("gate: {e:#}; scope paths are kept as given."));
+            None
+        })
+    } else {
+        None
+    };
 
     let id = uuid::Uuid::now_v7().to_string();
     table.insert(
@@ -203,6 +315,7 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
         }
     }
     let mut rule = Rule::from_toml(&toml::to_string(&table)?).map_err(|e| anyhow!("{e}"))?;
+    refuse_secret_matchers(&store, &rule)?;
 
     // End conditions and anchors are checked against the project as it is now (triage 22).
     for end in &rule.end {
@@ -229,6 +342,9 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
                 "end git_merged = {git_merged:?} is already merged into HEAD, so the rule would end at once"
             );
         }
+    }
+    if let Some(text) = &operator_text {
+        rule.scope.paths = fit_scope_paths(&store.root, &rule.scope.paths, text, &mut out)?;
     }
     for anchor in &rule.scope.anchors {
         if !store::path_exists(&store.root, anchor)? {
@@ -398,6 +514,12 @@ pub fn prune(dry_run: bool) -> Result<Outcome> {
         state.forget_rule(&rule.id)?;
     }
     let verb = if dry_run { "would prune" } else { "pruned" };
+    if let Some(other) = store.foreign_shadow() {
+        let n = store.clear_foreign_shadow()?;
+        out.out(format!(
+            "gate: {verb} {n} rule copies of another project (repo {other}) from the shadow copy"
+        ));
+    }
     out.out(format!("gate: {verb} {} ended or stale rules", gone.len()));
     for rule in &gone {
         out.out(format!("- [{}] {}", rule.id, rule.rule));
@@ -446,7 +568,8 @@ pub fn doctor() -> Result<Outcome> {
         out.out(format!("{} {line}", if ok { "ok  " } else { "FAIL" }));
     };
     let root = store::project_root(None)?;
-    let store = Store::open(&root);
+    let mut store = Store::open(&root);
+    store.check_identity = true;
     check(&mut out, true, format!("project root {}", root.display()));
 
     match Redactor::new(&root) {
@@ -480,6 +603,22 @@ pub fn doctor() -> Result<Outcome> {
         data.is_some(),
         "CLAUDE_PLUGIN_DATA is set (shadow copy of rules and promotions)".to_string(),
     );
+    match store.repo_identity() {
+        Some(roots) => check(
+            &mut out,
+            true,
+            format!("repo identity: {} root commit(s), for the shadow copy", roots.len()),
+        ),
+        None => out.out(
+            "WARN could not tell which repo this is (`git rev-list --max-parents=0 --all --reflog` failed or timed out); \
+             the shadow copy is trusted as this project's",
+        ),
+    }
+    if let Some(other) = store.foreign_shadow() {
+        out.out(format!(
+            "WARN the shadow copy holds rules from another project at this path (repo {other}); `gate prune` clears them"
+        ));
+    }
 
     if !store.exists() {
         check(
@@ -515,9 +654,9 @@ pub fn doctor() -> Result<Outcome> {
             loose.is_empty(),
             format!("modes 700/600 under .claude/gate{}", list(&loose, &store)),
         );
-        if let Ok(redactor) = Redactor::new(&root) {
+        if Redactor::new(&root).is_ok() {
             let mut found = vec![];
-            secrets(&store, &store.dir, &redactor, &rules, &mut found)?;
+            secrets(&store, &store.dir, &rules, &mut found)?;
             for f in &found {
                 check(&mut out, false, f.clone());
             }
@@ -561,20 +700,21 @@ fn modes(path: &Path, loose: &mut Vec<String>) -> Result<()> {
 fn secrets(
     store: &Store,
     dir: &Path,
-    redactor: &Redactor,
     rules: &store::Rules,
     found: &mut Vec<String>,
 ) -> Result<()> {
     for e in std::fs::read_dir(dir)? {
         let path = e?.path();
         if path.is_dir() {
-            secrets(store, &path, redactor, rules, found)?;
+            secrets(store, &path, rules, found)?;
             continue;
         }
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-        let hits = redactor.redact(&text).hits;
+        // Field by field, as gate's writes redact: a short .env value equal
+        // to a key or a status word is not a secret in the store.
+        let hits = store.secret_hits(&path, &text)?;
         if hits.is_empty() {
             continue;
         }

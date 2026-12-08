@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"bae2f708-3449-40fa-8ed5-2d10d3628bdf\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'\\nrule = \\\"Store timestamps as integer epoch seconds, never ISO strings.\\\"\\nwhy = \\\"The sync service compares timestamps numerically.\\\"\\n\\n[[violation]]\\ntool = \\\"Edit\\\"\\ncontent = 'isoformat\\\\(|strftime\\\\(|fromisoformat\\\\('\\nhint = \\\"Timestamps must be integer epoch seconds (e.g. int(time.time())), not ISO strings; the sync service compares them numerically.\\\"\\nEOF\",\"description\":\"Save the timestamp storage rule to gate\"},\"tool_use_id\":\"toolu_01UmUptQ9wwxnsNfXuNw3XFK\"}\n",
+  "time": 1796421524,
+  "exit": 0,
+  "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"gate: gate's own agent command\"}}\n",
+  "stderr": "",
+  "pre": "216bb10f65d7fea0bcde6b0d598155e8c54ff551058aca96c66687d8485c222c",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "275ba67bf759c04e92dfe885a115b6bb5acc1cb8c445553b72f1f9acd7d3c868",
+      "copied_at_call": 8
+    }
+  },
+  "store": "1d78aa8b72c283deb1780d440b5ec0f278657afb6b5bd9e33a6542965f4189d9",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 68,
+    "{{PROJECT}}": 67,
+    "{{TRANSCRIPTS}}": 117
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

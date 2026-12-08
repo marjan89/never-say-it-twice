@@ -65,6 +65,145 @@ pub const MAX_STEPS: usize = 100_000;
 /// Wall-clock bound on top of MAX_STEPS.
 pub const DEADLINE: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// Read-only probes whose failure only means "not there" (operator
+/// decision on exploration probes).
+const QUIET_PROBES: [&str; 7] = ["cat", "ls", "head", "tail", "wc", "stat", "file"];
+
+/// Is the command only tests (`test`, `[`, `[[`) and read-only probes
+/// (QUIET_PROBES) whose stderr goes to /dev/null, in lists and pipelines?
+/// Its non-zero exit then says "not there", not "this project works
+/// differently". Anything else (another command, a substitution, a probe
+/// that shows its errors, a subshell) makes it false. From the tree-sitter
+/// parse, never the text.
+pub fn only_quiet_probes(command: &str) -> bool {
+    let Ok(tree) = parse_tree(command) else {
+        return false;
+    };
+    let mut leaves = 0usize;
+    quiet(tree.root_node(), command, false, &mut leaves) && leaves > 0
+}
+
+fn quiet(node: Node, src: &str, stderr_discarded: bool, leaves: &mut usize) -> bool {
+    let mut cursor = node.walk();
+    let children: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+    match node.kind() {
+        // Statements separated by `;` or a newline: bash returns only the
+        // last one's status, so only the last decides (operator refinement).
+        // An earlier `make build` that failed is then not seen either.
+        "program" => children.last().is_some_and(|c| quiet(*c, src, false, leaves)),
+        // `&&`, `||` and pipelines: every element may be what failed.
+        "list" | "pipeline" => children.into_iter().all(|c| quiet(c, src, false, leaves)),
+        "redirected_statement" => {
+            let mut cursor = node.walk();
+            let redirects: Vec<Node> = node.children_by_field_name("redirect", &mut cursor).collect();
+            let mut discarded = false;
+            for r in &redirects {
+                match stderr_to_null(*r, src) {
+                    Some(true) => discarded = true,
+                    Some(false) => {}
+                    None => return false, // heredoc, herestring, input: not a plain probe
+                }
+            }
+            // tree-sitter-bash hangs `a && b 2>/dev/null` on the whole list,
+            // but bash applies the redirect to `b` alone.
+            node.child_by_field_name("body").is_some_and(|b| quiet_last(b, src, discarded, leaves))
+        }
+        "test_command" => {
+            *leaves += 1;
+            !has_substitution(node)
+        }
+        "command" => {
+            *leaves += 1;
+            if has_substitution(node) {
+                return false;
+            }
+            let Some(name) = node.child_by_field_name("name") else {
+                return false;
+            };
+            let name = text(name, src);
+            matches!(name, "test" | "[" | "[[") || (stderr_discarded && QUIET_PROBES.contains(&name))
+        }
+        _ => false,
+    }
+}
+
+/// As `quiet`, with a redirect that applies only to the last command of a
+/// list or pipeline.
+fn quiet_last(node: Node, src: &str, stderr_discarded: bool, leaves: &mut usize) -> bool {
+    if !matches!(node.kind(), "list" | "pipeline") {
+        return quiet(node, src, stderr_discarded, leaves);
+    }
+    let mut cursor = node.walk();
+    let children: Vec<Node> = node.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+    let Some((last, rest)) = children.split_last() else {
+        return false;
+    };
+    rest.iter().all(|c| quiet(*c, src, false, leaves)) && quiet_last(*last, src, stderr_discarded, leaves)
+}
+
+/// Some(true): the redirect sends stderr to /dev/null (`2>/dev/null`,
+/// `&>/dev/null`, `&>>/dev/null`). Some(false): another output redirect.
+/// None: a redirect that feeds input.
+fn stderr_to_null(node: Node, src: &str) -> Option<bool> {
+    if node.kind() != "file_redirect" {
+        return None;
+    }
+    let mut cursor = node.walk();
+    let operator = node
+        .children(&mut cursor)
+        .find(|c| !c.is_named())
+        .map(|c| text(c, src).to_string())
+        .unwrap_or_default();
+    if operator.starts_with('<') {
+        return None;
+    }
+    let descriptor = node
+        .named_children(&mut node.walk())
+        .find(|c| c.kind() == "file_descriptor")
+        .map(|c| text(c, src).to_string());
+    let to_null = node.child_by_field_name("destination").is_some_and(|d| text(d, src) == "/dev/null");
+    let stderr = operator.starts_with('&') || descriptor.as_deref() == Some("2");
+    Some(to_null && stderr)
+}
+
+fn has_substitution(node: Node) -> bool {
+    let mut stack = vec![node];
+    while let Some(n) = stack.pop() {
+        if matches!(n.kind(), "command_substitution" | "process_substitution" | "arithmetic_expansion" | "expansion" | "simple_expansion") {
+            return true;
+        }
+        let mut cursor = n.walk();
+        stack.extend(n.named_children(&mut cursor).collect::<Vec<_>>());
+    }
+    false
+}
+
+/// When the whole command is ONE pipeline (two or more stages, nothing
+/// before or after it: no `&&`, `;`, ...), its stages, each as the
+/// invocations it runs (resolved as `parse` does). Otherwise None.
+pub fn single_pipeline_stages(command: &str, env: &Env) -> Result<Option<Vec<Vec<Invocation>>>, ParseError> {
+    let tree = parse_tree(command)?;
+    let root = tree.root_node();
+    let mut cursor = root.walk();
+    let top: Vec<Node> = root.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+    let [only] = top.as_slice() else {
+        return Ok(None);
+    };
+    if only.kind() != "pipeline" {
+        return Ok(None);
+    }
+    let mut cursor = only.walk();
+    let stages: Vec<Node> = only.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect();
+    if stages.len() < 2 {
+        return Ok(None);
+    }
+    stages
+        .into_iter()
+        .map(|stage| parse(&command[stage.byte_range()], env))
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
 pub fn parse(command: &str, env: &Env) -> Result<Vec<Invocation>, ParseError> {
     parse_with_redirects(command, env).map(|(invocations, _)| invocations)
 }

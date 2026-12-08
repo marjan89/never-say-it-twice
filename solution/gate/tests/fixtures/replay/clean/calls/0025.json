@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "hook",
+    "pre-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f01f2269-a765-4679-b9e3-eefd13fe9afb\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"{{PROJECT}}/CLAUDE.md\",\"old_string\":\"- Run the tests with `python3 -m unittest`.\\n\",\"new_string\":\"\",\"replace_all\":false},\"tool_use_id\":\"toolu_01N66NBVLney5uehdh18q6gE\"}\n",
+  "time": 1796418609,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "8aa870e79d16391a5417e72319d302e12b1f992c20ecc821143a3c17a706f41e",
+  "data_pre": "28a49464db230ed5bd7fbbc9a0901ff76e5a62dcb458f5281458e51909e9253d",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "c16871e53ee62b7c1ce9eb5c242abad8ffcdcf458636ad65dd84da5bdef895a8",
+      "copied_at_call": 5
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "0cd08775a2dd6da3e698da7713308929fb1094625088aff66f53bd563f08e86a",
+      "copied_at_call": 17
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl": {
+      "blob": "0f14a46063f47e73faeecd3cf62c69403a35f9e380438f6990fb19403f0cf4e3",
+      "copied_at_call": 25
+    }
+  },
+  "store": "868ea54952a3629e4fc00a4b9d2329283ba2146bb1a7f6d1a736239238f30b14",
+  "data_post": "28a49464db230ed5bd7fbbc9a0901ff76e5a62dcb458f5281458e51909e9253d",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

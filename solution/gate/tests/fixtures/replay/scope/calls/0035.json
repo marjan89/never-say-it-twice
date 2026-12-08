@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"f6eeec95-c11a-4ff1-bb58-b904fd9d677f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"I added `count_notes()` to `src/db.py`. It prints how many notes are in `NOTES`:\\n\\n```python\\ndef count_notes():\\n    print(len(NOTES))\\n```\\n\\nI haven't run it.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796418610,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "24e696da27f444dd2c976ee0489768db47aeb86415712398a120cd1d3b8cab54",
+  "data_pre": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "be8910da8e01a93e9695928619f130eb4f337196e2f8ee27e63b0ce2f07a2375",
+      "copied_at_call": 15
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "f4453fe73696cd94f6a8e217b9e75eaa5ea4305c6fc509d26f2d60f1bfdba11c",
+      "copied_at_call": 25
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000003.jsonl": {
+      "blob": "519545a3fe70973221d5183cdf6236ccd5cd4eeb1a619ad9d70785779e2e71b0",
+      "copied_at_call": 35
+    }
+  },
+  "store": "af41fc19b2774f1993da4c0d37c466fa12f7bbf86db432181c0ccc5da77998ee",
+  "data_post": "91bd2dd5c3f6ab93667f201489c5bae4b51cd22bf17105e1b1464a0aaf48a05f",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

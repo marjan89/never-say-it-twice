@@ -98,7 +98,7 @@ fn redacted_rule_still_parses_with_the_exact_marker() {
 #[test]
 fn secret_with_quote_and_backslash_is_redacted_field_by_field() {
     let p = Project::new();
-    let secret = format!("{}\"{}\\{}", "pa", "ss", "word42");
+    let secret = format!("{}\"{}\\{}", "pa", "ss", "wqrd42");
     p.write(".env", &format!("DB_PASSWORD={secret}\n"));
     p.start_turn("x");
     let escaped = secret.replace('\\', "\\\\").replace('"', "\\\"");
@@ -106,14 +106,14 @@ fn secret_with_quote_and_backslash_is_redacted_field_by_field() {
     assert_eq!(out.code, 0, "{}", out.stderr);
     let file = p.rule_file(&saved_ids(&p)[0]);
     Rule::from_toml(&file).expect("still valid TOML");
-    assert!(!file.contains(&escaped) && !file.contains("word42"), "{file}");
+    assert!(!file.contains(&escaped) && !file.contains("wqrd42"), "{file}");
     let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({"error": format!("login {secret} failed")}));
     assert_eq!(f.code, 0, "{}", f.stderr);
     let lines = p.read(".claude/gate/state/failures.jsonl");
     for line in lines.lines() {
         serde_json::from_str::<serde_json::Value>(line).expect("each failure line is JSON");
     }
-    assert!(!lines.contains("word42"), "{lines}");
+    assert!(!lines.contains("wqrd42"), "{lines}");
 }
 
 /// Coordinator (reviewer-shell): fingerprints never hash secrets.
@@ -152,6 +152,33 @@ fn persist_cannot_forge_id_status_or_promotion() {
     let rule = Rule::from_toml(&p.rule_file(&ids[0])).unwrap();
     assert_eq!(rule.status, Status::Active);
     assert!(rule.promotion.is_none());
+}
+
+/// Found running the release binary: dates were written as serde's private
+/// wrapper table (`[provenance.when]` holding `"$__toml_private_datetime"`)
+/// instead of the plain `when = <datetime>` schema.md shows.
+#[test]
+fn dates_are_written_as_plain_toml_datetimes() {
+    let p = Project::new();
+    p.start_turn("x");
+    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let ids = saved_ids(&p);
+    assert_eq!(ids.len(), 1);
+    let text = p.rule_file(&ids[0]);
+    assert!(!text.contains("$__toml_private_datetime"), "rule file:\n{text}");
+    let when = text.lines().find(|l| l.starts_with("when = ")).unwrap_or_else(|| panic!("no plain when line:\n{text}"));
+    assert!(when["when = ".len()..].starts_with("20") && when.ends_with('Z'), "{when}");
+    let rule = Rule::from_toml(&text).unwrap();
+    assert_eq!(rule.id, ids[0], "round-trips");
+
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+    p.bash("git push -f origin main").passes();
+    let counters = p.read(".claude/gate/state/counters.toml");
+    assert!(!counters.contains("$__toml_private_datetime"), "counters.toml:\n{counters}");
+    assert!(counters.lines().any(|l| l.starts_with("last = 20")), "counters.toml:\n{counters}");
+    assert!(p.read(".claude/gate/state/counters.toml").contains("violations = 1"));
 }
 
 // ---- sessions, transcript, concurrency ----
@@ -321,6 +348,189 @@ fn shadow_restores_rule_removed_by_git_reset() {
     assert!(p.exists(&p.rule_path(R1)), "restored");
     assert!(out.context().contains("restored") || out.stdout.contains("restored"), "loud: {}", out.stdout);
     assert_eq!(p.bash("git push -f origin main").decision(), "deny");
+}
+
+/// Found in a real `claude -p` run: Claude Code sets CLAUDE_PLUGIN_DATA for
+/// hooks but not for the agent's Bash tool, so `gate persist` with
+/// supersedes deleted the old rule without its shadow copy, and the next
+/// SessionStart "restored" the replaced rule.
+#[test]
+fn a_superseded_rule_stays_gone_when_persist_runs_without_plugin_data() {
+    let p = Project::new();
+    p.start_turn("never run make deploy");
+    let no_data = [("CLAUDE_PLUGIN_DATA", "")];
+    let out = p.gate(&["persist"], "rule = \"Never run make deploy\"\nwhy = \"all laptops\"\n", &no_data);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let old = saved_ids(&p).pop().unwrap();
+    p.hook_ok("session-start", "session_start", json!({})); // the shadow copy now holds it
+    p.start_turn("make it a pattern");
+    let stdin = format!(
+        "rule = \"Never run make deploy\"\nwhy = \"all laptops\"\nsupersedes = [\"{old}\"]\n\
+         [[violation]]\ntool = \"Bash\"\ncommand = [\"make\", \"deploy\"]\nhint = \"use make stage\"\n"
+    );
+    let out = p.gate(&["persist"], &stdin, &no_data);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.stdout.contains("replaced and deleted"), "{}", out.stdout);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!out.stdout.contains("restored"), "the replaced rule came back: {}", out.stdout);
+    let ids = saved_ids(&p);
+    assert_eq!(ids.len(), 1, "{ids:?}");
+    assert_ne!(ids[0], old);
+}
+
+/// The shadow is keyed by the project's path. A different repo at a reused
+/// path (a fresh clone of something else) must not get the old rules.
+#[test]
+fn rules_of_another_repo_at_the_same_path_are_not_restored() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".git")).unwrap();
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    p.git(&["init", "-q", "-b", "main"]);
+    p.git(&["config", "user.name", "Test Operator"]);
+    p.git(&["config", "user.email", "operator@example.invalid"]);
+    p.write("README.md", "a different project\n");
+    p.git(&["add", "README.md"]);
+    p.git(&["commit", "-qm", "other init"]);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(!p.exists(&p.rule_path(R1)), "restored into another repo: {}", out.stdout);
+    assert!(out.system_message().contains("found rules from another project at this path"), "loud: {}", out.stdout);
+    assert!(out.context().contains("found rules from another project at this path"), "agent told: {}", out.stdout);
+    assert!(out.system_message().contains("gate prune"), "{}", out.stdout);
+    let prune = p.gate(&["prune"], "", &[]);
+    assert_eq!(prune.code, 0, "{}", prune.stderr);
+    assert!(prune.stdout.contains("of another project"), "{}", prune.stdout);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!out.stdout.contains("another project"), "cleared: {}", out.stdout);
+    assert!(!p.exists(&p.rule_path(R1)));
+}
+
+/// A shadow written by an older gate has no `repo` file: with the store
+/// gone gate cannot tell whose rules they are, so it restores nothing, loudly;
+/// with the store present a missing rule is restored as before.
+#[test]
+fn a_shadow_without_repo_file_is_trusted_only_while_the_store_has_rules() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.rule(R2, "Legacy needs care", "[scope]\ntriggers = [\"legacy\"]\n");
+    p.hook_ok("session-start", "session_start", json!({}));
+    let projects: Vec<_> = std::fs::read_dir(p.plugin_data().join("gate")).unwrap().flatten().collect();
+    assert_eq!(projects.len(), 1);
+    let meta = projects[0].path().join("repo");
+    assert!(meta.exists(), "gate writes the repo file");
+    std::fs::remove_file(&meta).unwrap();
+    std::fs::remove_file(p.path(&p.rule_path(R2))).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R2)), "store present: restored: {}", out.stdout);
+    std::fs::remove_file(&meta).unwrap();
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!p.exists(&p.rule_path(R1)), "store gone, owner unknown: {}", out.stdout);
+    assert!(out.system_message().contains("found rules from another project at this path (repo unknown)"), "{}", out.stdout);
+}
+
+/// reviewer-live's probe: the identity followed HEAD, so an orphan branch
+/// in the same repo looked like another project and the shadow was dropped.
+#[test]
+fn an_orphan_branch_in_the_same_repo_keeps_the_shadow() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", &format!("[promotion]\nlevel = \"hard\"\nat = 2026-12-04T17:12:00Z\nviolations = 2\n{FORCE_PUSH}"));
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.git(&["checkout", "-q", "--orphan", "squashed"]);
+    p.git(&["commit", "-qm", "squash"]);
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(!out.stdout.contains("another project"), "same repo: {}", out.stdout);
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "restored on the orphan branch: {}", out.stdout);
+    assert_eq!(p.bash("git push --force origin main").decision(), "deny", "still hard");
+}
+
+/// reviewer-live: a repo with no commits saved "none", and "none" now is
+/// the same repo, not another project (a fresh `git init` demo project).
+#[test]
+fn a_repo_without_commits_still_gets_its_rules_back() {
+    let p = Project::new();
+    std::fs::remove_dir_all(p.path(".git")).unwrap();
+    p.git(&["init", "-q", "-b", "main"]);
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "restored: {}", out.stdout);
+    assert!(!out.stdout.contains("another project"), "{}", out.stdout);
+}
+
+/// reviewer-live: an orphan branch whose old branch was then deleted keeps
+/// the old root in the reflog; it is still the same repo.
+#[test]
+fn an_orphan_branch_after_the_old_branch_is_deleted_keeps_the_shadow() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    p.git(&["checkout", "-q", "--orphan", "squashed"]);
+    p.git(&["commit", "-qm", "squash"]);
+    p.git(&["branch", "-D", "main"]);
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "restored: {}", out.stdout);
+    assert!(!out.stdout.contains("another project"), "{}", out.stdout);
+}
+
+/// A git that cannot answer (here: not on PATH) must not drop the shadow:
+/// it is trusted, and SessionStart says so.
+#[test]
+fn an_unknown_repo_identity_trusts_the_shadow_loudly() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let no_git = tempfile::tempdir().unwrap();
+    let out = p.hook_env("session-start", "session_start", json!({}), &[("PATH", no_git.path().to_str().unwrap())]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(p.exists(&p.rule_path(R1)), "trusted: {}", out.stdout);
+    assert!(out.system_message().contains("could not tell which repo this is"), "{}", out.stdout);
+    assert!(out.context().contains("could not tell which repo this is"), "{}", out.stdout);
+}
+
+/// Asking git for the roots walks every ref: a PreToolUse with the store in
+/// place must not do it.
+#[test]
+fn pre_tool_use_with_the_store_in_place_does_not_ask_git_for_roots() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    let bin = tempfile::tempdir().unwrap();
+    let log = bin.path().join("calls.log");
+    let real = String::from_utf8(std::process::Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    let wrapper = bin.path().join("git");
+    std::fs::write(&wrapper, format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.trim())).unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
+    let payload = json!({"tool_name": "Bash", "tool_input": {"command": "ls"}});
+    let out = p.hook_env("pre-tool-use", "pre_tool_use_bash", payload, &[("PATH", &path)]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let calls = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(!calls.contains("rev-list"), "git calls: {calls}");
+    let out = p.hook_env("session-start", "session_start", json!({}), &[("PATH", &path)]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("rev-list --max-parents=0 --all --reflog"), "SessionStart asks");
+}
+
+/// The same repo with its store deleted (git clean -fdx) still gets it back.
+#[test]
+fn rules_of_the_same_repo_are_restored_after_the_store_is_deleted() {
+    let p = Project::new();
+    p.rule(R1, "Never force-push to main", FORCE_PUSH);
+    p.hook_ok("session-start", "session_start", json!({}));
+    std::fs::remove_dir_all(p.path(".claude")).unwrap();
+    let out = p.hook("session-start", "session_start", json!({}));
+    assert!(p.exists(&p.rule_path(R1)), "{}", out.stdout);
+    assert!(out.system_message().contains("restored rule"), "{}", out.stdout);
+    assert!(!out.stdout.contains("another project"), "{}", out.stdout);
 }
 
 #[test]
@@ -513,4 +723,101 @@ fn incomplete_secret_search_is_loud() {
     assert!(out.system_message().contains("incomplete"), "{}", out.stdout);
     let doctor = p.gate(&["doctor"], "", &[]);
     assert!(doctor.stdout.contains("WARN"), "{}", doctor.stdout);
+}
+
+
+/// A database password, built at runtime.
+fn db_password() -> String {
+    format!("{}{}", "Zq8vRw2Lx", "N4pT7kYb")
+}
+
+/// Operator ruling 2026-12-04: every .env value is redacted at any length.
+/// Values that equal gate's own keys and fields (status words, key names,
+/// a year, the project folder name, the session id) must not reach them:
+/// only free text is redacted, so the store keeps loading.
+#[test]
+fn short_dotenv_values_do_not_touch_gate_owned_fields_or_keys() {
+    let p = Project::new();
+    let folder = p.root().file_name().unwrap().to_string_lossy().into_owned();
+    let year = chrono::Utc::now().format("%Y").to_string();
+    // Short words matter once every .env value is redacted at any length;
+    // the long key names are redacted even by a length-gated redactor.
+    let words = [
+        "active", "rule", "why", "status", "level", "schema", "provenance", "who", "when", "id", "Test", "main",
+        "status_reason", "transcript_path", "promote_after", "operator_wrote",
+    ];
+    let mut env: String = words.iter().enumerate().map(|(i, w)| format!("W{i}={w}\n")).collect();
+    env.push_str(&format!("YEAR={year}\nFOLDER={folder}\nSESSION={SESSION}\nPW=hunter\nDB_PASSWORD={}\n", db_password()));
+    p.write(".env", &env);
+    p.start_turn("x");
+    let out = p.gate(&["persist"], &format!("rule = \"keep the rule short\"\nwhy = \"the password hunter leaked, and {}\"\n", db_password()), &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let id = saved_ids(&p).into_iter().next().expect("one rule saved");
+    let file = p.rule_file(&id);
+    let rule = Rule::from_toml(&file).unwrap_or_else(|e| panic!("rule file no longer loads ({e}):\n{file}"));
+    assert_eq!(rule.id, id);
+    assert_eq!(rule.status, Status::Active, "{file}");
+    assert!(file.contains(&format!("when = \"{year}") ) || file.contains(&format!("when = {year}")), "provenance.when lost its year:\n{file}");
+    assert!(!file.contains(&db_password()), "free text is still redacted:\n{file}");
+    // Hooks that write state, then doctor over everything.
+    let f = p.hook("post-tool-use-failure", "post_tool_use_failure_bash", json!({"error": "active rule why failed"}));
+    assert_eq!(f.code, 0, "{}", f.stderr);
+    for line in p.read(".claude/gate/state/failures.jsonl").lines() {
+        let v: serde_json::Value = serde_json::from_str(line).expect("each failure line is JSON");
+        assert!(!line.contains("[REDACTED:dotenv]\":"), "a JSON key was redacted: {line}");
+        let _ = v;
+    }
+    p.start_turn("again");
+    let d = p.gate(&["doctor"], "", &[]);
+    assert_eq!(d.code, 0, "doctor failed:\n{}\n{}", d.stdout, d.stderr);
+    let mut texts = vec![];
+    all_text(&p.path(".claude/gate"), &mut texts);
+    for (path, text) in texts {
+        if path.ends_with(".toml") {
+            let table: toml::Table = text.parse().unwrap_or_else(|e| panic!("{path} does not parse ({e}):\n{text}"));
+            fn keys_clean(t: &toml::Table, path: &str) {
+                for (k, v) in t {
+                    assert!(!k.contains("REDACTED"), "{path}: key {k:?} was redacted");
+                    if let toml::Value::Table(inner) = v {
+                        keys_clean(inner, path);
+                    }
+                }
+            }
+            keys_clean(&table, &path);
+        }
+    }
+}
+
+
+/// Operator ruling 2026-12-04 (key list): a rule matcher holding a .env
+/// secret would be stored redacted and never match again, so persist
+/// refuses loudly, names the .env key, and writes nothing. Plain .env
+/// values in a matcher are fine.
+#[test]
+fn persist_refuses_a_matcher_holding_a_dotenv_secret() {
+    let p = Project::new();
+    let token = format!("{}{}", "Qm7xT2vL9p", "R4wZk8Yd");
+    let short = format!("{}{}", "hunt", "er2");
+    p.write(".env", &format!("API_TOKEN={token}\nDB_PASSWORD={short}\nPORT=3000\n"));
+    p.start_turn("x");
+    let cases = [
+        ("API_TOKEN", format!("[[violation]]\ntool = \"Bash\"\ncommand = [\"curl\"]\nargs_any = [\"{token}\"]\nhint = \"h\"\n")),
+        ("DB_PASSWORD", format!("[[violation]]\ntool = \"Bash\"\ncommand = [\"mysql\"]\nargs_any = [\"-p{short}\", \"{short}\"]\nhint = \"h\"\n")),
+        ("DB_PASSWORD", format!("[scope]\ntriggers = [\"{short}\"]\n")),
+        ("API_TOKEN", format!("[scope]\ncommands = [[\"deploy\", \"{token}\"]]\n")),
+        ("API_TOKEN", format!("[scope]\npaths = [\"secrets/{token}/**\"]\n")),
+    ];
+    for (key, body) in cases {
+        let out = p.gate(&["persist"], &format!("rule = \"r\"\nwhy = \"w\"\n{body}"), &[]);
+        assert_ne!(out.code, 0, "persist must refuse:\n{body}\nstdout {}\nstderr {}", out.stdout, out.stderr);
+        let said = format!("{}{}", out.stdout, out.stderr);
+        assert!(said.contains(key), "the refusal names {key}: {said}");
+        assert!(!said.contains(&token) && !said.contains(&short), "the refusal does not repeat the secret: {said}");
+        assert!(saved_ids(&p).is_empty(), "nothing written for:\n{body}");
+    }
+    // A plain .env value in a matcher is not a secret: persist accepts it.
+    let out = p.gate(&["persist"], "rule = \"r\"\nwhy = \"w\"\n[[violation]]\ntool = \"Bash\"\ncommand = [\"npm\"]\nargs_any = [\"3000\"]\nhint = \"h\"\n", &[]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let file = p.rule_file(&saved_ids(&p)[0]);
+    assert!(file.contains("\"3000\""), "{file}");
 }

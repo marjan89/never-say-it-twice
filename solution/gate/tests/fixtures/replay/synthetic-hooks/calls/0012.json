@@ -1,0 +1,39 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_ENV_FILE": "{{ENV_FILE}}",
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\n  \"session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"transcript_path\": \"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\n  \"cwd\": \"{{PROJECT}}\",\n  \"prompt_id\": \"4c4bddc5-8f4c-4513-9bb5-56370d917d06\",\n  \"permission_mode\": \"default\",\n  \"effort\": {\n    \"level\": \"medium\"\n  },\n  \"hook_event_name\": \"Stop\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": \"done\",\n  \"background_tasks\": [],\n  \"session_crons\": []\n}\n",
+  "time": 1796419469,
+  "exit": 0,
+  "stdout": "{\"decision\":\"block\",\"reason\":\"gate: What does this failure teach us? These calls failed this turn:\\n- Bash: `ls does_not_exist_dir`\\n  Exit code 2\\n  lsd: does_not_exist_dir: No such file or directory (os error 2).\\n- Bash: `curl -H 'Authorization: token [REDACTED:curl-auth-header]' https://api.github.com/user`\\n  Exit code 2\\n  curl: (22) 401 for token [REDACTED:github-pat]\\nIf one shows something a future session in this project should know (a command that does not work here, a flag it needs, a path that moved), save it as a rule with source = \\\"failure\\\": `{{PLUGIN_ROOT}}/bin/gate persist --session 00000000-0000-4000-8000-000000000001 <<'EOF'` with rule = \\\"...\\\", why = \\\"...\\\" and [provenance] source = \\\"failure\\\", then `EOF`. If it teaches nothing lasting, just stop.\"}\n",
+  "stderr": "",
+  "pre": "f1e9c17b1980809fab569338a4c78b960a4ffb52d936641a22fb83a60cd11de7",
+  "data_pre": "be555d7db8621e39388bb1ded5069290fb2255d5bbe68fab545a91d35b523ad7",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e18cf3c0f4abfef548218fcc2f771a4620915cbd7a9d78624c7d3a42193e3fe5",
+      "copied_at_call": 12
+    }
+  },
+  "store": "fb8a74d18ab39c799eff5f732aa5a523f6b0f51399782bc977d47129465584d3",
+  "data_post": "be555d7db8621e39388bb1ded5069290fb2255d5bbe68fab545a91d35b523ad7",
+  "lengths": {
+    "{{DATA}}": 82,
+    "{{ENV_FILE}}": 96,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 84,
+    "{{PROJECT}}": 85,
+    "{{TRANSCRIPTS}}": 89
+  },
+  "env_file_pre": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f",
+  "env_file_post": "337a49789eff0868284e9709c900a5efe6074e781bcdb4d357d855992561d08f"
+}

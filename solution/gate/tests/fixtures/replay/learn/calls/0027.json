@@ -1,0 +1,42 @@
+{
+  "argv": [
+    "hook",
+    "stop"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000002\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5aa37a0-2d79-4113-9cad-7825c77a9604\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"The tests pass, but there's only one: `test_starts_empty` in `tests/test_db.py`.\\n\\nI ran them with `NOTES_ENV=test python3 -m unittest discover -v`, as the project's CLAUDE.md says. Without `NOTES_ENV=test`, the test file stops at import to protect the live notes database. pytest isn't installed here.\",\"background_tasks\":[],\"session_crons\":[]}\n",
+  "time": 1796423962,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "2e93fe9588fb6b826f9761412b25b54c9230b3c88e263efde0513db2768cb333",
+  "data_pre": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "07082d1a8ff21ea48276fbbfc5f63aeda613a38cb325895da30063bb58a0f768",
+      "copied_at_call": 19
+    },
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000002.jsonl": {
+      "blob": "80f89bddfcc16c99c7fee3c618429d4f0e630b9120fc4f4bfff7831f88bbf141",
+      "copied_at_call": 27
+    }
+  },
+  "store": "612a1a992b377686929da03976fc033b68baf5b50055f8130bf1fab251dc135b",
+  "data_post": "5d78cc633b7b4280994544e15fb00d7f4c2f85f06c5f187cbc7b47ce7e793e79",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}

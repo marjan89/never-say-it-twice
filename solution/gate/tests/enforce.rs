@@ -161,6 +161,27 @@ fn recall_comes_back_in_a_new_session() {
     assert!(p.edit("src/ui/a.rs", "x").context().contains("global state"));
 }
 
+/// Real `claude -p` runs: a gated rule scoped to src/ui was never shown
+/// when the model worked there, only when it broke the rule. Gated rules
+/// are now recalled like recall rules (enforcement unchanged).
+#[test]
+fn a_gated_path_rule_is_recalled_in_scope_only() {
+    let p = Project::new();
+    p.rule(
+        R1,
+        "In src/ui use log(), never print()",
+        "[scope]\npaths = [\"src/ui/**\"]\n[[violation]]\ntool = \"Edit\"\ncontent = 'print\\('\nhint = \"use log()\"\n",
+    );
+    let first = p.edit("src/ui/a.py", "log('x')");
+    first.passes();
+    assert!(first.context().contains("gate recall: [") && first.context().contains("never print()"), "{}", first.stdout);
+    assert!(!p.edit("src/ui/b.py", "log('y')").context().contains("never print()"), "once per session");
+    let other = p.edit("src/db.py", "print('x')");
+    other.passes();
+    assert!(!other.context().contains("never print()"), "out of scope: {}", other.stdout);
+    assert_eq!(p.edit("src/ui/c.py", "print('z')").decision(), "deny", "still enforced");
+}
+
 #[test]
 fn ended_and_stale_rules_are_not_enforced() {
     let p = Project::new();

@@ -1,0 +1,4 @@
+def log(message):
+    """Write a line to the kiosk's on-screen log."""
+    with open("/tmp/kiosk.log", "a") as f:
+        f.write(message + "\n")

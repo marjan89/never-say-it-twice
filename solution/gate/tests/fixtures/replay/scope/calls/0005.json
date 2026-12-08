@@ -1,0 +1,38 @@
+{
+  "argv": [
+    "hook",
+    "post-tool-use"
+  ],
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{{DATA}}",
+    "CLAUDE_PLUGIN_ROOT": "{{PLUGIN_ROOT}}",
+    "CLAUDE_PROJECT_DIR": "{{PROJECT}}",
+    "GATE_LAUNCHER": "{{PLUGIN_ROOT}}/bin/gate",
+    "PWD": "{{PROJECT}}"
+  },
+  "stdin": "{\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl\",\"cwd\":\"{{PROJECT}}\",\"prompt_id\":\"b5963ec5-62eb-45f0-8c32-90ffcf861e5f\",\"permission_mode\":\"default\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"cat CLAUDE.md 2>/dev/null; ls .claude/gate 2>/dev/null; cat src/ui/log.py\",\"description\":\"Show CLAUDE.md, gate rules, and log helper\"},\"tool_response\":{\"stdout\":\".\\n..\\nrules\\nstate\\n.lock\\nconfig.toml\\ndef log(message):\\n    \\\"\\\"\\\"Write a line to the kiosk's on-screen log.\\\"\\\"\\\"\\n    with open(\\\"/tmp/kiosk.log\\\", \\\"a\\\") as f:\\n        f.write(message + \\\"\\\\n\\\")\",\"stderr\":\"\",\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false},\"tool_use_id\":\"toolu_0129rm42atxmqnuoeK17odoV\",\"duration_ms\":3855}\n",
+  "time": 1796418560,
+  "exit": 0,
+  "stdout": "",
+  "stderr": "",
+  "pre": "7f09eaedfe37d669a00a7856e21e53efbd10f64276843675c07f55c84f20ed58",
+  "data_pre": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "transcripts": {
+    "{{TRANSCRIPTS}}/00000000-0000-4000-8000-000000000001.jsonl": {
+      "blob": "e0d8a332151c455157c4ab4861b0e1867bf6ec62c0eca73f3aaf0b9bdab30491",
+      "copied_at_call": 5
+    }
+  },
+  "store": "195801e377dfd57e65d95fbe7b9f039554e93ddb08f1d7ca00ea65ad682e7cbd",
+  "data_post": "6f28be5ceaa10acadfaa5aa3438c8ce7ab7f7028583c8f1e2185e6af08600679",
+  "lengths": {
+    "{{DATA}}": 79,
+    "{{ENV_FILE}}": 112,
+    "{{HOME}}": 13,
+    "{{PLUGIN_ROOT}}": 65,
+    "{{PROJECT}}": 64,
+    "{{TRANSCRIPTS}}": 114
+  },
+  "env_file_pre": null,
+  "env_file_post": null
+}
