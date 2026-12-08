@@ -6,6 +6,8 @@ where it applies, ends it when its condition is met, learns from failed
 commands, and blocks a rule that keeps getting broken. It is one Rust binary
 called from six hooks. It makes no network calls and no model calls.
 
+**Demo video** (under 3 minutes, all six jobs): https://youtu.be/sYEt96zNe5o
+
 **Install** (macOS or Linux, git, Claude Code):
 
 ```
