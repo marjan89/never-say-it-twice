@@ -110,11 +110,12 @@ A gated rule (soft or hard) is shown too, not only enforced. Project-wide, it
 is a CLAUDE.md line marked `(enforced)`. Scoped, it is recalled once per
 session in its scope.
 
-Each counted breach adds to a counter in `state/counters.toml`. A counted
-breach is an identical retry of a soft-denied call, or `gate violation <id>`
-when the operator corrects a breach by hand. When the counter reaches
-`promote_after` (default 2), gate writes `[promotion]` into the rule file.
-`gate demote <id>` undoes it.
+Counts go to a counter in `state/counters.toml`. An identical retry of a
+soft-denied call counts, and so does `gate violation <id>`, which Claude runs
+when the operator corrects a breach. When the counter reaches `promote_after`
+(default 2), gate writes `[promotion]` into the rule file. By design, one
+breach the operator corrects makes the rule hard: the retry counts once and
+the correction counts again. `gate demote <id>` undoes it.
 
 ### Bash parsing and violation matchers
 
@@ -381,7 +382,7 @@ gate: this call breaks project rules.
   it as a violation (after 2 the rule becomes hard).
 ```
 
-At the second counted breach:
+When the counter reaches 2 (by default, one breach the operator corrects):
 
 ```
 gate: rule [...] Never force-push to main was broken 2 times and is now hard:
