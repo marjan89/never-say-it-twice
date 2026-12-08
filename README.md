@@ -1,67 +1,200 @@
 # gate: project rules for Claude Code
 
-gate is a Claude Code plugin. It keeps the rules of a project, the decisions
-made in passing and the lessons learned from failures, as small TOML files in
-the project. It brings each rule back where it applies, ends it when its
-condition is met, and blocks a rule that keeps getting broken.
+gate is a Claude Code plugin (`never-say-it-twice`) that keeps a project's
+rules and decisions as small TOML files in the repo. It brings each one back
+where it applies, ends it when its condition is met, learns from failed
+commands, and blocks a rule that keeps getting broken. It is one Rust binary
+called from six hooks. It makes no network calls and no model calls.
 
-It is one Rust binary run from six Claude Code hooks. It makes no network
-calls and no model calls of its own: Claude itself writes the rules, when gate
-asks it to at the end of a turn.
+**Install** (macOS or Linux, git, Claude Code):
 
-Plugin name: `never-say-it-twice`. Hackathon entry for "Never say it twice".
+```
+/plugin marketplace add marjan89/never-say-it-twice
+/plugin install never-say-it-twice@never-say-it-twice
+```
 
-- [How it works](#how-it-works)
-- [The six jobs](#the-six-jobs)
-- [Levels: from a line in CLAUDE.md to a blocked call](#levels-from-a-line-in-claudemd-to-a-blocked-call)
-- [Install](#install)
-- [What gate writes, and where](#what-gate-writes-and-where)
-- [Secrets](#secrets)
-- [Network and the programs gate runs](#network-and-the-programs-gate-runs)
-- [Commands](#commands)
-- [When gate fails](#when-gate-fails)
-- [Known limits](#known-limits)
-- [Tests and CI](#tests-and-ci)
-- [Repository layout](#repository-layout)
+Then restart Claude Code in your project. The plugin ships prebuilt binaries;
+nothing is built or downloaded at run time.
 
-## How it works
+**What it writes:** rules go in `.claude/gate/rules/*.toml` and settings in
+`.claude/gate/config.toml`; commit both. Per-session state goes in
+`.claude/gate/state/`, which gate gitignores. General rules also appear in a
+block gate manages inside `CLAUDE.md`. A shadow copy of the rules is kept in
+Claude Code's plugin data folder, outside the repo. Full list:
+[section 5](#5-persistence-of-rules).
+
+Contents:
+[1. What it is about](#1-what-this-plugin-is-about) ·
+[2. Design](#2-design-intention) ·
+[3. Mechanical gating](#3-internals-of-the-mechanical-gating) ·
+[4. The six jobs](#4-how-the-six-jobs-are-addressed) ·
+[5. Persistence](#5-persistence-of-rules) ·
+[6. What to expect](#6-what-the-user-can-expect) ·
+[Reference](solution/docs/reference.md)
+
+## 1. What this plugin is about
+
+Every Claude Code session starts from zero. Something agreed in passing ("never
+force-push to main, it lost commits last week") is gone by the next session.
+Pasting every remark into CLAUDE.md does not fix this. Remarks pile up, go
+stale, contradict each other, and are not in view at the moment they matter.
+
+gate turns such remarks into rules with a record of who said them, when and
+why. Each rule acts at its own level:
+
+- a general rule is a line in CLAUDE.md;
+- a scoped rule is recalled only when Claude works in its folder, uses its
+  tool or command, or the prompt names its topic;
+- a rule with a violation pattern is checked before each tool call and denied
+  when broken.
+
+A rule that keeps getting broken becomes hard: every breach is denied. A rule
+ends when its condition is met, for example "until `src/legacy` is deleted".
+
+## 2. Design intention
+
+**Rules and decisions are one kind of entry.** A decision ("we use pnpm, the
+lockfile is pnpm-lock.yaml") is a rule with provenance: who, when, why, and
+the uuid of the message it came from in the transcript. Rules and decisions
+share one schema ([schema.md](solution/docs/schema.md)), one file per entry,
+and one lifecycle:
+
+- **Scope.** Both are scoped by folder, tool, command or prompt word.
+- **Endings.** Both end on conditions, and both go stale when the paths they
+  are anchored to disappear.
+- **Enforcement.** Either can carry a violation pattern, and either can be
+  promoted from soft to hard.
+
+A second kind would need a second lifecycle, and the two would drift apart.
+
+**Mechanical where it can be, the model where it must be.** gate does not
+decide what a rule means. Claude writes the rule when gate asks at the end of
+a turn, and gate checks it, fills in the provenance, redacts secrets and
+stores it. From then on, matching, recall, ending, counting and blocking are
+done mechanically by the binary, with no model call.
+
+**Fail loud.** Whenever gate cannot check something, it says so to Claude
+(the deny reason or added context) and to the operator (a `systemMessage`). In
+a project that has rules, a crash or a missing binary blocks the tool call
+instead of letting it through. Silence never means "checked".
+
+**Plain files.** Rules are reviewable TOML in the repo, committed like code.
+Counters and session state are local and ignored by git. Promotions are
+written into the rule file, so a hard rule is hard on every clone.
+
+## 3. Internals of the mechanical gating
+
+### Hooks
 
 | Hook | What gate does |
 |---|---|
-| `SessionStart` | Creates the store if missing, re-renders the CLAUDE.md block, checks end conditions and stale paths, tells Claude how to save a rule, lists conditions only a person can judge. |
-| `UserPromptSubmit` | Recalls rules whose trigger words are in the prompt. Notes whether the prompt sounds like a rule ("never", "always", "instead", "from now on", ...). |
-| `PreToolUse` (every tool) | Checks the call against the rules: recall, deny, or ask. Protects gate's own store and hook settings. |
+| `SessionStart` | Creates the store if missing and re-renders the CLAUDE.md block. Checks end conditions and anchors. Turns on pipefail (below). Tells Claude how to save a rule. Lists end conditions only a person can judge. Offers once to turn hand-written CLAUDE.md lines into rules. Reports CLAUDE.md paths that no longer exist. |
+| `UserPromptSubmit` | Recalls rules whose trigger words are in the prompt. Notes whether the prompt has a rule cue ("never", "always", "instead", "from now on", ...). |
+| `PreToolUse` (every tool; `onFailure: "block"`, 30 s timeout) | Checks the call against every rule: recall (`additionalContext`), deny, or ask the operator. Guards gate's own store and the hook settings. |
 | `PostToolUse` | Ends a rule whose end condition is "this command succeeded". |
-| `PostToolUseFailure` | Writes the failed call down (redacted) for the end of the turn. |
-| `Stop` | Checks end conditions again. If the turn had a rule cue or a failure, asks Claude once to save what should outlast the turn. |
+| `PostToolUseFailure` | Records the failed call (redacted) for the end of the turn, unless the probe rule says it is noise. |
+| `Stop` | Checks end conditions again. Then, at most once per turn, holds Claude back with a question when the turn had a rule cue ("did the operator set a rule?") or a recorded failure ("what does this failure teach us?"). |
 
-Every rule is one file, `.claude/gate/rules/<id>.toml`. A rule written by
-Claude goes through `gate persist`, which checks it, fills in who, when and
-which message it came from, removes secrets, and writes it. Rules are plain
-text in the repo, so they are reviewed and committed like code.
+### Levels and promotion
 
-## The six jobs
+The level follows from the rule file; there is no level field.
 
-Each example below is output of the gate binary, run on a throwaway git
-project with the hook payloads captured from a real Claude Code session
-(`solution/gate/tests/fixtures/hooks/`). Rule ids are shortened. The launcher
-path is shown as `/plugin/bin/gate`; in a real session it is the absolute path
-of the installed plugin.
+| Rule has | Level | Where it acts |
+|---|---|---|
+| no scope, no violation | general | a line in the CLAUDE.md block |
+| a scope (paths, tools, triggers or commands), no violation | recall | added to Claude's context once per session, when the scope matches |
+| a violation, no `[promotion]` | soft | denied with the hint; the identical retry is let through and counted |
+| a violation and `[promotion]` | hard | denied every time; only `gate bypass` (operator) lets one call through |
 
-### 1. Remember what was agreed, and why
+A gated rule (soft or hard) is shown too, not only enforced. Project-wide, it
+is a CLAUDE.md line marked `(enforced)`. Scoped, it is recalled once per
+session in its scope.
 
-**Mechanism.** When the operator's prompt has a rule cue (always, never, don't,
-instead, until, because, from now on, stop, again, remember, rule, keep, ...),
-the `Stop` hook holds Claude back once and asks: did the operator set a rule
-this turn? Claude answers by running `gate persist` with the rule and the
-reason, or `gate persist --none`. gate fills in the provenance itself: `who`
-from `git config user.name` (else `$USER`), `when`, the session, and the uuid
-of the operator's message in the transcript. Claude cannot forge the id, the
-status or a promotion: gate ignores those fields on input.
+Each counted breach adds to a counter in `state/counters.toml`. A counted
+breach is an identical retry of a soft-denied call, or `gate violation <id>`
+when the operator corrects a breach by hand. When the counter reaches
+`promote_after` (default 2), gate writes `[promotion]` into the rule file.
+`gate demote <id>` undoes it.
 
-The operator types: *never force-push to main, a force-push lost commits last week*
+### Bash parsing and violation matchers
 
-At the end of the turn, Claude sees:
+gate parses commands with tree-sitter-bash and never matches the raw text.
+Before it matches a `[[violation]]` block (`command` = program and
+subcommand prefix, `args_any`, `args_all`), it:
+
+- unwraps wrappers (`timeout`, `env`, `nice`, `command`, `exec`, `eval`,
+  `sh -c`, ...);
+- skips git's global options (`-C`, `-c`, `--no-pager`);
+- expands git aliases, read from git's config files;
+- matches unique prefixes of long flags (`--forc` is `--force`, as git
+  accepts it).
+
+gate never runs a substitution. If an argument of a ruled program cannot be
+known (`$(...)`, an unset variable), `fail_mode = "closed"` (the default)
+denies the call and asks for the literal form. `fail_mode = "open"` lets it
+through with a loud note.
+
+For Edit, Write, MultiEdit and NotebookEdit, a `content` regex is checked
+against the new text of files in the rule's `paths`. A Bash write (`sed -i`,
+`>`, `tee`, `cp`) into such a file is denied, with a hint to use Edit or Write
+so gate can check the content.
+
+### Pipefail through CLAUDE_ENV_FILE
+
+`npm test | tail -30` exits 0 when the tests fail, so Claude Code would report
+no failure. `SessionStart` adds one line to `CLAUDE_ENV_FILE`, which Claude
+Code sources before each Bash command:
+
+```
+set -o pipefail 2>/dev/null || true # gate: failing pipeline stages fail the call
+```
+
+gate does not rewrite commands. If it cannot write the line, it says so to
+both Claude and the operator. Under pipefail, two exits are not recorded as
+failures:
+
+- 141, when a reader such as `head` closed the pipe early;
+- 1, when the whole command is one pipeline with a grep-family stage, or a
+  lone grep. That is grep finding no match.
+
+### The probe rule: which failures count
+
+Claude often probes the project: `cat CLAUDE.md 2>/dev/null` on a project
+without one exits 1. Probes like that teach nothing, so they are not recorded.
+From the parse:
+
+- `test`, `[` and `[[` never count as failures.
+- Read-only probes (`cat`, `ls`, `head`, `tail`, `wc`, `stat`, `file`) with
+  stderr discarded (`2>/dev/null`, `&>/dev/null`) do not count.
+- A `;` or newline list is judged by its last element only, as bash returns
+  only that status.
+- `&&`, `||` and pipelines check every element.
+- A command that is not a read and hides its errors still counts.
+
+Seen with the shipped binary:
+
+| Command (exit) | Recorded |
+|---|---|
+| `cat CLAUDE.md 2>/dev/null` (1) | no |
+| `[ -f missing ]` (1), `test -d nope && [[ -n "" ]]` (1) | no |
+| `ls; cat x 2>/dev/null` (1), `make build; cat x 2>/dev/null` (2) | no |
+| `yes \| head -1` (141), `grep -r TODO src \| wc -l` (1) | no |
+| `ls x 2>/dev/null; make build` (2) | yes |
+| `ls x 2>/dev/null && npm run build 2>/dev/null` (1) | yes |
+| `make test 2>/dev/null` (2), `cat missing.txt` (1) | yes |
+| `cargo test \| tail -30` (101), `make build && ls \| grep x` (1) | yes |
+
+## 4. How the six jobs are addressed
+
+The outputs below come from the shipped `solution/bin/darwin-arm64/gate`. It
+was run on a throwaway git project with hook payloads captured from real
+Claude Code sessions. Ids are shortened. `/plugin/bin/gate` stands for the
+installed launcher's absolute path. More examples:
+[reference.md](solution/docs/reference.md#examples).
+
+### Remember what was agreed, with who, when and why
+
+When the prompt has a rule cue, `Stop` asks Claude once:
 
 ```
 gate: before you stop: Did the operator set a rule or make a decision this turn
@@ -69,142 +202,116 @@ that should hold beyond it? If so, save it: `/plugin/bin/gate persist --session
 <id> <<'EOF'` with rule = "..." and why = "..." ...
 ```
 
-Claude saves it:
+Claude answers with `gate persist` (or `persist --none`). gate fills in the
+provenance itself:
 
-```
-$ /plugin/bin/gate persist --session <id> <<'EOF'
-rule = "Never force-push to main"
-why = "A force-push lost a teammate's commits last week"
-[[violation]]
-tool = "Bash"
-command = ["git", "push"]
-args_any = ["--force", "-f"]
-hint = "Push to a branch and open a PR instead"
-EOF
-gate: saved rule 01a24288-...-4905aaa908c0 (soft) in .claude/gate/rules/01a24288-...-4905aaa908c0.toml
-```
+- `who`: from `git config user.name`, else `$USER`;
+- `when`, and the session;
+- `message`: the uuid of the operator's message in the transcript.
 
-The rule file, with what gate added:
+Claude cannot set the id, the status or a promotion: gate ignores those
+fields on input. The rule file, as gate wrote it:
 
 ```toml
-schema = 1
-id = "01a24288-1c03-7205-b42f-4905aaa908c0"
+id = "01a25505-e60f-74b2-91d2-7ee0c54a03c3"
 rule = "Never force-push to main"
-why = "A force-push lost a teammate's commits last week"
+schema = 1
 status = "active"
+why = "A force-push lost a teammate's commits last week"
 
 [provenance]
-who = "Ada Example"
-when = 2026-12-04T19:29:06Z
+message = "4886ce8c-d48f-4e5c-b6b2-19d15132afa9"
 session = "11111111-2222-4333-8444-555555555555"
-message = "4886ce8c-d48f-4e5c-b6b2-19d15132afa9"   # the operator's message in the transcript
 source = "stop"
+when = 2026-12-08T09:39:39Z
+who = "Ada Example"
+
+[scope]
+anchors = []
+paths = []
+tools = ["Bash"]
+triggers = []
 
 [[violation]]
-tool = "Bash"
-command = ["git", "push"]
 args_any = ["--force", "-f"]
+command = ["git", "push"]
 hint = "Push to a branch and open a PR instead"
+tool = "Bash"
 ```
 
-**Bringing it back.** A rule with no scope and no violation (a "general" rule)
-is written into a managed block of the project's CLAUDE.md, which Claude Code
-loads in every session:
+The rule comes back in later sessions in one of three ways: as a CLAUDE.md
+line (general or project-wide gated rules), as recalled context (scoped
+rules), or as the reason of a denied call.
 
-```
-## Managed rules section start. Managed by `gate`, do not edit by hand >>
-- [c4cc4476] Use pnpm, never npm or yarn — The lockfile is pnpm-lock.yaml; yarn broke CI in November (Ada Example, 2026-12-04)
-<< Managed rules section end
-```
+### End rules when their condition is met, and flag stale ones
 
-Scoped rules come back in context at the moment they apply (job 3); gated rules
-come back as the reason of a denied call (job 6).
-
-### 2. Know when a rule stops applying
-
-**Mechanism.** A rule can carry end conditions. gate checks them on
-`SessionStart` and `Stop`, and after successful Bash commands:
-
-| `[[end]]` | Ends the rule when |
+| `[[end]]` | The rule ends when |
 |---|---|
 | `path = "src/legacy/**"`, `event = "deleted"` | nothing matches the glob any more |
-| `path = "...", event = "created"` | something matches it |
+| `path = "..."`, `event = "created"` | something matches it |
 | `tool = "Bash"`, `command = ["cargo", "clippy"]`, `on = "success"` | that command succeeds |
 | `git_merged = "redesign"` | the branch is merged into HEAD |
-| `prose = "until the redesign lands"` | never by itself: listed at every SessionStart with "Has this happened?" for Claude to ask |
+| `prose = "until the redesign lands"` | never by itself: listed at each SessionStart for Claude to ask about |
 
-`gate persist` refuses an end condition that already holds (the rule would end
-at once).
+gate checks these at `SessionStart`, at `Stop`, and after successful Bash
+commands. `gate persist` refuses an end condition that already holds.
 
-**Stale instructions.** When a rule is saved with `[scope] paths`, gate records
-the paths that exist as `anchors`. If an anchor later matches no file (the code
-moved), the rule is marked `stale` rather than silently kept. An end condition
-that is met takes precedence over staleness. <!-- TODO(builder-docs): verify on builder-live's anchor/end fix sha -->
- For hand-written CLAUDE.md lines,
-gate reports backticked paths that no longer exist:
-
-```
-gate: CLAUDE.md names paths that do not exist; the lines around them may be stale: `docs/old.md`
-```
-
-Example: a rule that ends when `old/` is removed.
-
-```toml
-rule = "Keep old/ until the migration is done"
-why = "The import script still reads it"
-[[end]]
-path = "old/**"
-event = "deleted"
-```
-
-After `rm -rf old`, the next `Stop`:
+When a rule is saved, the scope paths that exist are recorded as `anchors`.
+If an anchor later matches nothing (the code moved), the rule is marked
+`stale`. A met end condition wins over a missing anchor. After
+`rm -rf src/legacy`, a rule scoped to `src/legacy/**` that ends when it is
+deleted reports:
 
 ```
-gate: rule [01a24289-...-890231107aa5] Keep old/ until the migration is done is now ended: `old/**` no longer exists.
+gate: rule [...3cef1bcbe768] Do not touch the legacy UI until the redesign lands is now ended: `src/legacy/**` no longer exists.
 ```
 
-An ended rule leaves the CLAUDE.md block and is no longer recalled or
-enforced. `gate prune` deletes ended and stale rule files. A gated rule (soft
-or hard) does not end by itself: gate records a proposal and the rule stays
-enforced until the operator confirms with `gate end <id>`.
+For hand-written CLAUDE.md lines, gate reports backticked paths that no longer
+exist: ``gate: CLAUDE.md names paths that do not exist; the lines around them
+may be stale: `docs/old.md` ``.
 
-### 3. Apply a rule only where it belongs
+A soft or hard rule never ends by itself. gate records a proposal, and the
+rule stays enforced until the operator confirms with `gate end <id>`.
+`gate prune` deletes ended and stale rules.
 
-**Mechanism.** `[scope]` says where a rule applies. A scoped rule is not in
-CLAUDE.md; gate puts it into Claude's context (`additionalContext`) once per
-session, at the first moment it matches:
+### Apply a rule only where it belongs
 
-| `[scope]` field | Recalled when |
+| `[scope]` | Recalled when |
 |---|---|
 | `paths = ["src/ui/**/*.rs"]` | a tool reads or writes a matching file |
 | `tools = ["Bash"]` | that tool is used |
-| `triggers = ["release"]` | the prompt contains the word (case-insensitive, simple stemming: "releases" matches) |
+| `triggers = ["release"]` | the prompt holds the word (case-insensitive, simple stemming: "releases" matches) |
 | `commands = [["cargo", "test"]]` | a Bash command starts with that program and subcommand |
 
-```toml
-rule = "Release notes go in CHANGELOG.md, newest first"
-why = "The release script reads the top entry"
-[scope]
-triggers = ["release"]
+A recalled rule reaches Claude once per session, at the first call in scope:
+`gate recall: [...] Release notes go in CHANGELOG.md, newest first (why: ...)`.
+Prompts and files out of scope get nothing. Violation checks are scoped the
+same way: a hex-colour rule on `src/ui/**/*.rs` denies an edit of
+`src/ui/theme.rs` and lets the same edit of `src/other.rs` through.
+
+**Scope paths are fitted to the real tree** when the rule is saved:
+
+- A path narrows to the narrowest existing folder the operator named in that
+  turn's message. With "in the integration tests always use the fixtures
+  helper", `tests/**` becomes `tests/integration/**`, not `tests/unit`.
+- A path that matches nothing is dropped, not widened.
+- A path the operator wrote out (`src/ui`) is kept even before it exists.
+
+```
+gate: scope tests/** narrowed to tests/integration/**, the folder you named.
+gate: scope docs/guides/** matches nothing in the project, so the rule is not scoped by it (no wider path is guessed).
 ```
 
-Prompt *prepare the releases for friday*, Claude's context gets:
+Gap: gate fits only to folders that exist. If the operator names a kind
+that has no folder of its own (say "integration tests" when they sit next to
+the unit tests in `tests/`), gate cannot narrow, and the rule covers the whole
+path Claude gave.
 
-```
-gate recall: [01a24289-...-b1c01960bbdc] Release notes go in CHANGELOG.md, newest first (why: The release script reads the top entry)
-```
+### Learn from failures
 
-Prompt *fix the login bug*: nothing. An edit of `src/legacy/a.rs` recalls a rule
-scoped to `src/legacy/**`; the second edit in the same session does not repeat
-it. The recalled set is cleared when the session is compacted or cleared.
-
-### 4. Learn from what went wrong
-
-**Mechanism.** `PostToolUseFailure` writes each failed call (the command, the
-first 5 lines of the error, redacted) to `state/failures.jsonl`. At `Stop`,
-gate shows Claude the list and asks what it teaches. A lesson is saved like
-any rule, with `source = "failure"`. The list is deleted at `Stop` and at
-`SessionStart`.
+`PostToolUseFailure` records each failed call (the command and the first 5
+lines of the error, redacted), except the noise the probe rule filters out.
+Pipefail makes piped failures visible. At `Stop`, gate shows Claude the list:
 
 ```
 gate: What does this failure teach us? These calls failed this turn:
@@ -216,68 +323,44 @@ that does not work here, a flag it needs, a path that moved), save it as a rule
 with source = "failure" ... If it teaches nothing lasting, just stop.
 ```
 
-A lesson about a command is best saved with `[scope] commands`, so it comes
-back right before the command is run again:
+A lesson saved with `[scope] commands = [["cargo", "test"]]` comes back right
+before `cargo test` runs again, and not before `cargo build`.
 
-```toml
-rule = "Run cargo test with --locked"
-why = "CI fails on an unlocked build"
-[scope]
-commands = [["cargo", "test"]]
-[provenance]
-source = "failure"
+### Keep CLAUDE.md clean
+
+- gate writes only its own block, between two marker lines, one line per rule.
+  The block is re-rendered at every `SessionStart`, so a hand edit inside it
+  is undone; the rule files are the source. The block is removed when it
+  would list no rule.
+- **Replace, don't add.** Before saving, Claude is told to read CLAUDE.md and
+  the rules it has seen, and to list a rule the new one replaces in
+  `supersedes`. gate deletes the replaced file and its line:
+  `gate: rule 01a25505-e712-76d2-b86e-dd28a705157b was replaced and deleted.` A soft or
+  hard rule is not replaced on Claude's word alone: it stays enforced until
+  the operator confirms.
+- **Hand-written lines.** gate never edits lines outside its block. It tells
+  Claude what to do with one that a new rule repeats or contradicts: remove it
+  when the rule shows in gate's block, otherwise change it, "so CLAUDE.md says
+  it once". On the first `SessionStart`, gate also offers to turn hand-written
+  lines into rules, which the operator accepts one by one.
+
+```
+## Managed rules section start. Managed by `gate`, do not edit by hand >>
+- [3da5e0f8] Staging token is [REDACTED:secret-in-prose], port 3000, code ab12 — probe (Ada Example, 2026-12-08)
+- [676b32f0] Use [REDACTED:dotenv] for staging; the [REDACTED:dotenv] box is old — probe2 (Ada Example, 2026-12-08)
+- [e5f99b2e] (enforced) Never run make deploy from a laptop — Deploys go through CI only (Ada Example, 2026-12-08)
+<< Managed rules section end
 ```
 
-`cargo test -q` then brings back `gate recall: [...] Run cargo test with --locked
-(why: CI fails on an unlocked build)`; `cargo build` does not.
+### Block rules that keep getting broken
 
-### 5. Keep the instructions clean
-
-**Mechanism.**
-
-- One rule per file, one line per general rule in CLAUDE.md. gate rewrites only
-  its own block, between the two marker lines, and re-renders it on every
-  `SessionStart` (a hand edit inside the block is undone; the rule files are
-  the source).
-- Replacing, not adding: before saving, Claude is told to read CLAUDE.md and
-  the rules it has seen, and to list a rule the new one replaces in
-  `supersedes`. gate deletes the replaced file and its line.
-
-  ```
-  $ gate persist ... supersedes = ["9ad3bd9d"] ...
-  gate: saved rule 01a24289-...-aa0fc4cc4476 (general) in .claude/gate/rules/...
-  gate: rule 01a24288-1c5c-7146-871b-3a4e9ad3bd9d was replaced and deleted.
-  ```
-
-  A rule with a violation pattern is not replaced on Claude's word alone: it
-  stays enforced until the operator confirms.
-- Hand-written CLAUDE.md lines: on the first `SessionStart`, gate tells Claude
-  how many lines it does not manage and asks it to propose which are lasting
-  rules; each one the operator accepts is saved as a rule. gate never edits
-  lines outside its block.
-- `gate prune` deletes ended and stale rules.
-
-gate writes the block into `./CLAUDE.md`, or `./.claude/CLAUDE.md` if that is
-the one the project keeps (never both), or the file named by `claude_md` in
-`config.toml`.
-
-### 6. Stop a rule being broken again
-
-**Mechanism.** A rule with a `[[violation]]` block is checked on every
-`PreToolUse`. Bash commands are parsed with tree-sitter-bash, not matched as
-text: wrappers (`timeout`, `env`, `nice`, `command`, `exec`, `eval`, `sh -c`,
-...) are unwrapped, git global options (`-C`, `-c`, `--no-pager`) skipped, repo
-git aliases expanded, and unique prefixes of long flags matched (`--forc` is
-`--force`, as git accepts it). For Edit, Write, MultiEdit and NotebookEdit a
-`content` regex is checked against the new text, for files in the rule's
-`paths`.
-
-The first breach is denied with the rule, the reason and the hint:
+The first breach of a soft rule is denied, with the rule, the reason and the
+hint. The operator sees the same text:
 
 ```
 gate: this call breaks project rules.
 
-[01a24288-...-4905aaa908c0] Never force-push to main
+[...-3ec595dc0de1] Never force-push to main
   why: A force-push lost a teammate's commits last week
   hint: Push to a branch and open a PR instead
   This rule is soft: follow the hint. If the operator asked for exactly this
@@ -285,369 +368,252 @@ gate: this call breaks project rules.
   it as a violation (after 2 the rule becomes hard).
 ```
 
-The same text goes to the operator as a `systemMessage`. Each counted breach
-(an identical retry, or `gate violation <id>` when the operator corrects one by
-hand) adds to the rule's counter. At `promote_after` (default 2) gate writes a
-`[promotion]` into the rule file:
+At the second counted breach:
 
 ```
-gate: rule [01a24288-...-4905aaa908c0] Never force-push to main was broken 2 times
-and is now hard: every call that breaks it will be denied. The operator can undo
-this with `gate demote 01a24288-1c03-7205-b42f-4905aaa908c0`.
+gate: rule [...] Never force-push to main was broken 2 times and is now hard:
+every call that breaks it will be denied. The operator can undo this with
+`gate demote ...`.
 ```
 
-From then on every breach is denied, retries included. These were all denied
-for that rule: `git push --force origin main`, `git push -f origin main`,
-`timeout 5 git push --force`, `git -C . push --forc origin main`,
-`eval "git push -f"`, and `git push $(echo --force)` (gate cannot know what the
-substitution prints, so with `fail_mode = "closed"` it denies and asks for the
-literal form).
+The rule file gains `[promotion]` (`level = "hard"`, `at`, `violations = 2`).
+These calls were all denied by that rule:
 
-A content rule, with what happens to a Bash write into the same file:
+- `git push --force origin main` and `git push -f origin main`;
+- `timeout 5 git push --force`;
+- `git -C . push --forc origin main`;
+- `eval "git push -f"`;
+- `git push $(echo --force)`, under `fail_mode = "closed"`.
 
-```toml
-rule = "No raw hex colours in UI code"
-why = "Theme tokens keep dark mode working"
-[scope]
-paths = ["src/ui/**/*.rs"]
-[[violation]]
-tool = "Edit"
-content = '#[0-9a-fA-F]{6}\b'
-hint = "Use the colour tokens from src/ui/theme.rs"
-```
+gate also protects itself:
 
-- Edit of `src/ui/theme.rs` adding `"#ff00aa"`: denied with the hint.
-- The same edit in `src/other.rs`: allowed (out of scope).
-- `sed -i.bak s/x/y/ src/ui/theme.rs`: denied: "Write it with the Edit or Write
-  tool so gate can check the new content."
+- A command or edit that changes `.claude/gate/` is denied
+  (`rm -rf .claude/gate`, `sed -i ... .claude/gate/config.toml`).
+- `disableAllHooks` is denied; `enabledPlugins` asks the operator.
+- Operator commands run by Claude (`demote`, `stale`, `prune`, `bypass`, and
+  `end` on a gated rule) ask the operator.
+- If the store is removed outside Claude (`git clean`, a checkout), gate
+  restores the rules and their promotions from the shadow copy, and says so.
 
-gate also protects itself. A Bash command or a file edit that changes
-`.claude/gate/` is denied (`rm -rf .claude/gate`, `sed -i ... .claude/gate/config.toml`);
-setting `disableAllHooks` is denied; touching `enabledPlugins` asks the
-operator. If the store is removed outside Claude (`git clean -fdx`, a checkout),
-gate restores the rules and their promotions from its shadow copy (see below)
-and says so:
+## 5. Persistence of rules
 
-```
-gate: restored rule [01a24288-...-4905aaa908c0] "Never force-push to main": it was removed outside gate. Only `gate prune` removes rules.
-```
+### Layout
 
-## Levels: from a line in CLAUDE.md to a blocked call
+Seen with `find` and `stat` after a session start, saved rules, denied calls,
+a failure and a stop:
 
-The level follows from what the rule file holds; there is no level field to set.
-
-| Rule has | Level | Where it acts |
-|---|---|---|
-| no scope, no violation | general | the CLAUDE.md managed block |
-| a scope (`paths`, `tools`, `triggers` or `commands`), no violation | recall | context, once per session, when the scope matches |
-| a violation, no `[promotion]` | soft | denied with the hint; the identical retry passes and is counted |
-| a violation and `[promotion]` | hard | denied, always; only `gate bypass` lets one call through |
-
-A scope with only `anchors` is general: anchors say when a rule goes stale, not
-where it applies.
-
-Counters are local state and not committed. Promotions are written into the
-rule file, so a hard rule is hard on every clone. `gate demote <id>` makes it
-soft again and resets its counter.
-
-Full schema: [`solution/docs/schema.md`](solution/docs/schema.md).
-
-## Install
-
-You need macOS or Linux, git, and Claude Code.
-
-In Claude Code, in one step:
-
-```
-/plugin install never-say-it-twice --marketplace marjan89/never-say-it-twice
-```
-
-or the two-step flow:
-
-```
-/plugin marketplace add marjan89/never-say-it-twice
-/plugin install never-say-it-twice@never-say-it-twice
-```
-
-Restart Claude Code in your project. The first `SessionStart` creates
-`.claude/gate/`. Commit `.claude/gate/` (rules and config) and the `.gitignore`
-line gate adds.
-
-To try it without installing, from a clone of this repo:
-
-```
-./try-plugin ~/some-project
-```
-
-### Prebuilt binaries
-
-The plugin ships one binary per platform, committed to `main` by the CI
-workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) after the
-tests pass:
-
-```
-solution/bin/gate                 the launcher (a POSIX sh script the hooks call)
-solution/bin/darwin-arm64/gate    macOS, Apple silicon
-solution/bin/darwin-x64/gate      macOS, Intel
-solution/bin/linux-x64/gate       Linux x86-64 (musl, static)
-solution/bin/linux-arm64/gate     Linux arm64 (musl, static)
-solution/bin/SHA256SUMS
-```
-
-To check them: `cd solution/bin && shasum -a 256 -c SHA256SUMS` (or
-`sha256sum -c`). The launcher picks `<os>-<arch>` from `uname` and runs it. It
-never builds or downloads anything.
-
-**No binary for your platform** (or it cannot start):
-
-- in a project with no rules yet, every hook exits 0 and Claude Code shows
-  `gate: FAILED: no binary for <os>-<arch>; rules are not enforced in this
-  project (none exist yet). See the README.` Nothing is blocked.
-- in a project that has rules, gate fails closed: every tool call is blocked
-  (`PreToolUse` exits 2) with `gate: FAILED: gate hook pre-tool-use: no binary
-  for <os>-<arch>. gate did not check this step; ...`, and the other hooks
-  report the error. Build the binary (below), or disable the plugin.
-
-### Build from source
-
-Needs a Rust toolchain (edition 2024) and a C compiler (tree-sitter has C sources).
-
-```
-cd solution/gate
-cargo build --release --locked
-cp target/release/gate ../bin/<os>-<arch>/gate     # e.g. darwin-arm64, linux-x64
-```
-
-Then, from your project, `<plugin>/bin/gate doctor` checks the setup:
-
-```
-ok   project root ...
-ok   gitleaks: 222 secret rules compiled
-ok   CLAUDE_PLUGIN_DATA is set (shadow copy of rules and promotions)
-ok   config.toml: fail_mode Closed, promote_after 2
-ok   5 rules load
-ok   modes 700/600 under .claude/gate
-ok   no secret found in the store
-```
-
-## What gate writes, and where
-
-Everything gate writes is listed here. Seen on a fresh git project after a
-session start, a few saved rules, denied calls, a failure and a stop:
-
-| Path | Mode | In git | What |
+| Path | Mode | Commit? | Holds |
 |---|---|---|---|
-| `.claude/gate/` | 700 | yes | the store |
 | `.claude/gate/config.toml` | 600 | yes | `fail_mode`, `promote_after`, optional `claude_md` path |
 | `.claude/gate/rules/<id>.toml` | 600 | yes | one rule per file |
-| `.claude/gate/.lock` | 600 | (empty file) | advisory lock held for every write |
-| `.claude/gate/state/` | 700 | no | local state, ignored twice: a `.gitignore` line and `state/.gitignore` containing `*` |
-| `state/counters.toml` | 600 | no | violations per rule |
-| `state/pending.toml` | 600 | no | soft denies waiting for a retry (a salted hash of the call, never the call) |
-| `state/salt` | 600 | no | random salt for those hashes |
-| `state/sessions/<session>.toml` | 600 | no | per session: transcript path, current prompt id, whether the prompt had a rule cue, whether this turn saved a rule |
-| `state/recalled/<session>` | 600 | no | ids already recalled in this session |
-| `state/failures.jsonl` | 600 | no | failed calls of the current turn (redacted); deleted at Stop and SessionStart |
-| `state/flags.toml` | 600 | no | whether the CLAUDE.md import was offered |
-| `state/proposals.toml` | 600 | no | status changes of gated rules waiting for the operator |
-| `state/bypass.toml` | 600 | no | one-call bypasses granted by the operator |
-| `.gitignore` | kept (644 if new) | yes | gate appends one line: `.claude/gate/state/` |
-| `CLAUDE.md` (or `.claude/CLAUDE.md`) | kept | yes | gate writes only the managed block between its two marker lines; removes the block when there are no general rules |
-| `$CLAUDE_PLUGIN_DATA/gate/<sha256 of project path>/rules/<id>.toml` | 700 / 600 | outside the project | shadow copy of every rule, redacted like the original |
+| `.claude/gate/.lock` | 600 | no (see below) | empty; the advisory lock for every write |
+| `.claude/gate/state/` | 700 | no, ignored | local state, listed in [reference.md](solution/docs/reference.md#state-files): violation counters, pending soft denies (a salted hash, never the call), session records, recalled ids, this turn's failures, proposals, bypasses |
+| `.gitignore` | kept | yes | gate appends `.claude/gate/state/` |
+| `CLAUDE.md` or `.claude/CLAUDE.md` | kept | yes | gate's block only, wherever the project keeps CLAUDE.md, never both |
+| `$CLAUDE_PLUGIN_DATA/gate/<sha256 of project path>/rules/*.toml` | 700/600 | outside the repo | shadow copy of every rule, redacted like the original |
+| `$CLAUDE_PLUGIN_DATA/gate/<sha256 of project path>/repo` | 600 | outside the repo | the repo's root commit ids (`none` before the first commit) |
 
-- gate re-applies 700/600 on every run, because git does not keep modes. A
-  symlink inside the store is refused.
-- Every write is atomic (temp file and rename) under the lock, which waits up
-  to 10 s and then fails loud rather than write unlocked.
-- gate never runs `git add` or `git commit`. Committing rules is the
-  operator's choice.
-- The shadow copy is what lets gate restore a rule or a promotion that a git
-  checkout or clean removed. Claude Code sets `CLAUDE_PLUGIN_DATA` for plugins;
-  without it gate keeps no shadow copy and says so at every `SessionStart`.
-- `.claude/` itself, if gate creates it, gets the default mode (755 here).
+Notes:
 
-## Secrets
+- The store's directories are 700 and its files 600. gate re-applies the
+  modes on every run, because git does not keep them.
+- Every write is atomic (a temp file and a rename) under the lock, which waits
+  up to 10 s and then fails loud.
+- gate never runs `git add` or `git commit`.
+- **What to commit:** `git add .claude/gate/rules .claude/gate/config.toml
+  .gitignore CLAUDE.md`. Do not `git add .claude/gate/` whole: `.lock` is not
+  ignored (a known limit; it is an empty file). `state/` is ignored twice, by
+  the `.gitignore` line and by `state/.gitignore` containing `*`.
 
-A secret must never reach anything gate keeps. Every string gate writes, to a
-rule, state, the shadow copy, CLAUDE.md, or its own output to Claude and the
-operator, goes through one redactor first ([`src/redact.rs`](solution/gate/src/redact.rs)).
-Each secret becomes `[REDACTED:<rule-id>]`. If the redactor cannot load, gate
-writes nothing and prints nothing that could hold a secret, and says so.
+### The shadow copy and repo identity
 
-What it finds:
-
-1. **gitleaks' default rules** (v8.30.1: 222 rules, 221 of them match text;
-   one matches file paths only), compiled into the binary from
-   [`solution/gate/rules/gitleaks.toml`](solution/gate/rules/gitleaks.toml),
-   used under the MIT license
-   ([`GITLEAKS-LICENSE`](solution/gate/rules/GITLEAKS-LICENSE)). Keywords,
-   entropy and allowlists are honoured as gitleaks does.
-2. **Credential contexts gitleaks misses**, at any length: password in a URL
-   (the user-and-password part before `@`), `mysql -p<pw>`, `--password X`, `docker login -p`,
-   `redis-cli -a`, `.netrc` lines, `<password>` XML, `Bearer`/`Basic` headers,
-   secret-named assignments (`DB_PASSWORD=...`, `api_key: ...`), prose such as
-   "the password is X", and private key blocks.
-3. **Values the project knows**: every value in `.env*` files at any depth
-   (found with `git ls-files`, including ignored files, or a bounded walk
-   outside git), `.envrc`, `.npmrc` auth tokens, `.pgpass` passwords, and
-   values of secret-named variables in the hook's environment. A `.env` value
-   is redacted wherever it appears, at any length. <!-- TODO(builder-docs): verify against builder-redact2's merged sha -->
-4. **Encoded forms** of those values: URL-encoded, JSON-escaped, and inside
-   base64.
-
-Example: with `DB_PASSWORD=<value>` in `.env`, a rule saved as
-`Connect with password <value> ...` is written as
-`rule = "Connect with password [REDACTED:dotenv] ..."`, and `persist` reports
-`gate: redacted 1 secret(s) (dotenv) before writing`. A GitHub token in a rule
-became `[REDACTED:github-pat]`. A search for both values across `.claude/`,
-CLAUDE.md and the shadow copy found nothing.
-
-Fingerprints of denied calls are taken after redaction and salted, so not even
-a hash of a secret is stored. `gate doctor` scans the store for secrets and
-fails if it finds one, without printing it.
-
-Not covered: gate redacts what *gate* writes. Claude Code's own transcripts
-and settings are outside it. A secret that matches no pattern, is not in a
-`.env*` file and is not in the environment cannot be recognised (for example
-a made-up token with too little entropy for gitleaks).
-
-## Network and the programs gate runs
-
-**gate makes no network calls.** It has no HTTP client and no socket code. It
-makes no model calls; the rules are written by the Claude session that is
-already running.
-
-The only program gate starts is `git`, read-only, in three places:
-
-| Call | Why |
-|---|---|
-| `git ls-files -z -co --exclude-standard -- <.env/.npmrc/.pgpass globs>` and `-oi --directory` | find secret files to redact their values |
-| `git merge-base --is-ancestor <branch tip> HEAD` | the `git_merged` end condition |
-| `git config user.name` | `who` in a rule's provenance (`gate persist` only) |
-
-Branch names, HEAD and git aliases are read from git's files, not by running git.
-
-Every call goes through [`src/gitexec.rs`](solution/gate/src/gitexec.rs), which:
-
-- passes arguments as argv, never through a shell;
-- adds `-c core.fsmonitor=false -c core.untrackedCache=false -c core.hooksPath=/dev/null -c protocol.allow=never` and `--no-pager`, so the repo's config cannot make git run a program or reach the network;
-- sets `GIT_OPTIONAL_LOCKS=0` (never takes the index lock), `GIT_TERMINAL_PROMPT=0`, `GIT_NO_LAZY_FETCH=1`;
-- removes inherited `GIT_DIR`, `GIT_WORK_TREE` and similar variables that would point git at another repository;
-- gives git no stdin, and kills it after 5 seconds.
-
-gate never runs the commands Claude wants to run, nor `$(...)` substitutions in
-them: it parses them. A few git queries in a substitution (current branch,
-`pwd`) are answered by reading files.
-
-## Commands
-
-The hooks run `gate hook <event>`. Claude runs the agent commands; gate allows
-them without a permission prompt only when they are exactly one plain call
-through the plugin's launcher. Operator commands run by Claude make gate ask
-the operator (`permissionDecision: ask`).
+Claude Code gives each plugin a data folder, `CLAUDE_PLUGIN_DATA`. gate keeps
+a redacted copy of every rule there. If a rule file or a promotion disappears
+outside gate, gate puts it back and says so:
 
 ```
-gate persist --session <id>          save a rule (TOML on stdin)
-gate persist --none --session <id>   nothing to save this turn
-gate violation <id> --session <id>   the operator corrected a breach; counts toward hard
-gate end <id> [--reason "..."]       end a rule (asks the operator for soft and hard rules)
-gate doctor                          check the setup and the store
-
-gate demote <id>                     operator: hard -> soft, counter reset
-gate stale <id>                      operator: mark a rule stale
-gate prune                           operator: delete ended and stale rules
-gate bypass <id> [--session <id>]    operator: let one call through a gated rule
-
---dry-run                            any command: print what would be written, write nothing
+gate: restored rule [...] "Never force-push to main": it was removed outside gate. Only `gate prune` removes rules.
 ```
 
-An `<id>` is the full id or its last 8 or more hex digits (the short id in
-CLAUDE.md). An ambiguous suffix fails and lists the candidates.
-
-## When gate fails
-
-gate fails loud, to Claude and to the operator. Absence of a message never
-means "checked".
-
-- **A call gate cannot check** (a command it cannot parse, or an argument it
-  cannot know, like `$(...)` or an unset variable, for a program that has a
-  rule): `fail_mode = "closed"` (default) denies it and asks for the literal
-  form; `fail_mode = "open"` lets it through with a note to Claude and a
-  `systemMessage` to the operator.
-- **A broken rule file**: never skipped silently. `PreToolUse` blocks and
-  names the file; the other hooks report it.
-- **gate crashes or errors**: `PreToolUse` blocks the call (exit 2) when the
-  project has rules, and lets it through with a `systemMessage` when it has
-  none. `SessionStart` and `UserPromptSubmit` report it (blocking there would
-  erase the prompt). `Stop` reports it and never loops.
-- **The binary is missing or killed**: the launcher maps it the same way (see
-  [Install](#install)). `hooks.json` also sets `onFailure: "block"` and a 30 s
-  timeout on `PreToolUse`.
-
-## Known limits
-
-- **gate depends on Claude to write rules.** gate asks at the end of a turn
-  with a rule cue; Claude decides what the rule, the reason and the scope are.
-  A decision phrased without any cue word is not asked about. A rule saved
-  with a poor violation pattern enforces poorly.
-- **Violation patterns match tokens, not meaning.** A rule with
-  `args_any = ["-i"]` for `sed` denies `sed -i` and `sed -i.bak` but not
-  `sed --in-place`: list both spellings. (Writes into files with a content
-  rule are caught either way: any Bash write there is denied.)
-- **Masked failures** (decision D6, accepted). `npm test | tail` exits 0, so
-  Claude Code reports no failure and gate learns nothing from it. For the same
-  reason, an `on = "success"` end condition can fire on a piped command whose
-  first stage failed.
-- **Content rules see the new text only**: the `new_string` of an edit or the
-  content of a write, not the whole file after the change.
-- **Prose end conditions are never checked by gate.** They are shown to
-  Claude at each session start.
-- **A merged branch that was deleted** cannot be told from one never checked
-  out: gate asks instead of ending the rule.
-- **Triggers are words**, with crude English stemming; synonyms are not matched.
-- **Soft rules let an identical retry through.** That is the design (the
-  operator may want exactly that call), and each retry counts toward hard.
-- **macOS and Linux only.** The launcher is POSIX sh.
-- **Permission modes**: gate's `deny` holds in every mode. Whether an `ask`
-  from gate is shown in modes that skip prompts was not checked.
-
-The adversarial review and every decision behind these limits:
-[`solution/docs/review-triage.md`](solution/docs/review-triage.md).
-
-## Tests and CI
-
-`cargo test` in `solution/gate`: 372 tests pass, 0 fail, 3 are ignored by
-design (helpers that other tests run in a child process with a changed
-environment). They run gate's real binary against temporary git projects with
-a cleared environment (no global git config, a temporary HOME), using hook
-payloads captured from a real Claude Code session. Each of the 221 gitleaks
-text rules is tested against a sample generated from its own regex at test time
-(no literal secret is in the repo).
-
-<!-- TODO(main): replay end-to-end tests from builder-replay: count and what they cover -->
-
-CI ([`build.yml`](.github/workflows/build.yml)), on every push to `main` that
-touches gate: `cargo test --locked` on Ubuntu 24.04 and macOS 15, the launcher
-test ([`launcher-test.sh`](.github/workflows/launcher-test.sh): a missing,
-crashing, aborting or killed binary never fails open), then release builds for
-the four platforms, a `--help` smoke test of each, and a commit of the binaries
-with `SHA256SUMS`.
-
-## Repository layout
+The copy is keyed by the project's path. A different repo at the same path
+must not inherit those rules, so the copy also records the repo's root
+commits (`git rev-list --max-parents=0 --all --reflog`). Two sets that share a
+root count as the same repo. When a new repo was created at the same path:
 
 ```
-solution/                    the plugin
-  .claude-plugin/plugin.json
-  hooks/hooks.json           the six hooks
-  bin/gate                   launcher; bin/<os>-<arch>/gate the binaries
-  gate/                      the Rust source (src/), tests (tests/), gitleaks rules (rules/)
-  docs/schema.md             store and rule schema
-  docs/review-triage.md      review findings and decisions
-.claude-plugin/marketplace.json
-try-plugin                   run Claude on another project with only this plugin
-check                        pre-hand-in checks
-.worklog/                    work log
+gate: found rules from another project at this path (repo 93954048); not restored. `gate prune` clears them.
 ```
 
-License: MIT ([`LICENSE`](LICENSE)). The embedded gitleaks rules are MIT,
-copyright Zachary Rice ([`solution/gate/rules/GITLEAKS-LICENSE`](solution/gate/rules/GITLEAKS-LICENSE)).
+If git cannot tell (an error or a timeout), gate trusts the copy and says so.
+Without `CLAUDE_PLUGIN_DATA` there is no shadow copy, and gate says so at each
+`SessionStart`.
+
+### Secrets
+
+Every string gate writes or prints passes through one redactor
+([src/redact.rs](solution/gate/src/redact.rs)) and each secret becomes
+`[REDACTED:<rule-id>]`. That covers rules, state, the shadow copy, CLAUDE.md,
+and messages to Claude and the operator. If the redactor cannot load, gate
+writes nothing and prints nothing that could hold a secret.
+
+- **gitleaks' default rules**, v8.30.1. There are 222; 221 match text and one
+  matches file paths only. They are compiled in from
+  [rules/gitleaks.toml](solution/gate/rules/gitleaks.toml) under the MIT
+  license ([GITLEAKS-LICENSE](solution/gate/rules/GITLEAKS-LICENSE)).
+- **Credential contexts gitleaks misses**, at any length: a password in a
+  URL, `mysql -p<pw>`, `--password X`, netrc lines, `Bearer`/`Basic`
+  headers, `DB_PASSWORD=...` assignments, prose such as "the token is X", and
+  private key blocks.
+- **Values from `.env*` files**, redacted wherever they appear as whole
+  tokens. gitleaks decides which values are secrets:
+  - a value a gitleaks rule matches;
+  - else any value of any length whose key holds a gitleaks keyword (access,
+    api, auth, key, credential, creds, passwd, password, secret, token),
+    except booleans, numbers, placeholders and gitleaks' allowlisted values;
+  - else a value of 10+ characters with gitleaks' entropy.
+
+  With `API_TOKEN=<4 chars>`, `PORT=3000` and `SHORT=<4 chars>` in `.env`, a
+  rule text came out as `Use [REDACTED:dotenv] for staging` and
+  `port 3000, code ab12`.
+- **Values from the environment, `.npmrc` and `.pgpass`**: 8+ characters or
+  random-looking. **Encoded forms** (URL-encoded, JSON-escaped, base64) of
+  every known value are redacted too.
+
+**persist refuses secret matchers.** A secret in a scope path, a trigger, a
+command or a violation pattern would be stored redacted and never match.
+gate refuses the rule and names the `.env` key, never the value:
+
+```
+gate: the rule's patterns hold the value of DB_PASSWORD from the project's .env
+files, a secret; gate would store it redacted and the pattern would never match.
+Nothing was saved. Write the rule without the secret (match the command or flag,
+not the value).
+```
+
+Limits:
+
+- A short value under a key that is not on gitleaks' list (`DB_PASS`,
+  `MYSQL_PWD`, `SMTP_PASS`, ...) is not redacted by value. The assignment
+  written out in text is still caught.
+- `DB_PASSWORD=test` turns "cargo test" into "cargo [REDACTED:dotenv]".
+- A token with too little entropy for gitleaks (a run of one letter) is not
+  recognised.
+- gate redacts only what gate writes. Claude Code's own transcripts are
+  outside it.
+- `gate doctor` reports "no secret found in the store" when the redactor finds
+  none. That proves only that nothing the redactor recognises is there.
+
+## 6. What the user can expect
+
+### Install
+
+Install through the marketplace (above), or in one step:
+`/plugin install never-say-it-twice --marketplace marjan89/never-say-it-twice`.
+
+To try it from a clone, with none of your own setup:
+`./try-plugin ~/some-project`.
+
+The launcher `solution/bin/gate` runs `solution/bin/<os>-<arch>/gate`.
+Binaries are shipped for darwin-arm64, darwin-x64, linux-x64 and linux-arm64
+(static musl). CI builds them after the tests pass and commits them with
+`SHA256SUMS`; check them with `cd solution/bin && shasum -a 256 -c SHA256SUMS`.
+
+With no binary for your platform:
+
+- in a project without rules, every hook exits 0 with `gate: FAILED: no
+  binary for <os>-<arch>; rules are not enforced in this project (none exist
+  yet). See the README.`;
+- in a project with rules, every tool call is blocked (exit 2) until a binary
+  is built.
+
+To build one: [reference.md](solution/docs/reference.md#build-from-source).
+
+### What you see in a session
+
+- **At the start:** Claude gets gate's usage text. You see a message only
+  when something needs you: a rule ended or went stale, a rule was restored,
+  pipefail could not be turned on, or a rule file is broken.
+- **While working:**
+  - Recalled rules reach Claude silently, once per session.
+  - A denied call is shown to you and to Claude, with the rule and its hint.
+  - When Claude runs one of your commands (`demote`, `end` on a gated rule,
+    ...), Claude Code asks you.
+- **At the end of a turn:** gate may hold Claude back once, to save a rule
+  you set or to ask what a failure teaches. Claude then runs `gate persist`.
+  gate allows its own agent commands without a permission prompt only when
+  each is one plain call through the plugin's launcher.
+
+Operator commands (`gate --help`): `demote`, `stale`, `prune`, `bypass`,
+`end`, `doctor`, and `--dry-run` on any of them. Details:
+[reference.md](solution/docs/reference.md#commands).
+
+### Known costs and limits
+
+**Costs:**
+
+- Every tool call runs the binary: about 100 ms per `PreToolUse` on the probe
+  project (7 rules), measured on one Mac under load. Not tuned.
+- A turn with a rule cue or a failure ends with one extra round for Claude
+  (the Stop question).
+- Under pipefail, Claude sees `Exit code 141` for `cmd | head`, and
+  `grep x f | wc -l` with no match exits 1.
+- In a one-pipeline grep command, an exit 1 from a stage other than grep is
+  not recorded (accepted).
+
+**Limits:**
+
+- gate depends on Claude to write good rules. A decision phrased without a
+  cue word is not asked about, and a loose violation pattern enforces loosely.
+- Patterns match tokens, not meaning. An `args_any = ["-i"]` rule for `sed`
+  denies `sed -i` and `sed -i.bak` but lets `sed --in-place` through (seen);
+  list both spellings.
+- Content rules see the new text of an edit, not the whole file.
+- Prose end conditions are never checked by gate.
+- A merged branch that was deleted cannot be told from one never checked out,
+  so gate asks.
+- A soft rule lets an identical retry through, by design, and counts it.
+- `.claude/gate/.lock` is not gitignored (see above).
+- macOS and Linux only.
+- Whether an `ask` from gate shows in permission modes that skip prompts was
+  not checked.
+
+### How it was tested
+
+- **Unit and integration tests:** `cargo test`. On merged main (db3bb21),
+  in my own run: 460 passed, 0 failed, 5 ignored. The 5 ignored are 3
+  helpers that other tests run in a child process, and 2 replay tools run by
+  hand (replay with another gate binary, import a recording). Every gitleaks text rule is tested against a sample
+  generated from its own regex at test time, so no literal secret is in the
+  repo.
+- **Replay in CI:** 225 recorded gate calls in 9 scenarios replay on Ubuntu
+  24.04 and macOS 15 ([tests/replay.rs](solution/gate/tests/replay.rs)). The
+  scenarios are block, clean, end-stale, learn, pipefail, remember, scope and
+  secret, recorded from real Claude Code sessions, plus synthetic-hooks. Each
+  call runs again on the project as it was before the call. Its exit code,
+  output, `.claude/gate`, CLAUDE.md, `.gitignore`, plugin data and env file
+  must match the recording. CI run 48018762679 is green. CI then builds and
+  commits the binaries.
+- **Live runs:** each of the six jobs was run in real `claude -p` sessions
+  with only this plugin loaded, and a reviewer agent judged each one passing.
+  This is the team's report; I did not re-run them.
+
+Caveats:
+
+- CI replays gate's side only. It does not re-run Claude, so it shows that
+  gate answers the same, not that Claude acts the same.
+- 7 of the 8 real recordings were made with older binaries. They still
+  replay the same with the current one.
+- The no-plugin control for "keep CLAUDE.md clean" shows Claude also cleans
+  CLAUDE.md without gate. That job is gate-prompted, not gate-only.
+- Only remember, learn and clean have no-plugin controls. The other jobs
+  have no run without gate to compare.
+- The secret replay alone does not prove redaction. The synthetic calls and
+  `tests/redact.rs` do.
+
+More: [schema.md](solution/docs/schema.md) (store and rule schema),
+[review-triage.md](solution/docs/review-triage.md) (review findings and every
+operator decision), [reference.md](solution/docs/reference.md) (commands,
+state files, git calls, build, CI).
+
+License: MIT ([LICENSE](LICENSE)). The embedded gitleaks rules are MIT,
+copyright Zachary Rice.
