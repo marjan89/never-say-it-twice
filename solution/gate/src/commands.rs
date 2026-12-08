@@ -145,6 +145,68 @@ fn refuse_secret_matchers(store: &Store, rule: &Rule) -> Result<()> {
     Ok(())
 }
 
+/// Operator ruling 2026-12-08: a scope path is fitted to the real tree.
+/// Folders below it that the operator named in this turn's message (every
+/// folder on the way named) narrow it to the narrowest such folder, so
+/// "integration tests" over tests/** becomes tests/integration/**, not
+/// tests/unit. A path that matches nothing is dropped, never widened; one
+/// the operator wrote out themselves stays even before it exists.
+fn fit_scope_paths(root: &Path, paths: &[String], message: &str, out: &mut Outcome) -> Result<Vec<String>> {
+    let words: Vec<String> = message
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let mut fitted = vec![];
+    for path in paths {
+        let base: Vec<&str> = path.split('/').take_while(|part| !part.contains(['*', '?', '[', '{'])).collect();
+        let base = base.join("/");
+        let narrowest = named_folders(root, &base, &words)?;
+        if !narrowest.is_empty() {
+            for dir in narrowest {
+                let rest = &path[base.len()..];
+                let narrowed = if base.is_empty() { format!("{dir}/{rest}") } else { format!("{dir}{rest}") };
+                out.out(format!("gate: scope {path} narrowed to {narrowed}, the folder you named."));
+                fitted.push(narrowed);
+            }
+        } else if store::path_exists(root, path)? || (!base.is_empty() && message.contains(&base)) {
+            fitted.push(path.clone());
+        } else {
+            out.out(format!(
+                "gate: scope {path} matches nothing in the project, so the rule is not scoped by it (no wider path is guessed)."
+            ));
+        }
+    }
+    Ok(fitted)
+}
+
+/// The deepest folders below `base` reached through named folders only.
+fn named_folders(root: &Path, base: &str, words: &[String]) -> Result<Vec<String>> {
+    let named = |name: &str| {
+        let name = name.to_lowercase();
+        words.iter().any(|w| *w == name || format!("{w}s") == name || format!("{name}s") == *w)
+    };
+    let mut found = vec![];
+    let mut stack = vec![base.to_string()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(root.join(&dir)) else { continue };
+        let mut deeper = false;
+        for entry in entries {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.file_type()?.is_dir() && name != ".git" && named(&name) {
+                deeper = true;
+                stack.push(if dir.is_empty() { name } else { format!("{dir}/{name}") });
+            }
+        }
+        if !deeper && dir != base {
+            found.push(dir);
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// Fields gate sets itself; ignored when the agent sends them (triage 14).
 const GATE_FIELDS: [&str; 6] = [
     "schema",
@@ -216,6 +278,15 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
     if message.is_none() {
         out.err("gate: the operator's message of this turn was not found in the transcript; provenance.message stays empty.");
     }
+    // Read only to fit scope paths (below); never stored.
+    let operator_text = if message.is_some() {
+        transcript::origin_text(Path::new(&turn.transcript_path), &turn.prompt_id).unwrap_or_else(|e| {
+            out.err(format!("gate: {e:#}; scope paths are kept as given."));
+            None
+        })
+    } else {
+        None
+    };
 
     let id = uuid::Uuid::now_v7().to_string();
     table.insert(
@@ -271,6 +342,9 @@ pub fn persist(session: Option<&str>, none: bool, stdin: &str, dry_run: bool) ->
                 "end git_merged = {git_merged:?} is already merged into HEAD, so the rule would end at once"
             );
         }
+    }
+    if let Some(text) = &operator_text {
+        rule.scope.paths = fit_scope_paths(&store.root, &rule.scope.paths, text, &mut out)?;
     }
     for anchor in &rule.scope.anchors {
         if !store::path_exists(&store.root, anchor)? {
