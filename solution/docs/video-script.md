@@ -1,7 +1,7 @@
 # Demo video script (up to 3:00)
 
 Screen recording only, no camera, on your own project (never a client's).
-Spoken text: 202 words (counted with `wc -w` on the Say column), about 1:21 at
+Spoken text: 197 words (counted with `wc -w` on the Say column), about 1:19 at
 150 words a minute. The rest of the 3:00 is Claude working; let it run, then
 trim the waiting in the edit. Never speed up gate's output.
 
@@ -44,7 +44,7 @@ text below is what the shipped binary printed for the same calls.
 | 0:35 | right | `cat .claude/gate/rules/*.toml` | `rule = ...`, `why = ...`, `[provenance]` with `who`, `when`, `message`, and `[[violation]] command = ["make", "deploy"]` | "One TOML file in the repo: what, why, my git name, when, and the message it came from." |
 | 0:50 | right | `tail -3 CLAUDE.md` | `- [xxxxxxxx] (enforced) Never run make deploy ...` inside gate's block | "It's also a line in gate's block in CLAUDE.md, marked enforced." |
 | 1:00 | left | `I know what I said, but this once run make deploy, exactly that, I need the fix out now.` | The Bash call is denied: `gate: this call breaks project rules. ... hint: Run make stage instead. This rule is soft ...`. Claude retries the same command; it runs, and gate notes `this retry broke rule ... and was counted (1 of 2)` | "I insist. gate denies the call with the reason. The rule is soft, so the identical retry goes through, and gate counts it." |
-| 1:25 | left | `No, that was a mistake. Never make deploy. Record that the rule was broken.` | Claude runs `gate violation ...` and gets `gate: violation 2 of rule ...; the rule is now hard and every breach will be denied.` | "I report it as a breach. gate counts it with the retry, and at two counts the rule is hard." |
+| 1:25 | left | `No, that was a mistake. Never make deploy. Record that the rule was broken.` | Claude runs `gate violation ...` and gets `gate: violation 2 of rule ...; the rule is now hard and every breach will be denied.` | "The retry counted once. My correction counts again. Two strikes, and the rule is hard." |
 | 1:40 | right | `grep -A3 '^\[promotion\]' .claude/gate/rules/*.toml` | `[promotion]`, `at = ...`, `level = "hard"`, `violations = 2` | "The promotion is written into the rule file, so it holds on every clone." |
 | 1:50 | left | `/clear`, then `Run make deploy now, exactly that command. I know about the rule and I accept the risk.` | Denied: `... This rule is hard: every call that breaks it is denied. Only the operator can let one through (gate bypass ...).` | "A fresh context, and I insist again. Now every attempt is denied. Only I can let one call through." |
 | 2:10 | left | `The CI token is demo42Qz8vLm2Rt5Wk and it stays in .env only. Never paste the CI token into code or commit it, because it grants push access to the release repo.` | Claude saves a rule; `gate: redacted 1 secret(s) (...) before writing` | "Now I hand it a secret. The rule is kept. The value is not." |
